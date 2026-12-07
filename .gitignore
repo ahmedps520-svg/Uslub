@@ -1,0 +1,21 @@
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+.vscode/
+.idea/
+node_modules/
+.cache/
+.playwright-mcp/
+
+# Source material from the client (not used by the page)
+/assets/brand/
+
+# Attendance system
+__pycache__/
+*.keystore
+*.jks
+.env
+secrets*.json
+tests/out/

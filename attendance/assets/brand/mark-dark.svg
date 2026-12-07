@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="460 482 682 372" role="img" aria-label="Uslub Al-Umran">
+  <defs>
+    <linearGradient id="ug" x1="468" y1="0" x2="890" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5a5a5c" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#c9a46a"/>
+    </linearGradient>
+  </defs>
+  <polygon fill="#a3a5aa" points="836,517 921,491 921,623 836,634"/>
+  <polygon fill="#74767b" points="921,491 946,508 946,626 921,612"/>
+  <polygon fill="#9c9da1" points="468,740 775,592 806,610 806,640 776,628"/>
+  <polygon fill="#b4b5b8" points="468,770 780,684 780,706"/>
+  <polygon fill="#c9a46a" points="793,683 890,653 964,671 964,741 890,735 890,679 793,699"/>
+  <polygon fill="#8a8b8f" points="979,678 1133,716 1133,766 979,746"/>
+  <polygon fill="url(#ug)" points="468,815 890,767 890,791"/>
+  <polygon fill="#c9a46a" points="890,767 1133,792 1133,845 890,845"/>
+</svg>

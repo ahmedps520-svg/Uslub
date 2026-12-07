@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-t="admin_title">أسلوب العمران · الموارد البشرية</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f6f5f1">
+  <link rel="icon" href="assets/brand/mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/brand/icon-180.png">
+  <script>try{var t=localStorage.getItem('usl.theme');if(t)document.documentElement.setAttribute('data-theme',t);if(localStorage.getItem('usl.lang')==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css?v=4d704c7">
+  <link rel="stylesheet" href="assets/admin.css?v=4d704c7">
+</head>
+<body>
+  <!-- Sign in -->
+  <section id="aLogin" class="a-auth hidden">
+    <div class="art">
+      <div class="lines" aria-hidden="true"><svg viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="1">
+        <path d="M0 620 L380 560 M0 650 L380 590 M0 680 L380 620"/><rect x="380" y="480" width="180" height="110"/><rect x="420" y="420" width="90" height="60"/>
+        <rect x="380" y="590" width="180" height="70" stroke-dasharray="4 4"/><path d="M380 700 V712 M560 700 V712 M380 706 H560"/><circle cx="380" cy="480" r="4"/>
+        <path d="M300 0 V800 M340 0 V800" stroke-dasharray="3 6"/><path d="M0 200 H600" stroke-dasharray="3 6"/></svg></div>
+      <span id="artMark"></span>
+      <span class="eyebrow" style="margin-top:28px">Human Resources</span>
+      <h2 data-t="art_h">الحضور والانصراف، <em>بدقة هندسية.</em></h2>
+      <p data-t="art_p">متابعة يومية للحضور داخل نطاق المكتب، تقارير شهرية جاهزة للرواتب، وأعذار موثقة في مكان واحد.</p>
+    </div>
+    <div class="form-side">
+      <div class="top"><span class="eyebrow">Uslub Al-Umran</span>
+        <div class="lang-switch" role="group" aria-label="Language"><button type="button" data-lang="ar" lang="ar">ع</button><button type="button" data-lang="en" lang="en">EN</button></div></div>
+      <form class="form-box" id="aLoginForm" novalidate>
+        <span id="formMark"></span>
+        <span class="eyebrow">HR Dashboard</span>
+        <h1 style="margin-top:8px" data-t="a_login_h">لوحة الموارد البشرية</h1>
+        <p class="lead" data-t="a_login_lead">سجّل الدخول لإدارة الحضور والموظفين</p>
+        <label class="field"><span data-t="a_user">اسم المستخدم</span><input class="input ltr" id="aUser" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+        <label class="field"><span data-t="a_pass">كلمة المرور</span><input class="input ltr" id="aPass" type="password" autocomplete="current-password" required></label>
+        <button class="btn block" id="aLoginBtn" type="submit" data-t="sign_in">تسجيل الدخول</button>
+        <div class="row" style="justify-content:space-between;margin-top:16px">
+          <button type="button" class="link-btn small" id="aForgot" data-t="a_forgot">نسيت كلمة المرور؟</button>
+          <a class="small" href="./" data-t="a_emp_app">تطبيق الموظفين</a>
+        </div>
+      </form>
+      <p class="tiny faint center" data-t="company_full">شركة أسلوب العمران للاستشارات الهندسية</p>
+    </div>
+  </section>
+
+  <!-- Dashboard -->
+  <div id="aApp" class="layout hidden">
+    <aside class="side">
+      <div class="brand"><span id="sideMark"></span><div><b data-t="company">أسلوب العمران</b><small data-t="hr_dash">الموارد البشرية</small></div></div>
+      <nav class="nav" id="nav"></nav>
+      <div class="foot">
+        <div class="row"><span class="small muted" data-t="language">اللغة</span><div class="lang-switch" role="group" aria-label="Language"><button type="button" data-lang="ar" lang="ar">ع</button><button type="button" data-lang="en" lang="en">EN</button></div></div>
+        <button class="btn ghost sm block" id="sideOut"></button>
+      </div>
+    </aside>
+    <header class="mtop"><span id="topMark"></span><b data-t="hr_dash">الموارد البشرية</b><span class="spacer"></span>
+      <div class="lang-switch" role="group" aria-label="Language"><button type="button" data-lang="ar" lang="ar">ع</button><button type="button" data-lang="en" lang="en">EN</button></div></header>
+    <main class="main"><div class="page" id="view"></div></main>
+    <nav class="mnav" id="mnav"></nav>
+  </div>
+
+  <script src="assets/config.js?v=4d704c7"></script>
+  <script src="assets/i18n.js"></script>
+  <script src="assets/core.js?v=4d704c7"></script>
+  <script src="assets/xlsx.js?v=4d704c7"></script>
+  <script src="assets/admin.js?v=4d704c7"></script>
+  <script src="assets/reports.js?v=4d704c7"></script>
+</body>
+</html>

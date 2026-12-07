@@ -146,6 +146,7 @@
       t.classList.add('in');
       io.unobserve(t);
       if (t.classList.contains('tblock')) scrambleAll();
+      if (t.classList.contains('sec__no')) decode($('.caps', t));
     });
   }, { rootMargin: '0px 0px -8% 0px', threshold: .01 });
   var hero = $('.hero');
@@ -160,6 +161,7 @@
     if (started) return; started = true;
     $$('.rv, .split', hero).forEach(function (el) { el.classList.add('in'); });
     play(heroSvg, .15);
+    setTimeout(sweepWhenSeen, motion ? 3300 : 0);   // then the blueprint sweeps across (section 16)
     observeAll();
   }
   var seen = false;
@@ -523,8 +525,8 @@
     location.href = 'mailto:info@uslub-sa.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
     note.classList.add('is-ok');
     note.textContent = ar
-      ? 'تم تجهيز رسالتكم في تطبيق البريد. إن لم يُفتح، يسعدنا تواصلكم عبر info@uslub-sa.com أو على الرقم 059 999 7373.'
-      : 'Your message is ready in your email app. If it didn’t open, please write to info@uslub-sa.com or call us on 059 999 7373.';
+      ? 'تم تجهيز طلبك في تطبيق البريد. إن لم يُفتح، يسعدنا تواصلك عبر info@uslub-sa.com أو على الرقم 059 999 7373.'
+      : 'Your request is ready in your email app. If it didn’t open, please write to info@uslub-sa.com or call us on 059 999 7373.';
   });
   $$('#f-name, #f-phone, #f-email').forEach(function (inp) {
     inp.addEventListener('input', function () { if (inp.closest('.field').classList.contains('is-err')) fieldErr(inp, false); });
@@ -538,7 +540,332 @@
   function setYear() { $$('.yr').forEach(function (y) { y.textContent = new Date().getFullYear(); }); }
   setYear(); langHooks.push(setYear);
 
-  /* ---------- 15. SCROLL LOOP ---------- */
+  /* ---------- 15. POINTER: a glow that follows it over cards, magnetic buttons ---------- */
+  if (finePointer) {
+    doc.addEventListener('pointermove', function (e) {
+      var el = e.target.closest && e.target.closest('.spot');
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      el.style.setProperty('--mx', Math.round(e.clientX - r.left) + 'px');
+      el.style.setProperty('--my', Math.round(e.clientY - r.top) + 'px');
+    }, { passive: true });
+  }
+  if (finePointer && motion) {
+    $$('.btn').forEach(function (b) {
+      b.addEventListener('pointermove', function (e) {
+        var r = b.getBoundingClientRect();
+        b.classList.add('is-mag');
+        b.style.setProperty('--px', ((e.clientX - r.left - r.width / 2) / r.width * 12).toFixed(1) + 'px');
+        b.style.setProperty('--py', ((e.clientY - r.top - r.height / 2) / r.height * 9).toFixed(1) + 'px');
+      });
+      b.addEventListener('pointerleave', function () {
+        b.classList.remove('is-mag');
+        b.style.setProperty('--px', '0px'); b.style.setProperty('--py', '0px');
+      });
+    });
+  }
+  // section labels decode like an instrument read-out when they come into view
+  var GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  function decode(el) {
+    if (!motion || !el || el._dec) return;
+    el._dec = true;
+    var real = el.textContent, n = real.length, t0 = performance.now();
+    (function step(now) {
+      var t = now - t0, out = '', done = true;
+      for (var i = 0; i < n; i++) {
+        if (real[i] === ' ' || t >= 140 + i * 30) out += real[i];
+        else { done = false; out += GLYPHS[Math.floor(Math.random() * GLYPHS.length)]; }
+      }
+      el.textContent = out;
+      if (!done) requestAnimationFrame(step);
+    })(t0);
+  }
+
+  /* ---------- 16. HERO: drag between the elevation and its blueprint ---------- */
+  var hStage = $('#heroStage'), hBp = $('#heroBp'), hCut = 0, hDrag = null, hSweep = false;
+  function fitBp() {
+    if (!hStage) return;
+    var sr = hStage.getBoundingClientRect(), r = heroSvg.getBoundingClientRect();
+    var k = Math.min(r.width / 760, r.height / 600), w = 760 * k, h = 600 * k;
+    hStage.style.setProperty('--bx', (r.left - sr.left + (r.width - w) / 2).toFixed(1) + 'px');
+    hStage.style.setProperty('--by', (r.top - sr.top + (r.height - h) / 2).toFixed(1) + 'px');
+    hStage.style.setProperty('--bw', w.toFixed(1) + 'px');
+    hStage.style.setProperty('--bh', h.toFixed(1) + 'px');
+  }
+  function setCut(p) {
+    hCut = clamp(p, 0, 100);
+    hStage.style.setProperty('--cut', hCut.toFixed(2) + '%');
+    hStage.classList.toggle('no-a', hCut < 24);
+    hStage.classList.toggle('no-b', hCut > 76);
+  }
+  function bpText() {
+    $$('[data-en]', hBp).forEach(function (el) { el.innerHTML = el.getAttribute(isAr() ? 'data-ar' : 'data-en'); });
+  }
+  function buildBp() {
+    if (!hStage || hStage.classList.contains('is-bp')) return;
+    var c = heroSvg.cloneNode(true);
+    c.removeAttribute('id'); c.classList.remove('is-drawn'); c.setAttribute('data-draw', 'clone');
+    $$('defs', c).forEach(function (d) { d.remove(); });
+    $$('[style]', c).forEach(function (el) { el.removeAttribute('style'); });
+    $$('.ln', c).forEach(function (el) { el.classList.remove('ln'); });
+    hBp.appendChild(c);
+    bpText();
+    fitBp();
+    hStage.classList.add('is-bp');
+  }
+  function sweepIn() {
+    buildBp();
+    if (!hStage) return;
+    if (!motion) { setCut(42); return; }
+    hSweep = true;
+    var t0 = performance.now(), D = 2100;
+    (function step(now) {
+      if (!hSweep) return;
+      var t = clamp((now - t0) / D);
+      setCut(t < .5 ? 100 * ease(t / .5) : 100 - 58 * ease((t - .5) / .5));   // across, then back to 42%
+      if (t < 1) requestAnimationFrame(step); else hSweep = false;
+    })(t0);
+  }
+  function sweepWhenSeen() {   // on phones the drawing sits below the fold: sweep once it is actually in view
+    if (!hStage || !('IntersectionObserver' in window)) return sweepIn();
+    var watch = new IntersectionObserver(function (es) {
+      if (!es[0].isIntersecting) return;
+      watch.disconnect(); sweepIn();
+    }, { threshold: .5 });
+    watch.observe(hStage);
+  }
+  if (hStage) {
+    var cutAt = function (e) { var r = hBp.getBoundingClientRect(); return (e.clientX - r.left) / r.width * 100; };
+    hStage.addEventListener('pointerdown', function (e) {
+      if (!hStage.classList.contains('is-bp') || e.button > 0) return;
+      hDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, live: e.pointerType !== 'touch' };
+      if (hDrag.live) { hSweep = false; hStage.classList.add('is-drag'); setCut(cutAt(e)); }
+      try { hStage.setPointerCapture(e.pointerId); } catch (x) {}
+    });
+    hStage.addEventListener('pointermove', function (e) {
+      if (!hDrag || e.pointerId !== hDrag.id) return;
+      if (!hDrag.live) {   // a finger only takes the handle once it moves sideways; up and down still scrolls
+        var dx = Math.abs(e.clientX - hDrag.x), dy = Math.abs(e.clientY - hDrag.y);
+        if (dx < 6 || dx < dy) return;
+        hDrag.live = true; hSweep = false; hStage.classList.add('is-drag');
+      }
+      setCut(cutAt(e));
+    });
+    var endDrag = function () { hDrag = null; hStage.classList.remove('is-drag'); };
+    hStage.addEventListener('pointerup', endDrag);
+    hStage.addEventListener('pointercancel', endDrag);
+    addEventListener('resize', fitBp);
+    langHooks.push(function () { bpText(); fitBp(); });
+  }
+
+  /* ---------- 17. DISCIPLINES TICKER: drifts, speeds up and turns with the scroll ---------- */
+  var ticker = $('#ticker');
+  if (ticker && motion) {
+    var tRows = $$('.ticker__track', ticker).map(function (el, i) { return { el: el, x: 0, half: 0, dir: i ? 1 : -1, base: i ? .32 : .55 }; });
+    var tOn = false, tLast = 0, tY = scrollY, tBoost = 0, tSign = 1;
+    var tMeasure = function () { tRows.forEach(function (r) { r.half = r.el.scrollWidth / 2; }); };
+    var tick = function (now) {
+      if (!tOn) return;
+      var dt = tLast ? Math.min(48, now - tLast) : 16; tLast = now;
+      var y = scrollY, dy = y - tY; tY = y;
+      if (dy) tSign = dy > 0 ? 1 : -1;
+      tBoost += (clamp(Math.abs(dy) * .45, 0, 16) - tBoost) * .1;
+      tRows.forEach(function (r) {
+        if (!r.half) r.half = r.el.scrollWidth / 2;
+        r.x += r.dir * tSign * (r.base + tBoost) * dt / 16;
+        if (r.x <= -r.half) r.x += r.half;
+        if (r.x > 0) r.x -= r.half;
+        r.el.style.transform = 'translate3d(' + r.x.toFixed(2) + 'px,0,0)';
+      });
+      requestAnimationFrame(tick);
+    };
+    new IntersectionObserver(function (en) {
+      var was = tOn; tOn = en[0].isIntersecting;
+      if (tOn && !was) { tLast = 0; tY = scrollY; requestAnimationFrame(tick); }
+    }).observe(ticker);
+    addEventListener('resize', tMeasure);
+    langHooks.push(tMeasure);
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(tMeasure);
+  }
+
+  /* ---------- 18. PROJECT ROUTE: pick a stage, the route draws itself ---------- */
+  var pathPick = $('#pathPick'), pathSvg = $('#pathSvg'), pathSteps = $('#pathSteps');
+  if (pathPick && pathSvg && pathSteps) {
+    var LIFE = ['survey', 'planning', 'arch', 'interior', 'permits', 'supervision', 'arbitration'];
+    var NS = 'http://www.w3.org/2000/svg';
+    var sv = function (tag, attrs, parent) {
+      var el = doc.createElementNS(NS, tag);
+      for (var a in attrs) el.setAttribute(a, attrs[a]);
+      if (parent) parent.appendChild(el);
+      return el;
+    };
+    var stepLi = {};
+    $$('li', pathSteps).forEach(function (li) { stepLi[li.getAttribute('data-k')] = li; });
+    var pathOpts = $$('.path__opt', pathPick), pathCur = pathOpts[0], pathRoute = [], pathSeen = false, pathCompact = null;
+    var pathN = $('#pathN'), pathU = $('#pathU'), dotRun = 0, lastRouteText = '';
+
+    var drawPath = function (animate) {
+      var compact = pathSvg.getBoundingClientRect().width < 520;
+      pathCompact = compact;
+      var W = compact ? 360 : 700, H = compact ? 196 : 262, base = compact ? 142 : 166, pad = compact ? 30 : 50, gap = (W - pad * 2) / 6, rtl = isAr();
+      var X = function (i) { return rtl ? W - pad - i * gap : pad + i * gap; };
+      pathSvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      pathSvg.textContent = '';
+      dotRun++;
+      sv('path', { 'class': 'pv-base', d: 'M8 ' + base + 'H' + (W - 8) }, pathSvg);
+      var ticks = '';
+      for (var t = 0; t <= 24; t++) { var tx = 8 + (W - 16) * t / 24; ticks += 'M' + tx.toFixed(1) + ' ' + (base - (t % 4 ? 3 : 6)) + 'V' + base; }
+      sv('path', { 'class': 'pv-tk', d: ticks }, pathSvg);
+      var idx = pathRoute.map(function (k) { return LIFE.indexOf(k); });
+      // the route: arcs over the life-cycle line, like a dimension chain
+      var d = '';
+      if (idx.length > 1) {
+        d = 'M' + X(idx[0]) + ' ' + base;
+        for (var j = 1; j < idx.length; j++) {
+          var x0 = X(idx[j - 1]), x1 = X(idx[j]), h = (compact ? 24 : 38) + Math.abs(x1 - x0) * .42;
+          d += 'C' + x0 + ' ' + (base - h).toFixed(1) + ' ' + x1 + ' ' + (base - h).toFixed(1) + ' ' + x1 + ' ' + base;
+        }
+      }
+      var arc = null, flow = null, len = 0;
+      if (d) {
+        arc = sv('path', { 'class': 'pv-arc', d: d }, pathSvg);
+        flow = sv('path', { 'class': 'pv-flow', d: d }, pathSvg);
+        len = arc.getTotalLength();
+      } else if (idx.length === 1) {
+        sv('circle', { 'class': 'pv-target', cx: X(idx[0]), cy: base, r: compact ? 20 : 26 }, pathSvg);
+      }
+      // stations
+      LIFE.forEach(function (k, i) {
+        var at = idx.indexOf(i), on = at > -1, x = X(i);
+        var g = sv('g', { 'data-open': k, style: 'cursor:pointer' }, pathSvg);
+        var ring = sv('circle', { 'class': 'pv-ring', cx: x, cy: base, r: compact ? 13 : 15 }, g);
+        sv('circle', { 'class': 'pv-st' + (on ? ' on' : ''), cx: x, cy: base, r: on ? (compact ? 8 : 9) : 4.5 }, g);
+        if (on) {
+          var no = sv('text', { 'class': 'pv-no', x: x, y: base + 3.5, 'text-anchor': 'middle' }, g);
+          no.textContent = at + 1;
+          ring.style.setProperty('--d', (idx.length > 1 ? at / (idx.length - 1) * 1.1 : .2) + 's');
+        }
+        var code = sv('text', { 'class': 'pv-code' + (on ? ' on' : ''), x: x, y: base + (compact ? 30 : 34), 'text-anchor': 'middle' }, g);
+        code.textContent = $('.path__code', stepLi[k]).textContent;
+        if (!compact) {
+          var nm = sv('text', { 'class': 'pv-name' + (on ? ' on' : ''), x: x, y: base + 56 + (i % 2) * 22, 'text-anchor': 'middle' }, g);   // staggered, like dimension labels
+          nm.textContent = $('.path__sn', stepLi[k]).textContent;
+        }
+        if (on) {
+          if (animate && motion) requestAnimationFrame(function () { requestAnimationFrame(function () { ring.classList.add('on'); }); });
+          else ring.classList.add('on');
+        }
+      });
+      if (!arc) return;
+      if (animate && motion) {
+        arc.style.strokeDasharray = len + ' ' + len;
+        arc.style.strokeDashoffset = len;
+        arc.getBoundingClientRect();
+        arc.style.transition = 'stroke-dashoffset 1.2s cubic-bezier(.5,.05,.2,1)';
+        requestAnimationFrame(function () { arc.style.strokeDashoffset = 0; });
+      }
+      if (!motion) return;
+      var run = dotRun, dot = null, t0 = performance.now() + (animate ? 1250 : 0), period = 2200 + len * 3;
+      setTimeout(function () { if (run === dotRun) { flow.classList.add('on'); dot = sv('circle', { 'class': 'pv-dot', r: compact ? 4 : 5, cx: -20, cy: -20 }, pathSvg); requestAnimationFrame(move); } }, animate ? 1250 : 0);
+      function move(now) {
+        if (run !== dotRun || !dot) return;
+        var p = arc.getPointAtLength((((now - t0) % period + period) % period) / period * len);
+        dot.setAttribute('cx', p.x.toFixed(1)); dot.setAttribute('cy', p.y.toFixed(1));
+        requestAnimationFrame(move);
+      }
+    };
+
+    var showRoute = function (animate) {
+      pathRoute = pathCur.getAttribute('data-route').split(' ');
+      LIFE.forEach(function (k) { stepLi[k].hidden = pathRoute.indexOf(k) < 0; stepLi[k].classList.remove('is-in'); });
+      pathRoute.forEach(function (k, i) {
+        var li = stepLi[k];
+        pathSteps.appendChild(li);
+        li.style.setProperty('--i', i);
+        if (animate && motion) { void li.offsetWidth; li.classList.add('is-in'); }
+      });
+      pathN.textContent = ('0' + pathRoute.length).slice(-2);
+      pathU.textContent = pathRoute.length > 1 ? 'STAGES' : 'STAGE';
+      if (pathSeen || !motion) drawPath(animate);
+    };
+    var pick = function (opt, focus) {
+      pathOpts.forEach(function (o) { var on = o === opt; o.setAttribute('aria-checked', on ? 'true' : 'false'); o.tabIndex = on ? 0 : -1; });
+      if (focus) opt.focus();
+      if (opt === pathCur && pathRoute.length) return;
+      pathCur = opt;
+      showRoute(true);
+    };
+    pathOpts.forEach(function (o, i) {
+      o.addEventListener('click', function () { pick(o); });
+      o.addEventListener('keydown', function (e) {
+        var step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: isAr() ? -1 : 1, ArrowLeft: isAr() ? 1 : -1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        pick(pathOpts[(i + step + pathOpts.length) % pathOpts.length], true);
+      });
+    });
+    $$('.path__step', pathSteps).forEach(function (b) { b.addEventListener('click', function () { openSheet(b.getAttribute('data-open'), b); }); });
+    pathSvg.addEventListener('click', function (e) {
+      var g = e.target.closest('[data-open]');
+      if (g) openSheet(g.getAttribute('data-open'), $('.path__step', stepLi[g.getAttribute('data-open')]));
+    });
+    $('#pathGo').addEventListener('click', function (e) {
+      e.preventDefault();
+      var ar = isAr(), names = pathRoute.map(function (k) { return $('.path__nm', stepLi[k]).textContent.trim(); });
+      var stageTxt = $('.path__t', pathCur).textContent.trim();
+      var txt = ar ? 'المرحلة الحالية: ' + stageTxt + '\nالمسار المقترح: ' + names.join(' ← ')
+                   : 'Current stage: ' + stageTxt + '\nSuggested route: ' + names.join(' → ');
+      var msg = $('#f-msg'), cur = msg.value.trim();
+      if (!cur || cur === lastRouteText) msg.value = txt;
+      else if (cur.indexOf(txt) < 0) msg.value = txt + '\n\n' + (cur.indexOf(lastRouteText) === 0 ? cur.slice(lastRouteText.length).trim() : cur);
+      lastRouteText = txt;
+      svcSelect.value = pathRoute[0];
+      $('#contact').scrollIntoView({ behavior: motion ? 'smooth' : 'auto', block: 'start' });
+      setTimeout(function () { $('#f-name').focus({ preventScroll: true }); }, motion ? 700 : 0);
+    });
+    showRoute(false);
+    new IntersectionObserver(function (en, obs) {
+      if (!en[0].isIntersecting) return;
+      pathSeen = true; obs.disconnect(); drawPath(true);
+    }, { threshold: .35 }).observe(pathSvg);
+    addEventListener('resize', function () {
+      if (!pathSeen && motion) return;
+      var c = pathSvg.getBoundingClientRect().width < 520;
+      if (c !== pathCompact) drawPath(false);
+    });
+    langHooks.push(function () { if (pathSeen || !motion) drawPath(false); });
+  }
+
+  /* ---------- 19. COVERAGE PLOT: live coordinates, pins tied to the office cards ---------- */
+  var reach = $('#reach'), reachRead = $('#reachRead');
+  if (reach) {
+    var rSvg = $('svg', reach), rIdle = reachRead.textContent;
+    if (finePointer) {
+      reach.addEventListener('pointermove', function (e) {
+        var m = rSvg.getScreenCTM();
+        if (!m) return;
+        var pt = rSvg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+        var p = pt.matrixTransform(m.inverse());
+        reachRead.textContent = 'N ' + (21.7383 - p.y / 645).toFixed(4) + '° · E ' + (38.5284 + p.x / 600).toFixed(4) + '°';
+      });
+      reach.addEventListener('pointerleave', function () { reachRead.textContent = rIdle; });
+    }
+    $$('.reach__pin', reach).forEach(function (pin) {
+      var card = $('.br__card[data-office="' + pin.getAttribute('data-office') + '"]');
+      if (!card) return;
+      pin.addEventListener('pointerenter', function () { card.classList.add('is-hl'); });
+      pin.addEventListener('pointerleave', function () { card.classList.remove('is-hl'); });
+      pin.addEventListener('click', function () {
+        card.scrollIntoView({ behavior: motion ? 'smooth' : 'auto', block: 'center' });
+        card.classList.add('is-hl');
+        setTimeout(function () { card.classList.remove('is-hl'); }, 1800);
+      });
+      card.addEventListener('pointerenter', function () { pin.classList.add('is-hl'); });
+      card.addEventListener('pointerleave', function () { pin.classList.remove('is-hl'); });
+    });
+  }
+
+  /* ---------- 20. SCROLL LOOP ---------- */
   var ticking = false;
   function frame() {
     ticking = false;

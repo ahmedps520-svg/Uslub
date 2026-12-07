@@ -25,14 +25,14 @@
   var read = function (s, k) { try { return s.getItem(k); } catch (e) { return null; } };
 
   var T = {
-    hello: ['أهلًا بكم، معكم المهندسة شذى، المساعدة الذكية لشركة أسلوب العمران. يسعدني الإجابة عن أسئلتكم حول خدماتنا الهندسية، ورخص البناء، والرفع المساحي، ومواقعنا وأوقات الدوام.',
-      'Hello, I’m Engineer Shatha, the AI assistant of Uslub Al-Umran. I’m happy to answer your questions about our engineering services, building permits, land surveying, our offices and hours.'],
+    hello: ['أهلًا بك، معك المهندسة شذى، المساعدة الهندسية الذكية في أسلوب العمران. يسعدني الإجابة عن أسئلتك حول خدماتنا الهندسية، ورخص البناء، والرفع المساحي، ومنهجية العمل، ومواقعنا وأوقات الدوام.',
+      'Hello, I’m Engineer Shatha, the AI engineering assistant at Uslub Al-Umran. Ask me about our engineering services, building permits, land surveying, how we work, our offices and hours.'],
     typing: ['المهندسة شذى تكتب', 'Engineer Shatha is typing'],
-    limit: ['وصلتم إلى الحد اليومي للرسائل. يسعد فريقنا تواصلكم على 059 999 7373 أو info@uslub-sa.com.',
+    limit: ['وصلت إلى الحد اليومي للرسائل. يسعد فريقنا تواصلك على 059 999 7373 أو info@uslub-sa.com.',
       'You’ve reached today’s message limit. Our team is happy to help on 059 999 7373 or info@uslub-sa.com.'],
-    down: ['المهندسة شذى غير متاحة حاليًا. يسعد فريقنا تواصلكم على 059 999 7373 أو info@uslub-sa.com.',
+    down: ['المهندسة شذى غير متاحة حاليًا. يسعد فريقنا تواصلك على 059 999 7373 أو info@uslub-sa.com.',
       'Engineer Shatha is unavailable right now. Our team is happy to help on 059 999 7373 or info@uslub-sa.com.'],
-    form: ['افتحوا نموذج المشروع', 'Open the project form']
+    form: ['افتح نموذج المشروع', 'Open the project form']
   };
   var t = function (k) { return T[k][ar() ? 0 : 1]; };
 

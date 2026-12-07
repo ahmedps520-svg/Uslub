@@ -39,15 +39,23 @@ The open/closed badge on each office card is worked out live in Riyadh time from
 ## What's on the page
 
 Veil intro (the logo's converging lines assemble the mark, once per session) · Hero with a self-drawing
-elevation · Licences title block (4 numbers, click to copy) · The practice (section drawing that draws as you
-scroll) · **7 services** as a "drawing index": each row previews its own sheet, and opens a full detail sheet
-(`<dialog>`, prev/next, deep links like `#svc-survey`) · Sequence of work (4 steps) · Their words (dark band with
-the logo's three bands) · One client review · Locations (Makkah, then Jeddah) with maps, live open/closed status and directions ·
+elevation and a **blueprint slider** (the same drawing as a night blueprint; drag the handle across, it sweeps once
+when first seen) · Licences title block (4 numbers, click to copy) · The practice (section drawing that draws as you
+scroll) · **Disciplines ticker** (drifts, speeds up and turns with the scroll) · **7 services** as a "drawing index": each row previews its own sheet, and opens a full detail sheet
+(`<dialog>`, prev/next, deep links like `#svc-survey`) · **Project route planner** (03): pick where your project stands
+(6 situations) and a life-cycle diagram draws the services you need in order; any step opens its sheet, and "request this
+route" fills the contact form · Sequence of work (4 steps) · Their words (dark band with
+the logo's three bands) · One client review · Locations: a **coverage plot** (both offices at their real coordinates,
+the ≈78 km between them, live lat/lon under the cursor, "service area: unlimited"), then Makkah and Jeddah with maps, live open/closed status and directions ·
 Contact form · Footer with the wordmark drawing itself and the Mamar credit. Phones get a bottom dock (call, email, start a project).
+Desktop extras: cards light up under the cursor, buttons lean towards it, section numbers decode like a plotter.
 
-Copy tone (Ahmed, 7 Dec): formal and client-facing ("في خدمتكم في مكة المكرمة وجدة" rather than "two offices"), Makkah named before Jeddah,
-and the intro ties the work to Saudi architecture, its design guidelines and Vision 2030. Phone numbers are never tied to an office:
-all four are listed together as "our numbers" in the contact section and footer, and the location cards carry only address and hours.
+Copy tone (Ahmed, 8 Dec, replacing 7 Dec): professional engineering language everywhere, addressing the visitor in the
+**singular** (خدمتك، مشروعك) for consistency with "في خدمتك، في أي مكان", which is now the locations title (EN "At your service,
+anywhere."). The offices are still Makkah, then Jeddah, and the team goes to the project site wherever it is. Tagline:
+"دقّة التصميم، وانضباط التنفيذ" (Precise design. Disciplined delivery.). Service sheets are written as scope of work
+(نطاق الأعمال). Phone numbers are never tied to an office: all four are listed together as "our numbers" in the contact
+section and footer, and the location cards carry only address and hours.
 
 The contact form has no backend. It opens the visitor's email app with the message filled in, addressed to
 info@uslub-sa.com (subject and body include the service and the project location: Makkah, Jeddah, elsewhere or not specified).
@@ -66,8 +74,9 @@ browser session (`sessionStorage`). A name tag shows briefly once per visit. Ara
   the live one is edited in ForgeBase Studio. The endpoint is the `data-endpoint` attribute on `#shatha` in `index.html`.
 - **Model:** Claude Haiku 5.5 (`claude-haiku-5-5`), low effort, thinking off, answers capped at 600 tokens, last 10 turns only,
   500 characters per message. Everything she knows is in the function's system prompt (the facts on this page). She
-  introduces herself by name in her first answer, refers to herself in the feminine, speaks formally in the plural, never gives
-  prices, durations or regulations, and turns away anything off topic.
+  introduces herself by name in her first answer, refers to herself in the feminine, addresses the visitor formally in the singular
+  in an engineering register, never gives prices, durations or regulations, and turns away anything off topic.
+  After editing `backend/shatha/index.js`, upload it to the function and press **Deploy** in Studio for the change to go live.
 - **Limits:** 20 messages a day per visitor (a SHA-256 of their IP, never the IP) and 300 a day for the whole site, per Riyadh day,
   counted in the `shatha_usage` table of the Mamar database. Change them with the env vars `SHATHA_PER_VISITOR` / `SHATHA_PER_DAY`.
   Only the GitHub Pages site, uslub-sa.com and localhost may call it.
@@ -90,8 +99,10 @@ Emulated iPhones (WebKit) showed no overflow before or after; check it on a real
 - **Type:** Zain (Arabic) + Jost (Latin, the wide-tracked caps echo the cover's "ENGINEERING CONSULTANCY").
 - **Signature:** architectural line drawings that draw themselves, either on load (hero) or scrubbed by scroll
   (section, footer wordmark), plus title-block details (crop marks, sheet numbers, a bronze scroll rail like the
-  cover's bronze edge, a drafting crosshair over the hero on desktop).
-- `prefers-reduced-motion`: no veil, no movement, every drawing shown complete.
+  cover's bronze edge, a drafting crosshair over the hero on desktop). Interactive pieces stay in that language:
+  blueprint vs elevation, a life-cycle route drawn like a section line, a coordinate plot for the offices.
+- `prefers-reduced-motion`: no veil, no movement, every drawing shown complete, the ticker stands still and the blueprint
+  slider rests at 42% (it still drags).
 
 ## Things to confirm with Uslub Al-Umran
 
@@ -117,6 +128,11 @@ Emulated iPhones (WebKit) showed no overflow before or after; check it on a real
   reviews (4.4, 30 ratings) praise a named engineer, and the house rule is no named employees. The aggregate
   rating is deliberately not shown.
 - **No projects, client names, years founded or counters** are on the page. None were published.
+- **"في خدمتك في أي مكان" (8 Dec, Ahmed's line):** the page now says the team reaches the project site wherever it is,
+  and the coverage plot reads "service area: unlimited". Confirm they take projects outside Makkah and Jeddah.
+- **Saudi Building Code** is named in the practice intro (designs comply with it) and in the ticker.
+- **Route planner sequences** (e.g. land → survey → architectural design → permit → supervision) follow standard Saudi
+  practice, not Uslub's own process. Worth a read-through with them.
 - **Launch:** remove `<meta name="robots" content="noindex, nofollow">`, add a canonical + `og:url` for the real domain, and
   point `og.jpg` at an absolute URL.
 
@@ -125,7 +141,8 @@ Emulated iPhones (WebKit) showed no overflow before or after; check it on a real
 ```
 index.html             all markup, Arabic in place, English in data-en attributes
 assets/css/style.css   tokens, layout, drawing styles, reduced-motion + print
-assets/js/main.js      language toggle, word split, line-drawing engine, veil, services sheet, office status, form
+assets/js/main.js      language toggle, word split, line-drawing engine, veil, services sheet, office status, form,
+                       hero blueprint slider, ticker, route planner, coverage plot (sections 15-19)
 assets/css/shatha.css  the floating assistant: instrument, chat sheet, phone layout
 assets/js/shatha.js    the assistant: drag + remembered position, chat, streaming, limits messages
 backend/shatha/        copy of the ForgeBase edge function behind the assistant (system prompt, daily caps)

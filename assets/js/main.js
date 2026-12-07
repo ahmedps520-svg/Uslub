@@ -18,11 +18,11 @@
   /* ---------- 1. LANGUAGE ---------- */
   var TITLES = {
     ar: doc.title,
-    en: 'Uslub Al-Umran Engineering Consultancy | Architecture, building permits, surveying & supervision — Jeddah & Makkah'
+    en: 'Uslub Al-Umran Engineering Consultancy | Architecture, building permits, surveying & supervision — Makkah & Jeddah'
   };
   var DESC = {
     ar: $('meta[name="description"]').getAttribute('content'),
-    en: 'Uslub Al-Umran Engineering Consultancy in Jeddah and Makkah: architectural and facade design, interior design, urban planning, building permits and the Balady platform, land surveying and survey decisions, engineering supervision and engineering arbitration. Licensed by the Saudi Council of Engineers.'
+    en: 'Uslub Al-Umran Engineering Consultancy in Makkah and Jeddah:architectural and facade design, interior design, urban planning, building permits and the Balady platform, land surveying and survey decisions, engineering supervision and engineering arbitration. Licensed by the Saudi Council of Engineers.'
   };
   var textNodes = $$('[data-en]');
   textNodes.forEach(function (el) { if (!el.hasAttribute('data-ar')) el.setAttribute('data-ar', el.innerHTML); });
@@ -514,17 +514,17 @@
     var ar = isAr(), sel = svcSelect.options[svcSelect.selectedIndex];
     var svc = svcSelect.value ? sel.textContent.trim() : (ar ? 'غير محددة' : 'Not specified');
     var office = $('input[name="office"]:checked', form);
-    var officeName = office ? $('span', office.parentNode).textContent.trim() : '';
+    var place = office ? $('span', office.parentNode).textContent.trim() : (ar ? 'غير محدد' : 'Not specified');
     var msg = $('#f-msg').value.trim();
     var subject = ar ? 'طلب استشارة — ' + svc : 'Consultation request — ' + svc;
     var body = ar
-      ? 'الاسم: ' + name.value.trim() + '\nالجوال: ' + phone.value.trim() + (email.value.trim() ? '\nالبريد: ' + email.value.trim() : '') + '\nالخدمة: ' + svc + '\nالمكتب الأقرب: ' + officeName + (msg ? '\n\nعن المشروع:\n' + msg : '')
-      : 'Name: ' + name.value.trim() + '\nMobile: ' + phone.value.trim() + (email.value.trim() ? '\nEmail: ' + email.value.trim() : '') + '\nService: ' + svc + '\nNearest office: ' + officeName + (msg ? '\n\nAbout the project:\n' + msg : '');
+      ? 'الاسم: ' + name.value.trim() + '\nالجوال: ' + phone.value.trim() + (email.value.trim() ? '\nالبريد: ' + email.value.trim() : '') + '\nالخدمة: ' + svc + '\nموقع المشروع: ' + place + (msg ? '\n\nتفاصيل المشروع:\n' + msg : '')
+      : 'Name: ' + name.value.trim() + '\nMobile: ' + phone.value.trim() + (email.value.trim() ? '\nEmail: ' + email.value.trim() : '') + '\nService: ' + svc + '\nProject location: ' + place + (msg ? '\n\nProject details:\n' + msg : '');
     location.href = 'mailto:info@uslub-sa.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
     note.classList.add('is-ok');
     note.textContent = ar
-      ? 'تم تجهيز رسالتك في تطبيق البريد. إن لم يفتح، راسلنا على info@uslub-sa.com أو اتصل على 059 999 7373.'
-      : 'Your message is ready in your email app. If it didn’t open, write to info@uslub-sa.com or call 059 999 7373.';
+      ? 'تم تجهيز رسالتكم في تطبيق البريد. إن لم يُفتح، يسعدنا تواصلكم عبر info@uslub-sa.com أو على الرقم 059 999 7373.'
+      : 'Your message is ready in your email app. If it didn’t open, please write to info@uslub-sa.com or call us on 059 999 7373.';
   });
   $$('#f-name, #f-phone, #f-email').forEach(function (inp) {
     inp.addEventListener('input', function () { if (inp.closest('.field').classList.contains('is-err')) fieldErr(inp, false); });

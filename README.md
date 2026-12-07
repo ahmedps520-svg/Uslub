@@ -42,11 +42,47 @@ Veil intro (the logo's converging lines assemble the mark, once per session) · 
 elevation · Licences title block (4 numbers, click to copy) · The practice (section drawing that draws as you
 scroll) · **7 services** as a "drawing index": each row previews its own sheet, and opens a full detail sheet
 (`<dialog>`, prev/next, deep links like `#svc-survey`) · Sequence of work (4 steps) · Their words (dark band with
-the logo's three bands) · One client review · Two offices with maps, live status, directions and call buttons ·
+the logo's three bands) · One client review · Locations (Makkah, then Jeddah) with maps, live open/closed status and directions ·
 Contact form · Footer with the wordmark drawing itself and the Mamar credit. Phones get a bottom dock (call, email, start a project).
 
+Copy tone (Ahmed, 7 Dec): formal and client-facing ("في خدمتكم في مكة المكرمة وجدة" rather than "two offices"), Makkah named before Jeddah,
+and the intro ties the work to Saudi architecture, its design guidelines and Vision 2030. Phone numbers are never tied to an office:
+all four are listed together as "our numbers" in the contact section and footer, and the location cards carry only address and hours.
+
 The contact form has no backend. It opens the visitor's email app with the message filled in, addressed to
-info@uslub-sa.com (subject and body include the service and nearest office).
+info@uslub-sa.com (subject and body include the service and the project location: Makkah, Jeddah, elsewhere or not specified).
+
+## المهندسة شذى (Engineer Shatha), the AI assistant
+
+A floating surveying instrument (theodolite reticle, protractor ticks, a sweeping scan arc) in a lower corner.
+Drag it anywhere: it glides to the nearer side and remembers the spot (`localStorage` `uslub-shatha-pos`; arrow keys
+move it too). Tap it to open a drafting-sheet chat: beside the instrument on a desktop (its header drags the pair),
+rising from the bottom on a phone. Four suggested questions, answers streamed as they're written, phone numbers and emails
+turned into links, and a "project form" button when a visitor wants to start a project. The conversation lasts for the
+browser session (`sessionStorage`). A name tag shows briefly once per visit. Arabic and English follow the site's toggle.
+
+- **Backend:** ForgeBase edge function `shatha` in the Mamar project (public, no API key):
+  `https://api.forgebase.art/p/rcqpmobndclconwzwbsw/functions/v1/shatha`. A copy of its source is in `backend/shatha/index.js`;
+  the live one is edited in ForgeBase Studio. The endpoint is the `data-endpoint` attribute on `#shatha` in `index.html`.
+- **Model:** Claude Haiku 5.5 (`claude-haiku-5-5`), low effort, thinking off, answers capped at 600 tokens, last 10 turns only,
+  500 characters per message. Everything she knows is in the function's system prompt (the facts on this page). She
+  introduces herself by name in her first answer, refers to herself in the feminine, speaks formally in the plural, never gives
+  prices, durations or regulations, and turns away anything off topic.
+- **Limits:** 20 messages a day per visitor (a SHA-256 of their IP, never the IP) and 300 a day for the whole site, per Riyadh day,
+  counted in the `shatha_usage` table of the Mamar database. Change them with the env vars `SHATHA_PER_VISITOR` / `SHATHA_PER_DAY`.
+  Only the GitHub Pages site, uslub-sa.com and localhost may call it.
+- **To switch it on** (until then she says she's unavailable and gives the phone and email):
+  1. ForgeBase Studio → Mamar → Developer → Environment → add `ANTHROPIC_API_KEY` as a **secret**. This is also the key the
+     mamar.site assistant reads, so that one comes back too.
+  2. Studio → Mamar → Edge functions → `shatha` → Deploy.
+- iPhone note: the chat input is 16px so Safari never zooms in when it's focused.
+
+## iPhone "zoomed in, drags sideways" fix (7 Dec)
+
+Safari on iPhone lets a finger pan into anything only the viewport hides, and then opens the page looking zoomed in.
+`html, body { overflow-x: clip }` now clips at the page boxes too (clip makes no scroll container, so window scrolling and the
+sticky service preview are unchanged), and `touch-action: manipulation` stops accidental double-tap zoom while keeping pinch zoom.
+Emulated iPhones (WebKit) showed no overflow before or after; check it on a real iPhone.
 
 ## Design system
 
@@ -65,7 +101,7 @@ info@uslub-sa.com (subject and body include the service and nearest office).
 - **WhatsApp:** no number is published, so there is no WhatsApp button. Both Jeddah numbers are mobiles; if one is
   on WhatsApp, a dock button is a one-line addition.
 - **Makkah email:** a Gmail address (uslub.makkah@…) turned up in search but isn't on any official listing, so it's left out.
-  The Makkah card shows Instagram instead.
+  Instagram is listed in the contact section and footer.
 - **Facebook / TikTok:** a Facebook page is linked from the Makkah Google listing, and a TikTok account turned up
   in search that looks personal. Neither is linked, since neither is clearly an official company account. Add them if they are.
 - **Service detail sheets:** the 7 services come from their cover and Instagram bio. The "what's included" lists
@@ -90,6 +126,9 @@ info@uslub-sa.com (subject and body include the service and nearest office).
 index.html             all markup, Arabic in place, English in data-en attributes
 assets/css/style.css   tokens, layout, drawing styles, reduced-motion + print
 assets/js/main.js      language toggle, word split, line-drawing engine, veil, services sheet, office status, form
+assets/css/shatha.css  the floating assistant: instrument, chat sheet, phone layout
+assets/js/shatha.js    the assistant: drag + remembered position, chat, streaming, limits messages
+backend/shatha/        copy of the ForgeBase edge function behind the assistant (system prompt, daily caps)
 assets/img/            name lockups (dark + light), favicon, app icons, og.jpg
 assets/brand/          originals supplied: logo, mark, company-profile cover
 ```

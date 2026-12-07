@@ -1,0 +1,179 @@
+/* ==========================================================
+   المهندسة شذى — the floating AI assistant
+   A surveying instrument (theodolite reticle, protractor ticks, a sweeping
+   scan arc) that floats over the page and opens a drafting-sheet chat.
+   Position, drag and chat logic: assets/js/shatha.js
+   ========================================================== */
+
+.sh[hidden] { display: none; }
+.sh { --sz: 64px; --sh-bg: #141518; --sh-ink: #EDE8DF; --sh-dim: #9C978E; }
+
+/* ---------- the floating instrument ---------- */
+.sh__float {
+  position: fixed; top: 0; left: 0; z-index: 90; width: var(--sz); height: var(--sz);
+  transform: translate3d(var(--x, -200px), var(--y, -200px), 0);
+  transition: transform .55s var(--ease);
+  touch-action: none;
+}
+.sh__float.is-drag { transition: none; }
+.sh__float.is-hidden { opacity: 0; pointer-events: none; }
+
+.sh__orb {
+  position: relative; display: block; width: 100%; height: 100%; border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, #2A2B30, var(--sh-bg) 70%);
+  box-shadow: 0 0 0 1px rgba(205, 170, 120, .35), 0 14px 34px -10px rgba(0, 0, 0, .55), 0 0 26px -4px rgba(176, 138, 85, .55);
+  cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  transition: box-shadow .35s, transform .35s var(--ease);
+}
+.sh__orb:hover { box-shadow: 0 0 0 1px rgba(205, 170, 120, .7), 0 16px 38px -10px rgba(0, 0, 0, .6), 0 0 34px -2px rgba(176, 138, 85, .75); }
+.is-drag .sh__orb { cursor: grabbing; transform: scale(1.08); }
+.sh__orb[aria-expanded="true"] { box-shadow: 0 0 0 1px var(--bronze-lite), 0 0 30px -2px rgba(176, 138, 85, .8); }
+.sh__orb:focus-visible { outline: 2px solid var(--bronze-lite); outline-offset: 4px; }
+/* a soft pulse ring, like a level instrument settling */
+.sh__orb::after {
+  content: ''; position: absolute; inset: -1px; border-radius: 50%; border: 1px solid var(--bronze-lite);
+  opacity: 0; pointer-events: none;
+}
+.motion .sh__orb::after { animation: sh-ping 3.6s var(--ease) 1.2s infinite; }
+.motion .sh__orb[aria-expanded="true"]::after, .motion .is-drag .sh__orb::after { animation: none; }
+@keyframes sh-ping { 0% { opacity: .7; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.55); } }
+
+.sh__inst { display: block; width: 100%; height: 100%; overflow: visible; fill: none; }
+.sh__ticks { stroke: rgba(205, 170, 120, .55); stroke-width: 3.2; stroke-dasharray: .6 4.46; }   /* 36 protractor ticks */
+.sh__arc { stroke: var(--bronze-lite); stroke-width: 1.4; stroke-dasharray: 34 120; stroke-linecap: round; }
+.sh__disc { fill: #1B1C20; stroke: rgba(237, 232, 223, .14); stroke-width: 1; }
+.sh__cross { stroke: var(--sh-ink); stroke-width: 1.1; stroke-linecap: round; opacity: .85; }
+.sh__lens { stroke: var(--bronze-lite); stroke-width: 1; }
+.sh__node { fill: var(--bronze); }
+.sh__orbit circle { fill: var(--bronze-lite); }
+.sh__ticks, .sh__arc, .sh__orbit, .sh__node { transform-box: view-box; transform-origin: 32px 32px; }
+.motion .sh__ticks { animation: sh-spin 40s linear infinite; }
+.motion .sh__arc { animation: sh-spin 4.8s linear infinite reverse; }
+.motion .sh__orbit { animation: sh-spin 9s linear infinite; }
+.motion .sh__node { animation: sh-breathe 2.4s ease-in-out infinite; }
+@keyframes sh-spin { to { transform: rotate(360deg); } }
+@keyframes sh-breathe { 50% { transform: scale(.6) rotate(45deg); } }
+
+/* the name tag, shown briefly once per visit */
+.sh__tag {
+  position: absolute; top: 50%; z-index: -1; display: grid; gap: 1px; width: max-content; max-width: min(230px, calc(100vw - var(--sz) - 44px));
+  padding: 9px 14px; background: var(--sh-bg); color: var(--sh-ink); font-size: .9rem; line-height: 1.35;
+  box-shadow: 0 0 0 1px rgba(205, 170, 120, .35), 0 12px 30px -12px rgba(0, 0, 0, .5);
+  opacity: 0; pointer-events: none; transform: translateY(-50%) translateX(var(--tx, 0)); transition: opacity .45s, transform .6s var(--ease);
+}
+.sh__tag b { font-weight: 700; color: var(--bronze-lite); }
+.sh__tag span { color: var(--sh-dim); font-size: .82rem; }
+.sh--right .sh__tag { right: calc(100% + 12px); --tx: 10px; }
+.sh--left .sh__tag { left: calc(100% + 12px); --tx: -10px; }
+.sh__tag.is-on { opacity: 1; --tx: 0px; }
+
+/* ---------- the chat sheet ---------- */
+.sh__panel {
+  position: fixed; z-index: 95; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  right: 16px; bottom: 96px; width: 392px; height: 560px; max-width: calc(100vw - 24px); max-height: calc(100vh - 110px);
+  background:
+    linear-gradient(rgba(176, 138, 85, .055) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(176, 138, 85, .055) 1px, transparent 1px) 0 0 / 24px 24px,
+    var(--sh-bg);
+  color: var(--sh-ink); box-shadow: 0 0 0 1px #303136, 0 40px 90px -30px rgba(0, 0, 0, .7), 0 0 60px -30px rgba(176, 138, 85, .6);
+  visibility: hidden; opacity: 0; transform: translateY(10px) scale(.97); transform-origin: var(--ox, 100%) var(--oy, 100%);
+  transition: opacity .28s, transform .45s var(--ease), visibility 0s .45s;
+}
+.sh__panel.is-open { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+/* bronze crop marks at two corners, like the drawing sheets on the page */
+.sh__panel::before, .sh__panel::after {
+  content: ''; position: absolute; width: 14px; height: 14px; border: 0 solid var(--bronze-lite); pointer-events: none;
+}
+.sh__panel::before { top: -5px; inset-inline-start: -5px; border-top-width: 1px; border-inline-start-width: 1px; }
+.sh__panel::after { bottom: -5px; inset-inline-end: -5px; border-bottom-width: 1px; border-inline-end-width: 1px; }
+/* one scan line sweeps the sheet as it opens */
+.sh__scan {
+  position: absolute; inset-inline: 0; top: 0; height: 2px; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--bronze-lite), transparent);
+  box-shadow: 0 0 14px 2px rgba(205, 170, 120, .45);
+}
+.motion .sh__panel.is-open .sh__scan { animation: sh-scan .9s var(--ease-io) .08s 1; }
+@keyframes sh-scan { 0% { opacity: 0; top: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; top: 100%; } }
+
+.sh__head {
+  display: grid; grid-template-columns: 46px minmax(0, 1fr) 40px; align-items: center; gap: 12px;
+  padding: 14px 14px 13px 16px; border-bottom: 1px solid #303136; background: rgba(20, 21, 24, .86);
+}
+[dir="rtl"] .sh__head { padding: 14px 16px 13px 14px; }
+@media (hover: hover) and (pointer: fine) { .sh__head { cursor: grab; } .sh__head.is-grab { cursor: grabbing; } }
+.sh__avatar { width: 46px; height: 46px; }
+.sh__name { font-size: 1.12rem; font-weight: 700; line-height: 1.25; color: var(--sh-ink); outline: none; }
+html[lang="en"] .sh__name { font-weight: 500; }
+.sh__role { display: flex; align-items: center; gap: 7px; font-size: .8rem; line-height: 1.3; color: var(--sh-dim); }
+.sh__live { width: 6px; height: 6px; border-radius: 50%; background: #6FBF73; box-shadow: 0 0 8px #6FBF73; flex: none; }
+.sh__x { display: grid; place-items: center; width: 40px; height: 40px; color: var(--sh-dim); transition: color .2s, background .2s; }
+.sh__x:hover { color: var(--sh-ink); background: rgba(255, 255, 255, .06); }
+.sh__x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+/* ---------- messages ---------- */
+.sh__log {
+  overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 10px; display: flex; flex-direction: column; gap: 14px;
+  scrollbar-width: thin; scrollbar-color: #3A3B40 transparent;
+}
+.sh__m { max-width: 88%; font-size: .97rem; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+html[lang="ar"] .sh__m { font-size: 1.04rem; }
+.sh__m a { color: var(--bronze-lite); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.sh__m a[href^="mailto:"], .sh__m a[href^="tel:"] { white-space: nowrap; }
+/* her answers: an annotation, with a leader line and a node */
+.sh__m--ai { align-self: flex-start; position: relative; padding-inline-start: 16px; color: var(--sh-ink); }
+.sh__m--ai::before { content: ''; position: absolute; inset-inline-start: 0; top: .55em; bottom: .3em; width: 1px; background: linear-gradient(var(--bronze-lite), rgba(205, 170, 120, .1)); }
+.sh__m--ai::after { content: ''; position: absolute; inset-inline-start: -3px; top: .55em; width: 7px; height: 7px; background: var(--bronze); transform: rotate(45deg); }
+.sh__m--me { align-self: flex-end; padding: 9px 14px; background: rgba(237, 232, 223, .07); box-shadow: inset 0 0 0 1px rgba(237, 232, 223, .12); }
+.sh__m--note { align-self: stretch; max-width: none; padding: 10px 14px; font-size: .88rem; color: #D9C5A6; box-shadow: inset 0 0 0 1px rgba(205, 170, 120, .3); background: rgba(176, 138, 85, .07); }
+.sh__m .sh__go {
+  display: inline-flex; align-items: center; gap: .7em; margin-top: 10px; padding: .7em 1.1em; min-height: 44px;
+  background: var(--bronze); color: var(--ink); text-decoration: none; font-weight: 500; font-size: .92rem; white-space: nowrap; transition: background .25s;
+}
+.sh__m .sh__go:hover { background: var(--bronze-lite); }
+
+/* typing: a dimension line being drawn */
+.sh__typing { display: inline-flex; align-items: center; gap: 10px; color: var(--sh-dim); font-size: .85rem; }
+.sh__typing i { position: relative; width: 46px; height: 9px; border-inline: 1px solid var(--bronze-lite); }
+.sh__typing i::after { content: ''; position: absolute; inset-inline-start: 0; top: 4px; height: 1px; width: 100%; background: var(--bronze-lite); transform-origin: left; }
+[dir="rtl"] .sh__typing i::after { transform-origin: right; }
+.motion .sh__typing i::after { animation: sh-draw 1.1s var(--ease-io) infinite; }
+@keyframes sh-draw { 0% { transform: scaleX(0); } 60%, 100% { transform: scaleX(1); opacity: 0; } }
+
+/* ---------- suggestions + input ---------- */
+.sh__chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 18px 12px; }
+.sh__chips[hidden] { display: none; }
+.sh__chips button {
+  padding: 7px 12px; font-size: .84rem; line-height: 1.35; color: var(--bronze-lite);
+  box-shadow: inset 0 0 0 1px rgba(205, 170, 120, .4); transition: background .2s, color .2s;
+}
+.sh__chips button:hover { background: rgba(205, 170, 120, .12); color: #F1DEC0; }
+
+.sh__form { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 8px; padding: 12px 14px 8px; border-top: 1px solid #303136; background: rgba(20, 21, 24, .9); }
+.sh__form textarea {
+  display: block; width: 100%; min-height: 48px; max-height: 128px; resize: none; padding: 12px 14px;
+  font-size: 16px; line-height: 1.45;                     /* 16px or more: iPhone Safari never zooms in on focus */
+  color: var(--sh-ink); background: #1F2024; border: 1px solid #36373C; border-radius: 0; outline: none;
+  transition: border-color .2s;
+}
+.sh__form textarea::placeholder { color: #7D7972; }
+.sh__form textarea:focus { border-color: var(--bronze-lite); }
+.sh__send { display: grid; place-items: center; height: 48px; background: var(--bronze); color: var(--ink); align-self: end; transition: background .2s, opacity .2s; }
+.sh__send:hover { background: var(--bronze-lite); }
+.sh__send:disabled { opacity: .45; cursor: default; }
+.sh__send .arr { width: 20px; height: 20px; }
+.sh__fine { padding: 0 16px 11px; font-size: .7rem; line-height: 1.45; color: #77736C; }
+
+/* ---------- phones: the sheet rises from the bottom ---------- */
+@media (max-width: 600px) {
+  .sh { --sz: 58px; }
+  .sh__panel {
+    left: 8px !important; right: 8px !important; top: auto !important; bottom: calc(8px + var(--kb, 0px) + env(safe-area-inset-bottom)) !important;
+    width: auto; max-width: none; max-height: none; height: min(var(--vvh, 100svh) - 24px - env(safe-area-inset-bottom), 640px) !important;
+    transform: translateY(24px); transform-origin: 50% 100%;
+  }
+  .sh__panel.is-open { transform: none; }
+  .sh__head { grid-template-columns: 42px minmax(0, 1fr) 40px; }
+  .sh__avatar { width: 42px; height: 42px; }
+}
+
+@media print { .sh { display: none !important; } }

@@ -10,4 +10,12 @@ node_modules/
 .playwright-mcp/
 
 # Source material from the client (not used by the page)
-assets/brand/
+/assets/brand/
+
+# Attendance system
+__pycache__/
+*.keystore
+*.jks
+.env
+secrets*.json
+tests/out/

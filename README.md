@@ -93,3 +93,11 @@ assets/js/main.js      language toggle, word split, line-drawing engine, veil, s
 assets/img/            name lockups (dark + light), favicon, app icons, og.jpg
 assets/brand/          originals supplied: logo, mark, company-profile cover
 ```
+
+## Attendance system (`attendance/`)
+
+The company's attendance and HR system lives beside this site:
+
+- Employees: `/attendance/`. Check in and out with a selfie, accepted only inside the office area.
+- HR dashboard: `/attendance/admin.html`
+- Server: `worker/` (Cloudflare Worker + D1). Tests: `tests/`. Details: [attendance/README.md](attendance/README.md).

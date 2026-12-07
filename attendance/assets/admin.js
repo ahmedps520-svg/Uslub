@@ -1,0 +1,806 @@
+/* Uslub Al-Umran · HR dashboard: today, employees, records, excuses, settings (reports live in reports.js). */
+(function () {
+  const U = window.U, I = window.I18N, t = I.t, esc = U.esc;
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+  const TOKEN_KEY = 'usl.admin.token';
+  const SITE = new URL('./', location.href).href;
+
+  I.add({
+    hr_dash: ['الموارد البشرية', 'Human Resources'],
+    art_h: ['الحضور والانصراف، <em>بدقة هندسية.</em>', 'Attendance, <em>engineered precisely.</em>'],
+    art_p: ['متابعة يومية للحضور داخل نطاق المكتب، تقارير شهرية جاهزة للرواتب، وأعذار موثقة في مكان واحد.', 'Daily presence verified at the office, payroll-ready monthly reports, and documented excuses in one place.'],
+    a_login_h: ['لوحة الموارد البشرية', 'HR dashboard'], a_login_lead: ['سجّل الدخول لإدارة الحضور والموظفين', 'Sign in to manage attendance and staff'],
+    a_user: ['اسم المستخدم', 'Username'], a_pass: ['كلمة المرور', 'Password'], a_forgot: ['نسيت كلمة المرور؟', 'Forgot password?'], a_emp_app: ['تطبيق الموظفين', 'Employee app'],
+    nav_today: ['اليوم', 'Today'], nav_employees: ['الموظفون', 'Employees'], nav_records: ['السجلات', 'Records'], nav_reports: ['التقارير', 'Reports'],
+    nav_excuses: ['الأعذار', 'Excuses'], nav_settings: ['الإعدادات', 'Settings'],
+    // today
+    today_title: ['حضور اليوم', "Today's attendance"], day_title: ['الحضور', 'Attendance'],
+    k_in: ['في المكتب الآن', 'In office now'], k_present: ['سجّلوا حضورهم', 'Checked in'], k_late: ['متأخرون', 'Late'], k_absent: ['لم يسجلوا', 'Not checked in'],
+    k_excused: ['بعذر', 'Excused'], k_rejects: ['محاولات خارج النطاق', 'Out-of-range attempts'], of_n: ['من {n}', 'of {n}'],
+    f_all: ['الكل', 'All'], f_in: ['في المكتب', 'In office'], f_left: ['انصرفوا', 'Left'], f_late: ['متأخرون', 'Late'], f_absent: ['غائبون', 'Absent'],
+    f_excused: ['بعذر', 'Excused'], f_not_yet: ['لم يبدأ دوامهم', 'Not started'], f_rejects: ['محاولات مرفوضة', 'Refused attempts'],
+    search_emp: ['ابحث بالاسم أو الهوية أو القسم', 'Search by name, ID or department'],
+    col_emp: ['الموظف', 'Employee'], col_state: ['الحالة', 'Status'], col_in: ['الحضور', 'In'], col_out: ['الانصراف', 'Out'], col_worked: ['المدة', 'Worked'], col_dist: ['المسافة', 'Distance'],
+    chart_title: ['آخر 14 يوماً', 'Last 14 days'], chart_on: ['في الوقت', 'On time'], chart_late: ['متأخر', 'Late'],
+    office_card: ['المكتب', 'Office'], office_radius: ['نطاق التسجيل {r} م', 'Check-in area {r} m'], office_unset: ['لم يُحدد موقع المكتب بعد', 'Office location not set'], set_office: ['تحديد الموقع', 'Set location'],
+    nobody: ['لا يوجد موظفون مطابقون', 'No matching employees'], no_emps: ['لم تُضف موظفين بعد', 'No employees yet'], add_first: ['أضف أول موظف', 'Add the first employee'],
+    weekend_banner: ['هذا اليوم إجازة أسبوعية', 'This day is a weekend'],
+    rejects_n: ['{n} محاولة مرفوضة', '{n} refused attempt(s)'],
+    // setup
+    setup_title: ['خطوات الإعداد', 'Finish setting up'], setup_sub: ['أكمل هذه الخطوات ليعمل النظام بالكامل', 'Complete these steps so everything works'],
+    su_password: ['تغيير كلمة المرور المؤقتة', 'Change the temporary password'], su_office: ['تحديد موقع المكتب على الخريطة', 'Pin the office on the map'],
+    su_email: ['إضافة بريد الموارد البشرية', 'Add the HR email'], su_service: ['تفعيل خدمة البريد (Brevo)', 'Turn on the email service (Brevo)'],
+    su_recovery: ['إنشاء رمز الاسترداد الاحتياطي', 'Create a backup recovery code'], su_employees: ['إضافة الموظفين', 'Add employees'],
+    // day detail
+    dd_prints: ['البصمات', 'Check-ins & check-outs'], dd_none: ['لا توجد بصمات في هذا اليوم', 'No check-ins on this day'],
+    dd_fix: ['تصحيح اليوم', 'Correct this day'], dd_fix_sub: ['للحالات مثل نسيان تسجيل الانصراف. يظهر التعديل في التقارير.', 'For cases like a forgotten check-out. Corrections are marked in reports.'],
+    dd_in: ['وقت الحضور', 'Check-in time'], dd_out: ['وقت الانصراف', 'Check-out time'], dd_note: ['سبب التعديل', 'Reason'], dd_save: ['حفظ التصحيح', 'Save correction'],
+    dd_saved: ['تم حفظ التصحيح', 'Correction saved'], dd_delete: ['حذف سجل اليوم', 'Delete this day'], dd_delete_q: ['حذف حضور هذا اليوم وصوره؟', "Delete this day's attendance and photos?"],
+    dd_rejects: ['محاولات خارج النطاق', 'Out-of-range attempts'], dd_map: ['الخريطة', 'Map'], dd_from_office: ['من المكتب', 'from office'],
+    by_hr: ['أُدخل من الموارد البشرية', 'Entered by HR'], in_word: ['حضور', 'In'], out_word: ['انصراف', 'Out'],
+    r_out_of_range: ['خارج النطاق', 'Out of range'], r_location_weak: ['إشارة ضعيفة', 'Weak signal'],
+    // employees
+    emp_title: ['الموظفون', 'Employees'], emp_sub: ['{n} موظف نشط', '{n} active employees'],
+    add_emp: ['إضافة موظف', 'Add employee'], import_x: ['استيراد Excel', 'Import Excel'], export_x: ['تصدير', 'Export'],
+    col_id: ['رقم الهوية', 'ID number'], col_dept: ['القسم', 'Department'], col_hours: ['الدوام', 'Hours'], col_pin: ['الرمز السري', 'PIN'], col_status: ['الحالة', 'Status'],
+    active: ['نشط', 'Active'], inactive: ['موقوف', 'Inactive'],
+    f_name: ['الاسم (عربي)', 'Name (Arabic)'], f_name_en: ['الاسم (إنجليزي)', 'Name (English)'], f_nid: ['رقم الهوية / الإقامة', 'National ID / Iqama'],
+    f_phone: ['الجوال', 'Mobile'], f_email: ['البريد الإلكتروني', 'Email'], f_job: ['المسمى الوظيفي', 'Job title'], f_dept: ['القسم', 'Department'], f_code: ['الرقم الوظيفي', 'Employee no.'],
+    f_start: ['بداية الدوام', 'Shift start'], f_end: ['نهاية الدوام', 'Shift end'], f_pin: ['الرمز السري', 'PIN'], f_pin_hint: ['4 إلى 8 أرقام، يستخدمه الموظف للدخول', '4–8 digits; the employee signs in with it'],
+    f_active: ['الحساب نشط ويستطيع تسجيل الحضور', 'Account active and can check in'], f_code_auto: ['يُنشأ تلقائياً', 'Automatic'],
+    emp_new: ['موظف جديد', 'New employee'], emp_edit: ['تعديل بيانات الموظف', 'Edit employee'], emp_saved: ['تم الحفظ', 'Saved'],
+    reset_pin: ['رمز جديد', 'New PIN'], reset_pin_q: ['إنشاء رمز سري جديد؟ سيُسجَّل خروج الموظف من جهازه.', 'Create a new PIN? The employee will be signed out.'],
+    share_login: ['مشاركة بيانات الدخول', 'Share sign-in details'], share_text: ['مرحباً {name}\nرابط تطبيق الحضور: {url}\nرقم الهوية: {id}\nالرمز السري: {pin}', 'Hello {name}\nAttendance app: {url}\nID number: {id}\nPIN: {pin}'],
+    whatsapp: ['واتساب', 'WhatsApp'], del_emp: ['حذف الموظف', 'Delete employee'], del_emp_q: ['حذف {name} وكل سجلاته وصوره نهائياً؟', 'Permanently delete {name} with all records and photos?'],
+    deleted: ['تم الحذف', 'Deleted'], view_history: ['سجل الحضور', 'Attendance history'], pin_hidden: ['اضغط للإظهار', 'Tap to show'],
+    login_card: ['بيانات الدخول', 'Sign-in details'],
+    // records
+    rec_title: ['سجل البصمات', 'Check-in log'], rec_sub: ['كل تسجيل مع الصورة والموقع', 'Every check-in with photo and location'],
+    rec_from: ['من', 'From'], rec_to: ['إلى', 'To'], rec_emp: ['الموظف', 'Employee'], all_emps: ['كل الموظفين', 'All employees'], load_more: ['عرض المزيد', 'Load more'], rec_empty: ['لا توجد بصمات في هذه الفترة', 'No check-ins in this period'],
+    // excuses
+    ex_title: ['الأعذار', 'Excuses'], ex_sub: ['الإجازات المرضية والأعذار المرفوعة من الموظفين', 'Sick notes and excuses submitted by employees'],
+    f_pending: ['قيد المراجعة', 'Pending'], f_approved: ['معتمدة', 'Approved'], f_rejected: ['مرفوضة', 'Rejected'],
+    approve: ['اعتماد', 'Approve'], reject: ['رفض', 'Reject'], to_pending: ['إرجاع للمراجعة', 'Back to pending'], open_pdf: ['فتح المستند', 'Open document'],
+    reject_note: ['سبب الرفض (يظهر للموظف)', 'Reason (shown to the employee)'], ex_none: ['لا توجد أعذار هنا', 'No excuses here'], ex_days: ['{n} يوم', '{n} day(s)'],
+    ex_submitted: ['أُرسل {d}', 'Sent {d}'], ex_del_q: ['حذف هذا العذر ومستنده؟', 'Delete this excuse and its document?'], pages_n: ['{n} صفحة', '{n} page(s)'],
+    // settings
+    set_title: ['الإعدادات', 'Settings'],
+    s_office: ['موقع المكتب ونطاق التسجيل', 'Office location & check-in area'],
+    s_office_d: ['يُقبل الحضور والانصراف فقط من داخل هذه الدائرة. اسحب الدبوس أو الصق رابط الموقع من خرائط Google.', 'Check-in is accepted only inside this circle. Drag the pin or paste a Google Maps link.'],
+    s_maplink: ['رابط خرائط Google', 'Google Maps link'], s_maplink_ph: ['https://maps.app.goo.gl/…', 'https://maps.app.goo.gl/…'], s_read_link: ['قراءة الرابط', 'Read link'],
+    s_here: ['استخدم موقع هذا الجهاز', 'Use this device’s location'], s_radius: ['النطاق المسموح', 'Allowed radius'], s_label: ['اسم الموقع', 'Location name'],
+    s_lat: ['خط العرض', 'Latitude'], s_lng: ['خط الطول', 'Longitude'], s_map_fail: ['تعذّر تحميل الخريطة. أدخل الإحداثيات يدوياً أو الصق رابط الموقع.', 'Map could not load. Enter coordinates or paste a link.'],
+    s_radius_tip: ['ننصح بـ 150–250 م. تُراعى دقة GPS تلقائياً.', 'We suggest 150–250 m. GPS accuracy is taken into account automatically.'],
+    s_hours: ['الدوام', 'Working hours'], s_hours_d: ['الأوقات الافتراضية للموظفين الجدد، ودقائق السماح قبل احتساب التأخير.', 'Defaults for new employees, and grace minutes before an arrival counts as late.'],
+    s_grace: ['دقائق السماح', 'Grace minutes'], s_weekend: ['الإجازة الأسبوعية', 'Weekend days'], s_apply_all: ['تطبيق هذه الأوقات على جميع الموظفين الحاليين', 'Apply these hours to all current employees'],
+    s_company: ['بيانات الشركة', 'Company'], s_company_ar: ['اسم الشركة (عربي)', 'Company name (Arabic)'], s_company_en: ['اسم الشركة (إنجليزي)', 'Company name (English)'], s_phone: ['هاتف الشركة', 'Company phone'],
+    s_email: ['البريد والتنبيهات', 'Email & alerts'], s_email_d: ['يصل إلى هذا البريد: تنبيه عند كل دخول للوحة، ملخص الحضور الصباحي، ورموز استرداد كلمة المرور.', 'This inbox receives sign-in alerts, the morning attendance summary and password recovery codes.'],
+    s_hr_email: ['بريد الموارد البشرية', 'HR email'], s_sender: ['بريد المرسل (المسجّل في Brevo)', 'Sender address (registered in Brevo)'], s_digest: ['إرسال ملخص الحضور كل صباح عمل (9:00)', 'Send the attendance summary every workday morning (9:00)'],
+    s_test: ['إرسال بريد تجريبي', 'Send test email'], s_test_ok: ['أُرسل البريد التجريبي إلى {e}', 'Test email sent to {e}'],
+    s_service_off: ['خدمة البريد غير مفعّلة بعد. أضف مفتاح Brevo في Cloudflare (الخطوات أدناه).', 'The email service is not on yet. Add the Brevo key in Cloudflare (steps below).'],
+    s_service_on: ['خدمة البريد مفعّلة', 'Email service is on'], s_brevo_steps: ['طريقة تفعيل البريد', 'How to turn on email'],
+    s_security: ['الأمان', 'Security'], s_username: ['اسم المستخدم للوحة', 'Dashboard username'], s_change_pw: ['تغيير كلمة المرور', 'Change password'],
+    s_recovery: ['رمز الاسترداد الاحتياطي', 'Backup recovery code'], s_recovery_d: ['يتيح استعادة الدخول إذا تعذّر الوصول إلى البريد. احفظه في مكان آمن.', 'Lets you get back in if email is unavailable. Keep it somewhere safe.'],
+    s_recovery_new: ['إنشاء رمز جديد', 'Create a new code'], s_recovery_has: ['يوجد رمز محفوظ', 'A code is saved'], s_recovery_none: ['لا يوجد رمز بعد', 'No code yet'],
+    s_devices: ['الأجهزة المسجّل دخولها', 'Signed-in devices'], s_this_device: ['هذا الجهاز', 'This device'], s_end: ['إخراج', 'Sign out'], s_end_all: ['إخراج كل الأجهزة الأخرى', 'Sign out all other devices'],
+    s_issues: ['مشكلات الموقع', 'Location issues'], s_issues_d: ['محاولات التسجيل المرفوضة لأنها خارج النطاق، ومشكلات الموقع والكاميرا على هواتف الموظفين.', 'Check-ins refused for being out of range, and location/camera problems on staff phones.'],
+    s_no_issues: ['لا توجد مشكلات مسجّلة', 'No issues recorded'], s_appearance: ['المظهر واللغة', 'Appearance & language'], saved: ['تم الحفظ', 'Saved'],
+    s_need_pw: ['تغيير البريد يتطلب كلمة المرور الحالية', 'Changing the email needs your current password'],
+    pw_current: ['كلمة المرور الحالية', 'Current password'], pw_new: ['كلمة المرور الجديدة', 'New password'], pw_new2: ['تأكيد كلمة المرور', 'Confirm password'],
+    pw_mismatch: ['كلمتا المرور غير متطابقتين', 'Passwords do not match'], pw_changed: ['تم تغيير كلمة المرور', 'Password changed'],
+    pw_force_t: ['اختر كلمة مرور جديدة', 'Choose a new password'], pw_force_d: ['أنت تستخدم كلمة مرور مؤقتة. اختر كلمة مرور خاصة بك (8 أحرف على الأقل).', 'You are using a temporary password. Choose your own (at least 8 characters).'],
+    rc_title: ['رمز الاسترداد', 'Recovery code'], rc_save: ['انسخ هذا الرمز واحفظه في مكان آمن. لن يظهر مرة أخرى.', 'Copy this code and keep it safe. It will not be shown again.'],
+    fg_title: ['استعادة الدخول', 'Recover access'], fg_email: ['إرسال رمز إلى البريد', 'Email me a code'], fg_code: ['لدي رمز الاسترداد', 'I have a recovery code'],
+    fg_sent: ['أُرسل رمز إلى {e}', 'A code was sent to {e}'], fg_code6: ['الرمز المرسل (6 أرقام)', 'Code from the email (6 digits)'], fg_rc: ['رمز الاسترداد', 'Recovery code'],
+    fg_done: ['تم تعيين كلمة المرور. سجّل الدخول الآن.', 'Password set. Sign in now.'], fg_set: ['تعيين كلمة المرور', 'Set password'],
+    wd0: ['الأحد', 'Sun'], wd1: ['الاثنين', 'Mon'], wd2: ['الثلاثاء', 'Tue'], wd3: ['الأربعاء', 'Wed'], wd4: ['الخميس', 'Thu'], wd5: ['الجمعة', 'Fri'], wd6: ['السبت', 'Sat'],
+    signout_q: ['تسجيل الخروج من لوحة الموارد البشرية؟', 'Sign out of the HR dashboard?'],
+  });
+
+  const NAV = [['today', 'grid'], ['employees', 'users'], ['records', 'camera'], ['reports', 'chart'], ['excuses', 'doc'], ['settings', 'gear']];
+  const state = { token: U.store.get(TOKEN_KEY), view: 'today', date: null, ov: null, list: null, filter: 'all', q: '', empQ: '', pending: 0,
+    rec: null, ex: { status: 'pending', items: null, next: null }, tz: 'Asia/Riyadh' };
+
+  ['#artMark', '#formMark', '#sideMark', '#topMark'].forEach((s) => { const el = $(s); if (el) el.outerHTML = U.MARK; });
+  I.apply();
+  $('[data-t="art_h"]').innerHTML = t('art_h');
+
+  /* ───────── access ───────── */
+  async function call(action, args) {
+    try { return await U.rpc(action, Object.assign({ p_token: state.token }, args || {})); } catch (e) {
+      if (e.code === 'unauthorized') { signOut(true); }
+      throw e;
+    }
+  }
+  const fail = (e) => { if (e && e.code !== 'unauthorized') U.toast(U.errorText(e), 'bad'); };
+
+  function showLogin() {
+    $('#aApp').classList.add('hidden'); $('#aLogin').classList.remove('hidden');
+    const u = U.store.get('usl.admin.user'); if (u) $('#aUser').value = u;
+    setTimeout(() => (u ? $('#aPass') : $('#aUser')).focus(), 200);
+  }
+  async function showApp() {
+    $('#aLogin').classList.add('hidden'); $('#aApp').classList.remove('hidden');
+    drawNav();
+    try { await ensureList(); } catch (e) { return fail(e); }
+    go(state.view, true);
+    if (state.list.settings.must_change_password) forceChange();
+    refreshPending();
+  }
+  $('#aLoginForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = $('#aLoginBtn'); U.busy(btn, true);
+    try {
+      const r = await U.rpc('admin_login', { p_username: $('#aUser').value.trim(), p_password: $('#aPass').value });
+      state.token = r.token; U.store.set(TOKEN_KEY, r.token); U.store.set('usl.admin.user', $('#aUser').value.trim());
+      state.tmpPass = r.must_change_password ? $('#aPass').value : null;
+      $('#aPass').value = '';
+      await showApp();
+    } catch (e) {
+      const f = $('#aLoginForm'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+      U.toast(U.errorText(e), 'bad');
+    } finally { U.busy(btn, false); }
+  });
+  $('#aForgot').onclick = forgotSheet;
+  function signOut(expired) {
+    if (state.token && !expired) U.rpc('admin_logout', { p_token: state.token }).catch(() => {});
+    U.store.del(TOKEN_KEY); state.token = null; state.list = null; state.ov = null;
+    showLogin();
+    if (expired) U.toast(t('e.unauthorized'));
+  }
+
+  function forgotSheet() {
+    U.sheet(`<div class="sheet-head"><div><span class="eyebrow">Recovery</span><h3 style="margin-top:6px">${esc(t('fg_title'))}</h3></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      <label class="field"><span>${esc(t('a_user'))}</span><input class="input ltr" id="fgUser" value="${esc($('#aUser').value.trim())}"></label>
+      <div class="seg" style="margin-bottom:16px;width:100%"><button class="on" data-m="email" style="flex:1">${esc(t('fg_email'))}</button><button data-m="code" style="flex:1">${esc(t('fg_code'))}</button></div>
+      <div id="fgBody"></div>`, (el, close) => {
+      let mode = 'email', sent = false;
+      const draw = () => {
+        $('#fgBody', el).innerHTML = mode === 'email' && !sent
+          ? `<button class="btn block" id="fgSend">${U.ICONS.mail}${esc(t('fg_email'))}</button>`
+          : `${mode === 'email' ? `<label class="field"><span>${esc(t('fg_code6'))}</span><input class="input ltr num" id="fgCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>`
+            : `<label class="field"><span>${esc(t('fg_rc'))}</span><input class="input ltr" id="fgCode" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters"></label>`}
+            <label class="field"><span>${esc(t('pw_new'))}</span><input class="input ltr" id="fgPw" type="password" autocomplete="new-password"></label>
+            <button class="btn block" id="fgSet">${esc(t('fg_set'))}</button>`;
+        const s = $('#fgSend', el);
+        if (s) s.onclick = async () => {
+          U.busy(s, true);
+          try { const r = await U.rpc('admin_forgot_send', { p_username: $('#fgUser', el).value.trim() }); sent = true; draw(); U.toast(t('fg_sent', { e: r.email }), 'ok'); }
+          catch (e) { U.busy(s, false); fail(e); }
+        };
+        const b = $('#fgSet', el);
+        if (b) b.onclick = async () => {
+          U.busy(b, true);
+          try {
+            const args = { p_username: $('#fgUser', el).value.trim(), p_code: $('#fgCode', el).value, p_new_password: $('#fgPw', el).value };
+            const r = await U.rpc(mode === 'email' ? 'admin_forgot_reset' : 'admin_recover', args);
+            close(); U.toast(t('fg_done'), 'ok');
+            if (r.recovery_code) showRecoveryCode(r.recovery_code);
+          } catch (e) { U.busy(b, false); fail(e); }
+        };
+      };
+      $$('.seg button', el).forEach((b) => { b.onclick = () => { mode = b.dataset.m; $$('.seg button', el).forEach((x) => x.classList.toggle('on', x === b)); draw(); }; });
+      draw();
+    });
+  }
+  function showRecoveryCode(code) {
+    U.sheet(`<div class="sheet-head"><div><span class="eyebrow">Recovery code</span><h3 style="margin-top:6px">${esc(t('rc_title'))}</h3></div></div>
+      <p class="muted small">${esc(t('rc_save'))}</p><div class="code-box">${esc(code)}</div>
+      <div class="grid-2"><button class="btn ghost" id="rcCopy">${esc(t('copy'))}</button><button class="btn" data-close>${esc(t('close'))}</button></div>`,
+    (el) => { $('#rcCopy', el).onclick = () => U.copyText(code); });
+  }
+  function forceChange() {
+    passwordSheet(true);
+  }
+  function passwordSheet(forced) {
+    U.sheet(`<div class="sheet-head"><div><span class="eyebrow">Security</span><h3 style="margin-top:6px">${esc(t(forced ? 'pw_force_t' : 's_change_pw'))}</h3>
+      ${forced ? `<p class="muted small" style="margin-top:6px">${esc(t('pw_force_d'))}</p>` : ''}</div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      <label class="field ${forced && state.tmpPass ? 'hidden' : ''}"><span>${esc(t('pw_current'))}</span><input class="input ltr" id="pwCur" type="password" autocomplete="current-password" value="${esc(forced && state.tmpPass ? state.tmpPass : '')}"></label>
+      <label class="field"><span>${esc(t('pw_new'))}</span><input class="input ltr" id="pwNew" type="password" autocomplete="new-password" autofocus></label>
+      <label class="field"><span>${esc(t('pw_new2'))}</span><input class="input ltr" id="pwNew2" type="password" autocomplete="new-password"></label>
+      <button class="btn block" id="pwSave">${esc(t('save'))}</button>`, (el, close) => {
+      $('#pwSave', el).onclick = async (ev) => {
+        if ($('#pwNew', el).value !== $('#pwNew2', el).value) return U.toast(t('pw_mismatch'), 'bad');
+        const b = ev.currentTarget; U.busy(b, true);
+        try {
+          await call('admin_change_password', { p_current: $('#pwCur', el).value, p_new: $('#pwNew', el).value });
+          state.tmpPass = null; close(); U.toast(t('pw_changed'), 'ok');
+          await ensureList(true); if (state.view === 'today' || state.view === 'settings') render();
+        } catch (e) { U.busy(b, false); fail(e); }
+      };
+    });
+  }
+
+  /* ───────── shell ───────── */
+  function drawNav() {
+    const item = ([k, ic]) => `<button data-nav="${k}" class="${state.view === k ? 'on' : ''}">${U.ICONS[ic]}<span>${esc(t('nav_' + k))}</span>${k === 'excuses' && state.pending ? `<span class="badge num">${state.pending}</span>` : ''}</button>`;
+    $('#nav').innerHTML = NAV.map(item).join('');
+    $('#mnav').innerHTML = NAV.map(item).join('');
+    $$('[data-nav]').forEach((b) => { b.onclick = () => go(b.dataset.nav); });
+    $('#sideOut').innerHTML = `${U.ICONS.logout}${esc(t('sign_out'))}`;
+    $('#sideOut').onclick = async () => { if (await U.confirmSheet(t('signout_q'), '', t('sign_out'))) signOut(); };
+  }
+  function go(view, force) {
+    if (state.view === view && !force) return;
+    state.view = view;
+    drawNav();
+    render();
+    window.scrollTo({ top: 0 });
+  }
+  function render() {
+    const v = $('#view');
+    v.classList.remove('fade-in'); void v.offsetWidth; v.classList.add('fade-in');
+    const fn = { today: renderToday, employees: renderEmployees, records: renderRecords, reports: () => A.reports.render(v), excuses: renderExcuses, settings: renderSettings }[state.view];
+    fn(v);
+  }
+  window.addEventListener('usl:lang', () => { if (state.token && state.list) { drawNav(); render(); } $('[data-t="art_h"]').innerHTML = t('art_h'); });
+  window.addEventListener('usl:theme', () => { if (state.view === 'settings' && A.map) A.map.retheme(); });
+
+  async function ensureList(force) {
+    if (!state.list || force) state.list = await call('admin_list');
+    state.tz = state.list.settings.timezone || 'Asia/Riyadh';
+    return state.list;
+  }
+  async function refreshPending() {
+    try { const r = await call('admin_excuses', { p_status: 'pending', p_limit: 1 }); state.pending = r.pending; drawNav(); } catch (e) {}
+  }
+  const head = (eyebrow, title, sub, actions) => `<div class="page-head"><div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="actions">${actions || ''}</div></div>`;
+  const avatar = (r, photo) => `<div class="avatar">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(this.dataset.i))" data-i="${esc(U.initials(U.displayName(r)))}">` : esc(U.initials(U.displayName(r)))}</div>`;
+  const skeleton = () => `<div class="card"><div class="skel" style="height:18px;width:40%"></div><div class="skel" style="height:14px;width:70%;margin-top:14px"></div><div class="skel" style="height:14px;width:55%;margin-top:10px"></div></div>`;
+  function lightbox(src) {
+    const d = document.createElement('div'); d.className = 'lightbox'; d.innerHTML = `<img src="${esc(src)}" alt="">`;
+    d.onclick = () => d.remove(); document.body.appendChild(d);
+  }
+
+  /* ───────── TODAY ───────── */
+  async function renderToday(v) {
+    const s = state.list.settings;
+    const today = U.todayISO(state.tz);
+    const date = state.date || today;
+    const title = date === today ? t('today_title') : U.fmtDate(date, { year: 'numeric' });
+    v.innerHTML = head(new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }), title, '',
+      `<div class="date-nav"><button id="dPrev" aria-label="prev">${U.ICONS.chevronL}</button><input type="date" id="dPick" value="${date}" max="${today}" class="num"><button id="dNext" aria-label="next" ${date >= today ? 'disabled style="opacity:.3"' : ''}>${U.ICONS.chevron}</button></div>
+       <button class="icon-btn" id="dRefresh" aria-label="${esc(t('refresh'))}">${U.ICONS.refresh}</button>`)
+      + setupCard(s) + `<div id="tBody">${skeleton()}</div>`;
+    const setDate = (d) => { state.date = d >= today ? null : d; state.ov = null; renderToday(v); };
+    $('#dPrev').onclick = () => setDate(U.addDays(date, -1));
+    $('#dNext').onclick = () => { if (date < today) setDate(U.addDays(date, 1)); };
+    $('#dPick').onchange = (e) => { if (e.target.value) setDate(e.target.value); };
+    $('#dRefresh').onclick = () => { state.ov = null; renderToday(v); };
+    bindSetup(v);
+    try {
+      if (!state.ov || state.ov.date !== date) state.ov = await call('admin_overview', { p_date: date });
+    } catch (e) { $('#tBody').innerHTML = `<div class="card empty">${esc(U.errorText(e))}</div>`; return; }
+    if (state.view !== 'today') return;
+    drawToday();
+  }
+  function setupCard(s) {
+    const su = s.setup || {};
+    const items = [['password', su.password, 'pw'], ['office', su.office, 'settings'], ['employees', state.list.employees.length > 0, 'employees'],
+      ['email', su.email, 'settings'], ['service', su.email_service && su.email_sender, 'settings'], ['recovery', su.recovery, 'rc']];
+    if (items.every((x) => x[1])) return '';
+    return `<section class="card setup"><div class="card-head"><div class="ico">${U.ICONS.target}</div><div><h3>${esc(t('setup_title'))}</h3><div class="muted small">${esc(t('setup_sub'))}</div></div></div>
+      ${items.map(([k, done, act]) => `<div class="it ${done ? 'done' : ''}"><span class="ck">${U.ICONS.check}</span><span class="tx">${esc(t('su_' + k))}</span>
+        ${done ? '' : `<button class="btn soft sm" data-setup="${act}">${U.ICONS.chevron.replace('<svg', '<svg style="transform:var(--flip)"')}</button>`}</div>`).join('')}</section>`;
+  }
+  function bindSetup(v) {
+    $$('[data-setup]', v).forEach((b) => { b.onclick = () => {
+      const a = b.dataset.setup;
+      if (a === 'pw') passwordSheet(!!state.tmpPass);
+      else if (a === 'rc') recoverySheet();
+      else go(a);
+    }; });
+  }
+
+  function drawToday() {
+    const o = state.ov, rows = o.rows;
+    const c = (f) => rows.filter(f).length;
+    const k = { in: c((r) => r.state === 'in'), present: c((r) => r.check_in), late: c((r) => r.status === 'late'), absent: c((r) => r.state === 'absent'), excused: c((r) => r.state === 'excused'), rejects: o.rejects_today };
+    const total = o.total || 0;
+    const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
+    const kpi = (key, cls, n, showOf) => `<button class="kpi ${cls} ${state.filter === key ? 'on' : ''}" data-f="${key}"><div class="k"><i></i>${esc(t('k_' + key))}</div>
+      <div class="v num">${U.n(n)}${showOf ? ` <small>${esc(t('of_n', { n: U.n(total) }))}</small>` : ''}</div><div class="bar"><span data-w="${key === 'rejects' ? Math.min(100, n * 20) : pct(n)}"></span></div></button>`;
+    const s = state.list.settings, off = s.office;
+    $('#tBody').innerHTML = `
+      ${o.weekend ? `<div class="note">${U.ICONS.info}<span>${esc(t('weekend_banner'))}</span></div>` : ''}
+      <div class="kpis">${kpi('in', 'ok', k.in, true)}${kpi('present', '', k.present, true)}${kpi('late', 'warn', k.late)}${kpi('absent', 'bad', k.absent)}${kpi('excused', 'info', k.excused)}${kpi('rejects', 'gold', k.rejects)}</div>
+      <div class="two">
+        <section class="card">
+          <div class="toolbar"><div class="search">${U.ICONS.search}<input class="input" id="tQ" placeholder="${esc(t('search_emp'))}" value="${esc(state.q)}"></div></div>
+          <div class="chips" id="tChips" style="margin-bottom:8px"></div>
+          <div id="tList"></div>
+        </section>
+        <div class="side-col">
+          <section class="card"><div class="card-head"><h3 class="cap">${esc(t('chart_title'))}</h3><span class="spacer"></span>
+            <span class="tiny muted row" style="gap:10px"><span class="row" style="gap:5px"><i style="width:8px;height:8px;border-radius:2px;background:var(--ink-2);display:inline-block"></i>${esc(t('chart_on'))}</span>
+            <span class="row" style="gap:5px"><i style="width:8px;height:8px;border-radius:2px;background:var(--gold);display:inline-block"></i>${esc(t('chart_late'))}</span></span></div>
+            <div class="chart">${o.days.map((d) => {
+              const max = Math.max(1, total);
+              return `<div class="col ${d.weekend ? 'we' : ''} ${d.d === o.date ? 'today' : ''}" title="${esc(d.d)} · ${d.present}/${d.late}"><div class="stack"><span class="p" data-h="${(d.present / max) * 100}"></span><span class="l" data-h="${(d.late / max) * 100}"></span></div>
+                <div class="lbl num">${Number(d.d.slice(8))}</div></div>`; }).join('')}</div></section>
+          <section class="card"><div class="card-head"><div class="ico">${U.ICONS.building}</div><div style="flex:1"><h3>${esc(off.label || t('office_card'))}</h3>
+            <div class="muted small">${off.lat != null ? esc(t('office_radius', { r: U.n(off.radius) })) : esc(t('office_unset'))}</div></div></div>
+            ${off.lat != null ? `<a class="btn ghost sm block" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${off.lat},${off.lng}">${U.ICONS.pin}${esc(t('dd_map'))}</a>` : `<button class="btn gold sm block" id="goOffice">${esc(t('set_office'))}</button>`}
+          </section>
+        </div>
+      </div>`;
+    requestAnimationFrame(() => {
+      $$('.kpi .bar span').forEach((s2) => { s2.style.width = s2.dataset.w + '%'; });
+      $$('.chart .stack span').forEach((s2) => { s2.style.height = s2.dataset.h + '%'; });
+    });
+    $$('.kpi').forEach((b) => { b.onclick = () => { state.filter = state.filter === b.dataset.f ? 'all' : b.dataset.f; drawToday(); }; });
+    const gO = $('#goOffice'); if (gO) gO.onclick = () => go('settings');
+    $('#tQ').oninput = (e) => { state.q = e.target.value; drawTodayList(); };
+    drawTodayList();
+  }
+  const FILTERS = {
+    all: () => true, in: (r) => r.state === 'in', present: (r) => !!r.check_in, left: (r) => r.state === 'left', late: (r) => r.status === 'late',
+    absent: (r) => r.state === 'absent', excused: (r) => r.state === 'excused', not_yet: (r) => r.state === 'not_yet', rejects: (r) => r.rejects > 0,
+  };
+  function drawTodayList() {
+    const o = state.ov, tz = o.timezone;
+    const base = o.rows.filter((r) => U.match(state.q, [r.name, r.name_en, r.national_id, r.department, r.job_title, r.code]));
+    const chips = ['all', 'in', 'left', 'late', 'absent', 'excused', 'not_yet', 'rejects'].map((f) => [f, base.filter(FILTERS[f]).length])
+      .filter(([f, n]) => f === 'all' || n || state.filter === f);
+    $('#tChips').innerHTML = chips.map(([f, n]) => `<button class="chip ${state.filter === f ? 'on' : ''}" data-c="${f}">${esc(t(f === 'present' ? 'k_present' : 'f_' + f))} <b class="num">${n}</b></button>`).join('');
+    $$('#tChips .chip').forEach((b) => { b.onclick = () => { state.filter = b.dataset.c; $$('.kpi').forEach((k) => k.classList.toggle('on', k.dataset.f === state.filter)); drawTodayList(); }; });
+    const ORDER = { in: 0, left: 1, not_yet: 2, absent: 3, excused: 4, off: 5 };
+    const rows = base.filter(FILTERS[state.filter] || FILTERS.all).sort((a, b) => (ORDER[a.state] - ORDER[b.state]) || String(a.check_in || '').localeCompare(String(b.check_in || '')) || U.displayName(a).localeCompare(U.displayName(b), I.lang));
+    if (!o.rows.length) {
+      $('#tList').innerHTML = `<div class="empty">${U.ICONS.users}<h4>${esc(t('no_emps'))}</h4><button class="btn gold sm" id="addFirst" style="margin-top:12px">${U.ICONS.plus}${esc(t('add_first'))}</button></div>`;
+      $('#addFirst').onclick = () => employeeForm(null);
+      return;
+    }
+    if (!rows.length) { $('#tList').innerHTML = `<div class="empty">${U.ICONS.search}<h4>${esc(t('nobody'))}</h4></div>`; return; }
+    const stPill = (r) => {
+      if (r.state === 'in' || r.state === 'left') return `${U.pill(r.state)}${r.status === 'late' ? ' ' + U.pill('late') : ''}`;
+      return U.pill(r.state);
+    };
+    const worked = (r) => r.worked_minutes + (r.last_in && o.date === o.today ? Math.max(0, (Date.now() - Date.parse(r.last_in)) / 60000) : 0);
+    $('#tList').innerHTML = `
+      <div class="tbl-wrap only-desk"><table class="tbl"><thead><tr><th>${esc(t('col_emp'))}</th><th>${esc(t('col_state'))}</th><th>${esc(t('col_in'))}</th><th>${esc(t('col_out'))}</th><th>${esc(t('col_worked'))}</th><th class="r">${esc(t('col_dist'))}</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr class="tap" data-emp="${r.id}"><td><div class="name">${avatar(r, r.in_photo_url)}<div><b>${esc(U.displayName(r))}</b><small>${esc(r.department || r.job_title || '')}</small></div></div></td>
+        <td>${stPill(r)}${r.rejects ? ` <span class="pill gold plain" title="${esc(t('rejects_n', { n: r.rejects }))}">${U.n(r.rejects)}×</span>` : ''}${r.edited ? ' <span class="pill info plain">HR</span>' : ''}</td>
+        <td class="num">${U.fmtTime(r.check_in, tz)}</td><td class="num">${r.last_in ? '—' : U.fmtTime(r.check_out, tz)}</td>
+        <td class="num">${r.check_in ? esc(U.fmtMinutes(worked(r))) : '—'}</td><td class="num r">${r.in_distance != null ? esc(U.fmtDistance(r.in_distance)) : '—'}</td></tr>`).join('')}</tbody></table></div>
+      <div class="pcards only-phone">${rows.map((r) => `<div class="pcard" data-emp="${r.id}">${avatar(r, r.in_photo_url)}<div class="main2"><b>${esc(U.displayName(r))}</b>
+        <small class="num">${r.check_in ? `${U.fmtTime(r.check_in, tz)} → ${r.last_in ? '…' : U.fmtTime(r.check_out, tz)} · ${esc(U.fmtMinutes(worked(r)))}` : esc(r.department || '')}</small></div>
+        <div class="end">${stPill(r)}${r.rejects ? `<span class="pill gold plain">${U.n(r.rejects)}×</span>` : ''}</div></div>`).join('')}</div>`;
+    $$('#tList [data-emp]').forEach((el) => { el.onclick = () => dayDetail(el.dataset.emp, o.date); });
+  }
+
+  /* ───────── one employee's day ───────── */
+  async function dayDetail(empId, date, onChange) {
+    let d;
+    try { d = await call('admin_day', { p_employee: empId, p_date: date }); } catch (e) { return fail(e); }
+    const tz = state.tz, a = d.attendance;
+    const hm = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz }) : '');
+    U.sheet(`<div class="sheet-head">${avatar(d.employee)}<div style="flex:1;min-width:0"><span class="eyebrow">${esc(date)}</span><h3 style="margin-top:4px">${esc(U.displayName(d.employee))}</h3>
+        <div class="muted small">${esc(U.fmtDate(date, { year: 'numeric' }))}</div></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      <div class="stats3" style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:6px;margin-bottom:6px">
+        <div><div class="tiny muted">${esc(t('col_in'))}</div><b class="num">${a ? U.fmtTime(a.check_in, tz) : '—'}</b></div>
+        <div><div class="tiny muted">${esc(t('col_out'))}</div><b class="num">${a && !a.last_in ? U.fmtTime(a.check_out, tz) : '—'}</b></div>
+        <div><div class="tiny muted">${esc(t('col_worked'))}</div><b class="num">${a ? esc(U.fmtMinutes(a.worked_minutes)) : '—'}</b></div>
+        <div><div class="tiny muted">${esc(t('col_state'))}</div>${a ? U.pill(a.status) : U.pill('absent')}</div></div>
+      ${a && a.edited ? `<div class="note">${U.ICONS.info}<span>${esc(t('edited_by_hr'))}${a.note ? ' · ' + esc(a.note) : ''}</span></div>` : ''}
+      <h3 class="cap" style="margin-top:16px">${esc(t('dd_prints'))}</h3>
+      ${d.punches.length ? `<div class="punches">${d.punches.map((p) => `<div class="pc">${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" data-zoom="${esc(p.photo_url)}" loading="lazy">` : `<div class="noimg">${esc(t('by_hr'))}</div>`}
+        <div class="bd"><b>${esc(t(p.type === 'in' ? 'in_word' : 'out_word'))} · <span class="num">${U.fmtTime(p.at, tz)}</span></b>
+        <span class="muted tiny">${p.distance != null ? `${esc(U.fmtDistance(p.distance))} ${esc(t('dd_from_office'))}` : ''}${p.accuracy ? ` · ±${U.n(p.accuracy)} ${esc(t('meters'))}` : ''}</span>
+        ${p.lat != null ? `<div><a class="tiny" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">${esc(t('dd_map'))} ↗</a></div>` : ''}</div></div>`).join('')}</div>`
+        : `<p class="muted small" style="margin:8px 0 16px">${esc(t('dd_none'))}</p>`}
+      ${d.rejects.length ? `<h3 class="cap">${esc(t('dd_rejects'))}</h3><div class="list" style="margin-bottom:14px">${d.rejects.map((r) => `<div class="li"><div class="main"><div class="t num">${U.fmtTime(r.at, tz)} · ${esc(t('r_' + r.reason))}</div>
+        <div class="s num">${esc(U.fmtDistance(r.distance))} ${esc(t('dd_from_office'))} · ±${U.n(r.accuracy)} ${esc(t('meters'))}</div></div>
+        ${r.lat != null ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${r.lat},${r.lng}">${esc(t('dd_map'))}</a>` : ''}</div>`).join('')}</div>` : ''}
+      <div class="card flat" style="background:var(--surface-2)"><h3 style="font-size:15px">${esc(t('dd_fix'))}</h3><p class="muted small" style="margin:4px 0 14px">${esc(t('dd_fix_sub'))}</p>
+        <div class="grid-2" style="margin-bottom:12px"><label class="field"><span>${esc(t('dd_in'))}</span><input class="input num" type="time" id="fxIn" value="${a ? hm(a.check_in) : esc(d.employee.shift_start)}"></label>
+          <label class="field"><span>${esc(t('dd_out'))}</span><input class="input num" type="time" id="fxOut" value="${a && !a.last_in ? hm(a.check_out) : (a ? '' : esc(d.employee.shift_end))}"></label></div>
+        <label class="field"><span>${esc(t('dd_note'))}</span><input class="input" id="fxNote" maxlength="200" value="${esc((a && a.note) || '')}"></label>
+        <div class="row wrap"><button class="btn" id="fxSave">${esc(t('dd_save'))}</button>${a ? `<button class="btn danger-ghost" id="fxDel">${U.ICONS.trash}${esc(t('dd_delete'))}</button>` : ''}</div></div>`,
+    (el, close) => {
+      $$('[data-zoom]', el).forEach((img) => { img.onclick = () => lightbox(img.dataset.zoom); });
+      const after = () => { state.ov = null; close(); if (onChange) onChange(); else if (state.view === 'today') renderToday($('#view')); };
+      $('#fxSave', el).onclick = async (ev) => {
+        const b = ev.currentTarget; U.busy(b, true);
+        try { await call('admin_fix_day', { p_employee: empId, p_date: date, p_in: $('#fxIn', el).value, p_out: $('#fxOut', el).value || null, p_note: $('#fxNote', el).value.trim() || null }); U.toast(t('dd_saved'), 'ok'); after(); }
+        catch (e) { U.busy(b, false); fail(e); }
+      };
+      const del = $('#fxDel', el);
+      if (del) del.onclick = async () => {
+        if (!(await U.confirmSheet(t('dd_delete_q'), '', t('delete')))) return;
+        try { await call('admin_delete_day', { p_employee: empId, p_date: date }); U.toast(t('deleted'), 'ok'); after(); } catch (e) { fail(e); }
+      };
+    }, null, 'wide');
+  }
+
+  /* ───────── EMPLOYEES ───────── */
+  function renderEmployees(v) {
+    const emps = state.list.employees;
+    const active = emps.filter((e) => e.active).length;
+    v.innerHTML = head('Staff directory', t('emp_title'), esc(t('emp_sub', { n: U.n(active) })),
+      `<button class="btn ghost sm" id="eImport">${U.ICONS.upload}${esc(t('import_x'))}</button><button class="btn ghost sm" id="eExport">${U.ICONS.download}${esc(t('export_x'))}</button>
+       <button class="btn gold sm" id="eAdd">${U.ICONS.plus}${esc(t('add_emp'))}</button>`)
+      + `<section class="card"><div class="toolbar"><div class="search">${U.ICONS.search}<input class="input" id="eQ" placeholder="${esc(t('search_emp'))}" value="${esc(state.empQ)}"></div></div><div id="eList"></div></section>`;
+    $('#eAdd').onclick = () => employeeForm(null);
+    $('#eImport').onclick = () => A.reports.importSheet();
+    $('#eExport').onclick = () => A.reports.exportEmployees();
+    $('#eQ').oninput = (e) => { state.empQ = e.target.value; drawEmployees(); };
+    drawEmployees();
+  }
+  function drawEmployees() {
+    const rows = state.list.employees.filter((e) => U.match(state.empQ, [e.name, e.name_en, e.national_id, e.phone, e.department, e.job_title, e.code]))
+      .sort((a, b) => (b.active - a.active) || U.displayName(a).localeCompare(U.displayName(b), I.lang));
+    const el = $('#eList');
+    if (!state.list.employees.length) { el.innerHTML = `<div class="empty">${U.ICONS.users}<h4>${esc(t('no_emps'))}</h4></div>`; return; }
+    if (!rows.length) { el.innerHTML = `<div class="empty">${U.ICONS.search}<h4>${esc(t('nobody'))}</h4></div>`; return; }
+    el.innerHTML = `<div class="tbl-wrap only-desk"><table class="tbl"><thead><tr><th>${esc(t('col_emp'))}</th><th>${esc(t('col_id'))}</th><th>${esc(t('col_dept'))}</th><th>${esc(t('col_hours'))}</th><th>${esc(t('col_pin'))}</th><th>${esc(t('col_status'))}</th></tr></thead>
+      <tbody>${rows.map((e) => `<tr class="tap" data-edit="${e.id}"><td><div class="name">${avatar(e)}<div><b>${esc(U.displayName(e))}</b><small>${esc(e.job_title || '')}</small></div></div></td>
+        <td class="num ltr">${esc(e.national_id || '—')}</td><td>${esc(e.department || '—')}</td><td class="num" dir="ltr" style="text-align:start">${esc(e.shift_start)}–${esc(e.shift_end)}</td>
+        <td><button class="link-btn pin-cell num" data-pin="${esc(e.pin || '')}" title="${esc(t('pin_hidden'))}">••••</button></td>
+        <td>${e.active ? `<span class="pill ok">${esc(t('active'))}</span>` : `<span class="pill">${esc(t('inactive'))}</span>`}</td></tr>`).join('')}</tbody></table></div>
+      <div class="pcards only-phone">${rows.map((e) => `<div class="pcard" data-edit="${e.id}">${avatar(e)}<div class="main2"><b>${esc(U.displayName(e))}</b><small>${esc([e.job_title, e.department].filter(Boolean).join(' · '))}</small></div>
+        <div class="end">${e.active ? '' : `<span class="pill">${esc(t('inactive'))}</span>`}<small class="num muted ltr">${esc(e.national_id || '')}</small></div></div>`).join('')}</div>`;
+    $$('#eList [data-pin]').forEach((b) => { b.onclick = (ev) => { ev.stopPropagation(); b.textContent = b.textContent === '••••' ? (b.dataset.pin || '—') : '••••'; }; });
+    $$('#eList [data-edit]').forEach((r) => { r.onclick = () => employeeForm(state.list.employees.find((e) => e.id === r.dataset.edit)); });
+  }
+  const randomPin = () => String(1000 + Math.floor(Math.random() * 9000));
+  function employeeForm(emp) {
+    const s = state.list.settings, isNew = !emp, e = emp || { shift_start: s.default_start, shift_end: s.default_end, active: true };
+    const depts = Array.from(new Set(state.list.employees.map((x) => x.department).filter(Boolean)));
+    U.sheet(`<div class="sheet-head">${isNew ? '' : avatar(e)}<div style="flex:1"><span class="eyebrow">${isNew ? 'New employee' : esc(e.code)}</span><h3 style="margin-top:4px">${esc(isNew ? t('emp_new') : U.displayName(e))}</h3></div>
+      <button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_name'))} *</span><input class="input" id="fName" value="${esc(e.name || '')}" dir="rtl"></label>
+        <label class="field"><span>${esc(t('f_name_en'))}</span><input class="input" id="fNameEn" value="${esc(e.name_en || '')}" dir="ltr"></label></div>
+      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_nid'))} *</span><input class="input ltr num" id="fNid" inputmode="numeric" maxlength="10" value="${esc(e.national_id || '')}"></label>
+        <label class="field"><span>${esc(t('f_phone'))}</span><input class="input ltr num" id="fPhone" inputmode="tel" value="${esc(e.phone || '')}" placeholder="05xxxxxxxx"></label></div>
+      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_job'))}</span><input class="input" id="fJob" value="${esc(e.job_title || '')}"></label>
+        <label class="field"><span>${esc(t('f_dept'))}</span><input class="input" id="fDept" list="deptList" value="${esc(e.department || '')}"><datalist id="deptList">${depts.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></label></div>
+      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_email'))}</span><input class="input ltr" id="fEmail" type="email" value="${esc(e.email || '')}"></label>
+        <label class="field"><span>${esc(t('f_code'))}</span><input class="input ltr num" id="fCode" value="${esc(e.code || '')}" placeholder="${esc(t('f_code_auto'))}"></label></div>
+      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_start'))}</span><input class="input num" type="time" id="fStart" value="${esc(e.shift_start)}"></label>
+        <label class="field"><span>${esc(t('f_end'))}</span><input class="input num" type="time" id="fEnd" value="${esc(e.shift_end)}"></label></div>
+      <label class="field"><span>${esc(t('f_pin'))}${isNew ? ' *' : ''}</span><input class="input ltr num pin-cell" id="fPin" inputmode="numeric" maxlength="8" value="${isNew ? randomPin() : esc(e.pin || '')}">
+        <small class="field-hint">${esc(t('f_pin_hint'))}</small></label>
+      <label class="check" style="margin-bottom:18px"><input type="checkbox" id="fActive" ${e.active ? 'checked' : ''}>${esc(t('f_active'))}</label>
+      <button class="btn block" id="fSave">${esc(t('save'))}</button>
+      ${isNew ? '' : `<div class="row wrap" style="margin-top:12px">
+        <button class="btn ghost sm" id="fShare">${U.ICONS.share}${esc(t('share_login'))}</button>
+        <button class="btn ghost sm" id="fHist">${U.ICONS.calendar}${esc(t('view_history'))}</button>
+        <span class="spacer"></span><button class="btn danger-ghost sm" id="fDel">${U.ICONS.trash}${esc(t('del_emp'))}</button></div>`}`, (el, close) => {
+      $('#fSave', el).onclick = async (ev) => {
+        const b = ev.currentTarget;
+        const p = { name: $('#fName', el).value.trim(), name_en: $('#fNameEn', el).value.trim(), national_id: U.toDigits($('#fNid', el).value), phone: $('#fPhone', el).value.trim(),
+          job_title: $('#fJob', el).value.trim(), department: $('#fDept', el).value.trim(), email: $('#fEmail', el).value.trim(), shift_start: $('#fStart', el).value, shift_end: $('#fEnd', el).value,
+          active: $('#fActive', el).checked };
+        if ($('#fCode', el).value.trim()) p.code = $('#fCode', el).value.trim();
+        const pin = U.toDigits($('#fPin', el).value);
+        if (isNew || pin !== String(e.pin || '')) p.pin = pin;
+        if (!isNew) p.id = e.id;
+        U.busy(b, true);
+        try {
+          const saved = await call('admin_save_employee', { p });
+          await ensureList(true); state.ov = null;
+          close(); U.toast(t('emp_saved'), 'ok');
+          if (state.view === 'employees') drawEmployees(); else render();
+          if (isNew) shareLogin(saved, saved.pin);
+        } catch (err) { U.busy(b, false); fail(err); }
+      };
+      if (isNew) return;
+      $('#fShare', el).onclick = () => shareLogin(e, e.pin);
+      $('#fHist', el).onclick = () => { close(); A.reports.historySheet(e); };
+      $('#fDel', el).onclick = async () => {
+        if (!(await U.confirmSheet(t('del_emp_q', { name: U.displayName(e) }), '', t('delete')))) return;
+        try { await call('admin_delete_employee', { p_id: e.id }); await ensureList(true); state.ov = null; close(); U.toast(t('deleted'), 'ok'); render(); } catch (err) { fail(err); }
+      };
+    }, null, 'wide');
+  }
+  function shareLogin(e, pin) {
+    const text = t('share_text', { name: U.displayName(e), url: SITE, id: e.national_id || '', pin: pin || '' });
+    const wa = e.phone ? String(e.phone).replace(/\D/g, '').replace(/^0(5\d{8})$/, '966$1') : '';
+    U.sheet(`<div class="sheet-head"><div><span class="eyebrow">Sign-in</span><h3 style="margin-top:6px">${esc(t('login_card'))}</h3></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      <div class="card flat" style="white-space:pre-line;font-size:14.5px;background:var(--surface-2)">${esc(text)}</div>
+      <div class="grid-2" style="margin-top:14px"><button class="btn ghost" id="shCopy">${esc(t('copy'))}</button>
+      <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(text)}">${esc(t('whatsapp'))}</a></div>
+      <button class="btn ghost block" id="shReset" style="margin-top:10px">${U.ICONS.key}${esc(t('reset_pin'))}</button>`, (el, close) => {
+      $('#shCopy', el).onclick = () => U.copyText(text);
+      $('#shReset', el).onclick = async () => {
+        if (!(await U.confirmSheet(t('reset_pin_q'), '', t('reset_pin'), false))) return;
+        try { const r = await call('admin_reset_pin', { p_id: e.id }); await ensureList(true); close(); shareLogin(e, r.pin); } catch (err) { fail(err); }
+      };
+    });
+  }
+
+  /* ───────── RECORDS (photos) ───────── */
+  function renderRecords(v) {
+    const today = U.todayISO(state.tz);
+    if (!state.rec) state.rec = { from: U.addDays(today, -6), to: today, emp: '', items: null, next: null };
+    const r = state.rec;
+    const emps = state.list.employees.slice().sort((a, b) => U.displayName(a).localeCompare(U.displayName(b), I.lang));
+    v.innerHTML = head('Check-in log', t('rec_title'), esc(t('rec_sub')), '')
+      + `<section class="card" style="margin-bottom:14px"><div class="toolbar" style="margin:0">
+        <label class="field" style="margin:0;min-width:150px"><span>${esc(t('rec_from'))}</span><input class="input num" type="date" id="rFrom" value="${r.from}" max="${today}"></label>
+        <label class="field" style="margin:0;min-width:150px"><span>${esc(t('rec_to'))}</span><input class="input num" type="date" id="rTo" value="${r.to}" max="${today}"></label>
+        <label class="field" style="margin:0;flex:1;min-width:200px"><span>${esc(t('rec_emp'))}</span><select class="input" id="rEmp"><option value="">${esc(t('all_emps'))}</option>
+          ${emps.map((e) => `<option value="${e.id}" ${r.emp === e.id ? 'selected' : ''}>${esc(U.displayName(e))}</option>`).join('')}</select></label></div></section>
+      <div id="rBody"></div>`;
+    const reload = () => { r.from = $('#rFrom').value; r.to = $('#rTo').value; r.emp = $('#rEmp').value; r.items = null; loadRecords(); };
+    ['#rFrom', '#rTo', '#rEmp'].forEach((s) => { $(s).onchange = reload; });
+    loadRecords();
+  }
+  async function loadRecords(more) {
+    const r = state.rec, body = $('#rBody');
+    if (!more) { r.items = null; body.innerHTML = `<div class="rgrid">${'<div class="rcard"><div class="ph skel"></div><div class="bd"><div class="skel" style="height:14px"></div></div></div>'.repeat(4)}</div>`; }
+    try {
+      const res = await call('admin_punches', { p_from: r.from, p_to: r.to, p_employee: r.emp || null, p_before: more ? r.next : null, p_limit: 40 });
+      r.items = (more ? r.items : []).concat(res.items); r.next = res.next_before;
+    } catch (e) { body.innerHTML = `<div class="card empty">${esc(U.errorText(e))}</div>`; return; }
+    if (state.view !== 'records') return;
+    if (!r.items.length) { body.innerHTML = `<div class="card empty">${U.ICONS.camera}<h4>${esc(t('rec_empty'))}</h4></div>`; return; }
+    let last = '', html = '';
+    r.items.forEach((p) => {
+      if (p.work_date !== last) { last = p.work_date; html += `<div class="day-sep">${esc(U.fmtDate(p.work_date, { year: 'numeric' }))}</div>`; }
+      html += `<div class="rcard" data-emp="${p.employee_id}" data-date="${p.work_date}"><div class="ph">${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" loading="lazy">` : '<span class="hr">HR</span>'}
+        <span class="tag pill ${p.type === 'in' ? 'ok' : 'gold'}">${esc(t(p.type === 'in' ? 'in_word' : 'out_word'))}</span></div>
+        <div class="bd"><b>${esc(U.displayName(p))}</b><small class="num">${U.fmtTime(p.at, state.tz)}${p.distance != null ? ' · ' + esc(U.fmtDistance(p.distance)) : ''}${p.source === 'hr' ? ' · HR' : ''}</small></div></div>`;
+    });
+    $('#rBody').innerHTML = `<div class="rgrid">${html}</div>${r.next ? `<div class="center" style="margin-top:16px"><button class="btn ghost" id="rMore">${esc(t('load_more'))}</button></div>` : ''}`;
+    $$('#rBody .rcard').forEach((c) => { c.onclick = () => dayDetail(c.dataset.emp, c.dataset.date, () => loadRecords()); });
+    const m = $('#rMore'); if (m) m.onclick = () => { U.busy(m, true); loadRecords(true); };
+  }
+
+  /* ───────── EXCUSES ───────── */
+  function renderExcuses(v) {
+    const x = state.ex;
+    v.innerHTML = head('Excuses', t('ex_title'), esc(t('ex_sub')), '')
+      + `<div class="chips" style="margin-bottom:14px">${['pending', 'approved', 'rejected', 'all'].map((s) => `<button class="chip ${x.status === s ? 'on' : ''}" data-s="${s}">${esc(t(s === 'all' ? 'f_all' : 'f_' + s))}${s === 'pending' && state.pending ? ` <b class="num">${state.pending}</b>` : ''}</button>`).join('')}</div>
+      <section class="card" id="xList">${skeleton()}</section>`;
+    $$('.chip[data-s]').forEach((b) => { b.onclick = () => { x.status = b.dataset.s; renderExcuses(v); }; });
+    loadExcuses();
+  }
+  async function loadExcuses(more) {
+    const x = state.ex;
+    try {
+      const r = await call('admin_excuses', { p_status: x.status === 'all' ? null : x.status, p_before: more ? x.next : null });
+      x.items = (more ? x.items : []).concat(r.items); x.next = r.next_before;
+      if (state.pending !== r.pending) { state.pending = r.pending; drawNav(); }
+    } catch (e) { $('#xList').innerHTML = `<div class="empty">${esc(U.errorText(e))}</div>`; return; }
+    if (state.view !== 'excuses') return;
+    const el = $('#xList');
+    if (!x.items.length) { el.innerHTML = `<div class="empty">${U.ICONS.doc}<h4>${esc(t('ex_none'))}</h4></div>`; return; }
+    el.innerHTML = x.items.map((it) => {
+      const days = Math.round((Date.parse(it.date_to) - Date.parse(it.date_from)) / 86400e3) + 1;
+      return `<div class="xcard"><div class="ico">${U.ICONS.doc}</div><div class="bd">
+        <div class="row wrap" style="gap:8px"><b>${esc(U.displayName(it))}</b>${U.pill(it.status)}<span class="pill plain">${esc(t('ex_' + it.kind))}</span></div>
+        <div class="small num" style="margin-top:4px">${esc(U.fmtDate(it.date_from, { year: 'numeric' }))}${it.date_to !== it.date_from ? ' → ' + esc(U.fmtDate(it.date_to, { year: 'numeric' })) : ''} · ${esc(t('ex_days', { n: U.n(days) }))}</div>
+        <div class="tiny muted">${esc(t('ex_submitted', { d: U.fmtDate(it.created_at, { weekday: undefined, hour: 'numeric', minute: '2-digit' }, state.tz) }))} · ${esc(t('pages_n', { n: U.n(it.pages) }))}</div>
+        ${it.note ? `<div class="small" style="margin-top:6px">“${esc(it.note)}”</div>` : ''}${it.review_note ? `<div class="small" style="margin-top:6px;color:var(--gold-ink)">${esc(it.review_note)}</div>` : ''}
+        <div class="acts"><a class="btn ghost sm" href="${esc(it.url)}" target="_blank" rel="noopener">${U.ICONS.doc}${esc(t('open_pdf'))}</a>
+          ${it.status !== 'approved' ? `<button class="btn sm" data-act="approved" data-id="${it.id}">${U.ICONS.check}${esc(t('approve'))}</button>` : ''}
+          ${it.status !== 'rejected' ? `<button class="btn danger-ghost sm" data-act="rejected" data-id="${it.id}">${esc(t('reject'))}</button>` : ''}
+          ${it.status !== 'pending' ? `<button class="btn ghost sm" data-act="pending" data-id="${it.id}">${esc(t('to_pending'))}</button>` : ''}
+          <button class="icon-btn" data-del="${it.id}" aria-label="${esc(t('delete'))}" style="margin-inline-start:auto">${U.ICONS.trash}</button></div></div></div>`;
+    }).join('') + (x.next ? `<div class="center" style="margin-top:12px"><button class="btn ghost" id="xMore">${esc(t('load_more'))}</button></div>` : '');
+    $$('[data-act]', el).forEach((b) => { b.onclick = async () => {
+      let note = null;
+      if (b.dataset.act === 'rejected') {
+        note = await new Promise((res) => {
+          let done = false;
+          U.sheet(`<h3>${esc(t('reject'))}</h3><label class="field" style="margin-top:14px"><span>${esc(t('reject_note'))}</span><input class="input" id="rjN" maxlength="200" autofocus></label>
+            <div class="grid-2"><button class="btn ghost" data-close>${esc(t('cancel'))}</button><button class="btn danger" id="rjOk">${esc(t('reject'))}</button></div>`,
+          (s, close) => { $('#rjOk', s).onclick = () => { done = true; const v2 = $('#rjN', s).value.trim(); close(); res(v2 || ''); }; }, () => { if (!done) res(null); });
+        });
+        if (note === null) return;
+      }
+      U.busy(b, true);
+      try { await call('admin_review_excuse', { p_id: b.dataset.id, p_status: b.dataset.act, p_note: note }); loadExcuses(); } catch (e) { U.busy(b, false); fail(e); }
+    }; });
+    $$('[data-del]', el).forEach((b) => { b.onclick = async () => {
+      if (!(await U.confirmSheet(t('ex_del_q'), '', t('delete')))) return;
+      try { await call('admin_delete_excuse', { p_id: b.dataset.del }); loadExcuses(); } catch (e) { fail(e); }
+    }; });
+    const m = $('#xMore'); if (m) m.onclick = () => { U.busy(m, true); loadExcuses(true); };
+  }
+
+  /* ───────── SETTINGS ───────── */
+  async function renderSettings(v) {
+    await ensureList(true).catch(fail);
+    if (state.view !== 'settings') return;
+    const s = state.list.settings, o = s.office, su = s.setup;
+    const wd = [0, 1, 2, 3, 4, 5, 6];
+    v.innerHTML = head('Settings', t('set_title'), '', '') + `<div class="set-grid">
+      <section class="card full"><div class="card-head"><div class="ico">${U.ICONS.pin}</div><h3>${esc(t('s_office'))}</h3></div><p class="desc">${esc(t('s_office_d'))}</p>
+        <div class="toolbar"><div class="search" style="flex:1 1 220px;min-width:0">${U.ICONS.pin}<input class="input ltr" id="sLink" placeholder="${esc(t('s_maplink_ph'))}" aria-label="${esc(t('s_maplink'))}"></div>
+          <button class="btn ghost sm" id="sReadLink">${esc(t('s_read_link'))}</button><button class="btn ghost sm" id="sHere">${U.ICONS.target}${esc(t('s_here'))}</button></div>
+        <div class="map" id="sMap"><div class="fallback">${esc(t('loading'))}</div></div>
+        <div class="grid-2" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+          <label class="field"><span>${esc(t('s_lat'))}</span><input class="input ltr num" id="sLat" value="${o.lat != null ? o.lat : ''}" inputmode="decimal"></label>
+          <label class="field"><span>${esc(t('s_lng'))}</span><input class="input ltr num" id="sLng" value="${o.lng != null ? o.lng : ''}" inputmode="decimal"></label>
+          <label class="field"><span>${esc(t('s_label'))}</span><input class="input" id="sLabel" value="${esc(o.label || '')}" placeholder="جدة — حي الروضة"></label></div>
+        <label class="field" style="margin-top:14px"><span>${esc(t('s_radius'))}: <b class="num" id="sRadV">${U.n(o.radius)}</b> ${esc(t('meters'))}</span>
+          <input type="range" class="range" id="sRad" min="50" max="600" step="10" value="${o.radius}"><small class="field-hint">${esc(t('s_radius_tip'))}</small></label>
+        <button class="btn" id="sOfficeSave">${esc(t('save'))}</button></section>
+
+      <section class="card"><div class="card-head"><div class="ico">${U.ICONS.clock}</div><h3>${esc(t('s_hours'))}</h3></div><p class="desc">${esc(t('s_hours_d'))}</p>
+        <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_start'))}</span><input class="input num" type="time" id="sStart" value="${esc(s.default_start)}"></label>
+          <label class="field"><span>${esc(t('f_end'))}</span><input class="input num" type="time" id="sEnd" value="${esc(s.default_end)}"></label></div>
+        <label class="field"><span>${esc(t('s_grace'))}</span><input class="input num" type="number" min="0" max="240" id="sGrace" value="${s.grace_minutes}"></label>
+        <div class="field"><span>${esc(t('s_weekend'))}</span><div class="wdays">${wd.map((d) => `<label><input type="checkbox" value="${d}" ${s.weekend_days.includes(d) ? 'checked' : ''}>${esc(t('wd' + d))}</label>`).join('')}</div></div>
+        <label class="check" style="margin-bottom:16px"><input type="checkbox" id="sApplyAll">${esc(t('s_apply_all'))}</label>
+        <button class="btn" id="sHoursSave">${esc(t('save'))}</button></section>
+
+      <section class="card"><div class="card-head"><div class="ico">${U.ICONS.mail}</div><h3>${esc(t('s_email'))}</h3></div><p class="desc">${esc(t('s_email_d'))}</p>
+        <div class="note ${su.email_service ? '' : 'warn'}">${su.email_service ? U.ICONS.check : U.ICONS.alert}<span>${esc(t(su.email_service ? 's_service_on' : 's_service_off'))}</span></div>
+        <label class="field"><span>${esc(t('s_hr_email'))}</span><input class="input ltr" type="email" id="sEmail" value="${esc(s.company_email)}"></label>
+        <label class="field"><span>${esc(t('s_sender'))}</span><input class="input ltr" type="email" id="sSender" value="${esc(s.email_sender)}"></label>
+        <label class="check" style="margin-bottom:16px"><input type="checkbox" id="sDigest" ${s.digest_enabled ? 'checked' : ''}>${esc(t('s_digest'))}</label>
+        <div class="row wrap"><button class="btn" id="sEmailSave">${esc(t('save'))}</button><button class="btn ghost" id="sTest">${esc(t('s_test'))}</button></div>
+        <details style="margin-top:16px"><summary class="small bold" style="cursor:pointer">${esc(t('s_brevo_steps'))}</summary><ol class="steps">${BREVO_STEPS().map((x, i) => `<li><span class="n num">${i + 1}</span><span>${x}</span></li>`).join('')}</ol></details></section>
+
+      <section class="card"><div class="card-head"><div class="ico">${U.ICONS.shield}</div><h3>${esc(t('s_security'))}</h3></div>
+        <label class="field"><span>${esc(t('s_username'))}</span><div class="row"><input class="input ltr" id="sUser" value="${esc(s.admin_username)}"><button class="btn ghost sm" id="sUserSave">${esc(t('save'))}</button></div></label>
+        <button class="btn ghost block" id="sPw">${U.ICONS.key}${esc(t('s_change_pw'))}</button>
+        <div class="divider"></div>
+        <div class="row" style="align-items:flex-start"><div style="flex:1"><b class="small">${esc(t('s_recovery'))}</b><div class="muted tiny">${esc(t('s_recovery_d'))}</div>
+          <div class="tiny" style="margin-top:4px;color:${s.has_recovery_code ? 'var(--ok)' : 'var(--warn)'}">${esc(t(s.has_recovery_code ? 's_recovery_has' : 's_recovery_none'))}</div></div>
+          <button class="btn ghost sm" id="sRc">${esc(t('s_recovery_new'))}</button></div>
+        <div class="divider"></div>
+        <b class="small">${esc(t('s_devices'))}</b><div id="sDevices" class="list" style="margin-top:6px"><div class="skel" style="height:40px"></div></div></section>
+
+      <section class="card"><div class="card-head"><div class="ico">${U.ICONS.building}</div><h3>${esc(t('s_company'))}</h3></div>
+        <label class="field"><span>${esc(t('s_company_ar'))}</span><input class="input" id="sCoAr" value="${esc(s.company_ar)}" dir="rtl"></label>
+        <label class="field"><span>${esc(t('s_company_en'))}</span><input class="input" id="sCoEn" value="${esc(s.company_en)}" dir="ltr"></label>
+        <label class="field"><span>${esc(t('s_phone'))}</span><input class="input ltr num" id="sCoPhone" value="${esc(s.company_phone)}"></label>
+        <button class="btn" id="sCoSave">${esc(t('save'))}</button></section>
+
+      <section class="card"><div class="card-head"><div class="ico">${U.ICONS.sun}</div><h3>${esc(t('s_appearance'))}</h3></div>
+        <div class="set-row" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0"><span>${esc(t('language'))}</span>${I.switchHtml()}</div>
+        <div class="set-row" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0"><span>${esc(t('theme'))}</span>${U.theme.seg()}</div></section>
+
+      <section class="card full"><div class="card-head"><div class="ico">${U.ICONS.alert}</div><h3>${esc(t('s_issues'))}</h3></div><p class="desc">${esc(t('s_issues_d'))}</p><div id="sIssues"><div class="skel" style="height:40px"></div></div></section>
+    </div>`;
+
+    // office
+    const latEl = $('#sLat'), lngEl = $('#sLng'), radEl = $('#sRad');
+    const pos = () => ({ lat: parseFloat(latEl.value), lng: parseFloat(lngEl.value) });
+    const setPos = (lat, lng, pan) => { latEl.value = Number(lat).toFixed(6); lngEl.value = Number(lng).toFixed(6); if (A.map) A.map.set(lat, lng, Number(radEl.value), pan); };
+    radEl.oninput = () => { $('#sRadV').textContent = U.n(radEl.value); if (A.map) A.map.radius(Number(radEl.value)); };
+    [latEl, lngEl].forEach((x) => { x.onchange = () => { const p = pos(); if (isFinite(p.lat) && isFinite(p.lng)) setPos(p.lat, p.lng, true); }; });
+    initMap(o, (lat, lng) => setPos(lat, lng, false));
+    $('#sReadLink').onclick = async (ev) => {
+      const b = ev.currentTarget, url = $('#sLink').value.trim(); if (!url) return $('#sLink').focus();
+      U.busy(b, true);
+      try { const r = await call('admin_resolve_map', { p_url: url }); setPos(r.lat, r.lng, true); U.toast(`${r.lat}, ${r.lng}`, 'ok'); } catch (e) { fail(e); } finally { U.busy(b, false); }
+    };
+    $('#sHere').onclick = (ev) => {
+      const b = ev.currentTarget; U.busy(b, true);
+      navigator.geolocation.getCurrentPosition((p) => { U.busy(b, false); setPos(p.coords.latitude, p.coords.longitude, true); }, () => { U.busy(b, false); U.toast(t('e.location_required'), 'bad'); }, { enableHighAccuracy: true, timeout: 15000 });
+    };
+    const save = async (b, p, after) => {
+      U.busy(b, true);
+      try { const r = await call('admin_save_settings', { p }); state.list.settings = r.settings; state.ov = null; U.toast(t('saved'), 'ok'); if (after) await after(); } catch (e) { fail(e); } finally { U.busy(b, false); }
+    };
+    $('#sOfficeSave').onclick = (ev) => { const p = pos(); save(ev.currentTarget, { office_lat: isFinite(p.lat) ? p.lat : null, office_lng: isFinite(p.lng) ? p.lng : null, office_radius: Number(radEl.value), office_label: $('#sLabel').value.trim() }); };
+    $('#sHoursSave').onclick = (ev) => {
+      const p = { default_start: $('#sStart').value, default_end: $('#sEnd').value, grace_minutes: $('#sGrace').value, weekend_days: $$('.wdays input:checked').map((x) => Number(x.value)) };
+      save(ev.currentTarget, p, async () => {
+        if (!$('#sApplyAll').checked) return;
+        for (const e of state.list.employees) await call('admin_save_employee', { p: { id: e.id, shift_start: p.default_start, shift_end: p.default_end } });
+        await ensureList(true);
+      });
+    };
+    $('#sEmailSave').onclick = async (ev) => {
+      const p = { company_email: $('#sEmail').value.trim(), email_sender: $('#sSender').value.trim(), digest_enabled: $('#sDigest').checked };
+      if (p.company_email !== (state.list.settings.company_email || '')) {
+        const pw = await askPassword(t('s_need_pw')); if (pw === null) return;
+        p.current_password = pw;
+      }
+      save(ev.currentTarget, p, () => renderSettings(v));
+    };
+    $('#sTest').onclick = async (ev) => { const b = ev.currentTarget; U.busy(b, true); try { const r = await call('admin_test_email'); U.toast(t('s_test_ok', { e: r.email }), 'ok'); } catch (e) { fail(e); } finally { U.busy(b, false); } };
+    $('#sUserSave').onclick = (ev) => save(ev.currentTarget, { admin_username: $('#sUser').value.trim() }, () => U.store.set('usl.admin.user', $('#sUser').value.trim()));
+    $('#sPw').onclick = () => passwordSheet(false);
+    $('#sRc').onclick = recoverySheet;
+    $('#sCoSave').onclick = (ev) => save(ev.currentTarget, { company_ar: $('#sCoAr').value.trim(), company_en: $('#sCoEn').value.trim(), company_phone: $('#sCoPhone').value.trim() });
+    loadDevices(); loadIssues();
+  }
+  function BREVO_STEPS() {
+    const ar = ['أنشئ حساباً مجانياً في <a href="https://www.brevo.com" target="_blank" rel="noopener">brevo.com</a> وأكّد بريدك.',
+      'من القائمة اختر <b>SMTP &amp; API</b> ← تبويب <b>API Keys</b> ← <b>Generate a new API key</b>، وانسخ المفتاح.',
+      'افتح <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">Cloudflare</a> ← <b>Workers &amp; Pages</b> ← <b>uslub-api</b> ← <b>Settings</b> ← <b>Variables and Secrets</b> ← <b>Add</b>.',
+      'اختر النوع <b>Secret</b>، والاسم <b dir="ltr">BREVO_API_KEY</b>، والصق المفتاح، ثم <b>Deploy</b>.',
+      'اكتب في «بريد المرسل» أعلاه البريد الذي سجّلت به في Brevo، ثم احفظ واضغط «إرسال بريد تجريبي».'];
+    const en = ['Create a free account at <a href="https://www.brevo.com" target="_blank" rel="noopener">brevo.com</a> and confirm your email.',
+      'Open <b>SMTP &amp; API</b> → <b>API Keys</b> tab → <b>Generate a new API key</b>, and copy it.',
+      'Open <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">Cloudflare</a> → <b>Workers &amp; Pages</b> → <b>uslub-api</b> → <b>Settings</b> → <b>Variables and Secrets</b> → <b>Add</b>.',
+      'Type <b>Secret</b>, name <b>BREVO_API_KEY</b>, paste the key, then <b>Deploy</b>.',
+      'Enter the address you signed up to Brevo with as the sender above, save, and tap “Send test email”.'];
+    return I.lang === 'en' ? en : ar;
+  }
+  function askPassword(msg) {
+    return new Promise((res) => {
+      let done = false;
+      U.sheet(`<h3>${esc(msg)}</h3><label class="field" style="margin-top:14px"><span>${esc(t('pw_current'))}</span><input class="input ltr" type="password" id="apw" autofocus></label>
+        <div class="grid-2"><button class="btn ghost" data-close>${esc(t('cancel'))}</button><button class="btn" id="apwOk">${esc(t('confirm'))}</button></div>`,
+      (s, close) => { $('#apwOk', s).onclick = () => { done = true; const v = $('#apw', s).value; close(); res(v); }; }, () => { if (!done) res(null); });
+    });
+  }
+  async function recoverySheet() {
+    const pw = await askPassword(t('s_recovery_new'));
+    if (pw === null) return;
+    try { const r = await call('admin_new_recovery_code', { p_password: pw }); await ensureList(true); showRecoveryCode(r.recovery_code); if (state.view !== 'reports') render(); } catch (e) { fail(e); }
+  }
+  async function loadDevices() {
+    let r; try { r = await call('admin_sessions'); } catch (e) { return; }
+    const el = $('#sDevices'); if (!el) return;
+    el.innerHTML = r.items.map((d) => `<div class="li"><div class="main"><div class="t">${esc(d.device || '—')} ${d.current ? `<span class="pill ok plain">${esc(t('s_this_device'))}</span>` : ''}</div>
+      <div class="s num">${esc(U.fmtDate(d.created_at, { weekday: undefined, hour: 'numeric', minute: '2-digit' }, state.tz))} · ${esc(d.ip || '')}</div></div>
+      ${d.current ? '' : `<button class="btn ghost sm" data-end="${d.id}">${esc(t('s_end'))}</button>`}</div>`).join('')
+      + (r.items.length > 1 ? `<button class="btn danger-ghost sm" id="sEndAll" style="margin-top:8px">${esc(t('s_end_all'))}</button>` : '');
+    $$('[data-end]', el).forEach((b) => { b.onclick = async () => { await call('admin_end_session', { p_id: b.dataset.end }).catch(fail); loadDevices(); }; });
+    const all = $('#sEndAll', el); if (all) all.onclick = async () => { await call('admin_end_session', { p_all: true }).catch(fail); loadDevices(); };
+  }
+  async function loadIssues() {
+    let r; try { r = await call('admin_issues'); } catch (e) { return; }
+    const el = $('#sIssues'); if (!el) return;
+    const items = r.rejects.map((x) => ({ at: x.at, who: x, text: `${t('r_' + x.reason)} · ${U.fmtDistance(x.distance)} ${t('dd_from_office')} · ±${U.n(x.accuracy)} ${t('meters')}`, dev: x.device, map: x.lat != null ? `${x.lat},${x.lng}` : null, cls: 'gold' }))
+      .concat(r.logs.map((x) => ({ at: x.at, who: x, text: `${x.kind}: ${x.code === '1' ? 'permission denied' : x.code === '2' ? 'position unavailable' : x.code === '3' ? 'timeout' : x.code || ''}${x.permission ? ' · ' + x.permission : ''}`, dev: x.platform || x.device, cls: 'bad' })))
+      .sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 60);
+    el.innerHTML = items.length ? `<div class="list">${items.map((x) => `<div class="li"><span class="pill ${x.cls} plain" style="min-width:8px"></span><div class="main"><div class="t">${esc(U.displayName(x.who) || '—')} <span class="muted small num">· ${esc(U.fmtDate(x.at, { weekday: undefined, hour: 'numeric', minute: '2-digit' }, state.tz))}</span></div>
+      <div class="s">${esc(x.text)} · ${esc(x.dev || '')}</div></div>${x.map ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${x.map}">${esc(t('dd_map'))}</a>` : ''}</div>`).join('')}</div>`
+      : `<div class="empty" style="padding:20px">${esc(t('s_no_issues'))}</div>`;
+  }
+
+  // Leaflet map (loaded on demand from cdnjs) with a draggable pin and the allowed circle.
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    return new Promise((res, rej) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+      const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+      s.onload = () => res(window.L); s.onerror = rej; document.head.appendChild(s);
+      setTimeout(() => rej(new Error('timeout')), 12000);
+    });
+  }
+  async function initMap(o, onMove) {
+    const box = $('#sMap');
+    let L;
+    try { L = await loadLeaflet(); } catch (e) { if (box) box.innerHTML = `<div class="fallback">${esc(t('s_map_fail'))}</div>`; A.map = null; return; }
+    if (!$('#sMap')) return;
+    box.innerHTML = '';
+    const start = o.lat != null ? [o.lat, o.lng] : [21.5433, 39.1728]; // Jeddah until the office is set
+    const map = L.map(box, { zoomControl: true, attributionControl: true }).setView(start, o.lat != null ? 17 : 12);
+    const dark = () => document.documentElement.getAttribute('data-theme') === 'dark' || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+    let tiles;
+    const setTiles = () => {
+      if (tiles) map.removeLayer(tiles);
+      tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark() ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, { maxZoom: 20, subdomains: 'abcd',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>' }).addTo(map);
+    };
+    setTiles();
+    const gold = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#af8c54';
+    const icon = L.divIcon({ className: '', iconSize: [30, 40], iconAnchor: [15, 38], html: `<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39s13-12.5 13-23A13 13 0 0 0 2 16c0 10.5 13 23 13 23z" fill="${gold}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="16" r="5" fill="#fff"/></svg>` });
+    let marker = null, circle = null;
+    const place = (lat, lng, r) => {
+      if (!marker) {
+        marker = L.marker([lat, lng], { draggable: true, icon }).addTo(map);
+        circle = L.circle([lat, lng], { radius: r, color: gold, weight: 1.5, dashArray: '4 4', fillColor: gold, fillOpacity: 0.12 }).addTo(map);
+        marker.on('drag', (e) => circle.setLatLng(e.latlng));
+        marker.on('dragend', (e) => { const p = e.target.getLatLng(); onMove(p.lat, p.lng); });
+      } else { marker.setLatLng([lat, lng]); circle.setLatLng([lat, lng]); circle.setRadius(r); }
+    };
+    if (o.lat != null) place(o.lat, o.lng, o.radius);
+    map.on('click', (e) => { onMove(e.latlng.lat, e.latlng.lng); });
+    A.map = {
+      set(lat, lng, r, pan) { place(lat, lng, r); if (pan) map.setView([lat, lng], Math.max(map.getZoom(), 17)); },
+      radius(r) { if (circle) circle.setRadius(r); },
+      retheme() { setTiles(); },
+    };
+    setTimeout(() => map.invalidateSize(), 250);
+  }
+
+  /* ───────── boot ───────── */
+  const A = window.UslAdmin = { state, call, fail, go, render, ensureList, dayDetail, employeeForm, avatar, head, skeleton, lightbox, $, $$, map: null, reports: null };
+  document.documentElement.style.setProperty('--flip', document.documentElement.dir === 'rtl' ? 'scaleX(-1)' : 'none');
+  window.addEventListener('usl:lang', () => document.documentElement.style.setProperty('--flip', document.documentElement.dir === 'rtl' ? 'scaleX(-1)' : 'none'));
+  setTimeout(() => { if (state.token) showApp(); else showLogin(); }, 0);
+})();

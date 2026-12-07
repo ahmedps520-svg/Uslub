@@ -1,0 +1,721 @@
+/* Uslub Al-Umran · employee app: sign in, check in/out (selfie + office geofence), log, excuses, account. */
+(function () {
+  const U = window.U, I = window.I18N, t = I.t, esc = U.esc;
+  const $ = (s, el) => (el || document).querySelector(s);
+  const TOKEN_KEY = 'usl.emp.token';
+
+  I.add({
+    login_h1a: ['شركة أسلوب العمران', 'Uslub Al-Umran'],
+    login_h1b: ['للاستشارات الهندسية', 'Engineering Consultancy'],
+    login_sub: ['Uslub Al-Umran Engineering Consultancy', 'شركة أسلوب العمران للاستشارات الهندسية'],
+    login_id: ['رقم الهوية / الإقامة', 'National ID / Iqama number'],
+    login_pin: ['الرمز السري', 'PIN'],
+    login_help: ['نسيت الرمز؟ تواصل مع الموارد البشرية', 'Forgot your PIN? Contact HR'],
+    login_bad: ['رقم الهوية أو الرمز السري غير صحيح', 'Incorrect ID number or PIN'],
+    show_pin: ['إظهار الرمز', 'Show PIN'],
+    hr_link: ['الموارد البشرية', 'HR dashboard'],
+    tab_home: ['الرئيسية', 'Home'], tab_log: ['سجلي', 'My log'], tab_excuses: ['الأعذار', 'Excuses'], tab_me: ['حسابي', 'Account'],
+    greet: ['{g}، {name}', '{g}, {name}'], acc_line: ['دقة الموقع ±{a} م', 'Location accuracy ±{a} m'], take_photo: ['التقاط الصورة', 'Take photo'],
+    morning: ['صباح الخير', 'Good morning'], evening: ['مساء الخير', 'Good evening'],
+    do_in: ['تسجيل الحضور', 'Check in'], do_out: ['تسجيل الانصراف', 'Check out'], do_in_again: ['عودة للمكتب', 'Back in office'],
+    punch_hint: ['سيلفي + الموقع', 'Selfie + location'], punch_locked: ['خارج نطاق المكتب', 'Outside office area'],
+    punch_wait: ['جارٍ التسجيل…', 'Saving…'], locating: ['نحدد موقعك…', 'Locating you…'],
+    done_in: ['تم تسجيل الحضور', 'Checked in'], done_out: ['تم تسجيل الانصراف', 'Checked out'],
+    toast_in: ['تم تسجيل حضورك، يوماً موفقاً', 'You are checked in. Have a great day'],
+    toast_in_late: ['تم تسجيل حضورك (متأخر)', 'You are checked in (late)'],
+    toast_out: ['تم تسجيل انصرافك، شكراً لجهودك', 'You are checked out. Thank you'],
+    geo_in: ['داخل نطاق المكتب', 'Inside the office area'],
+    geo_out: ['خارج نطاق المكتب', 'Outside the office area'],
+    geo_pending: ['جارٍ تحديد موقعك…', 'Finding your location…'],
+    geo_denied: ['الموقع غير مسموح', 'Location access is off'],
+    geo_error: ['تعذّر تحديد موقعك', 'Could not find your location'],
+    geo_weak: ['إشارة الموقع ضعيفة', 'Weak location signal'],
+    geo_unset: ['موقع المكتب لم يُحدد بعد', 'Office location not set yet'],
+    geo_tap: ['اضغط للحل', 'Tap to fix'],
+    geo_dist: ['{d} من المكتب · الدقة ±{a} م', '{d} from the office · ±{a} m'],
+    geo_unset_s: ['سيُسجَّل موقعك مع البصمة', 'Your position is recorded with the check-in'],
+    today_shift: ['دوام اليوم', "Today's hours"],
+    not_yet: ['لم يُسجَّل بعد', 'Not yet'],
+    today_prints: ['سجل اليوم', "Today's activity"],
+    last7: ['آخر 7 أيام', 'Last 7 days'],
+    in_word: ['حضور', 'In'], out_word: ['انصراف', 'Out'], by_hr: ['بواسطة الموارد البشرية', 'by HR'],
+    weekend_today: ['اليوم إجازة أسبوعية', 'Today is a weekend day'],
+    // out of range sheet
+    oor_title: ['أنت خارج نطاق المكتب', 'You are outside the office area'],
+    oor_text: ['يمكن تسجيل الحضور والانصراف من داخل المكتب فقط. موقعك الحالي يبعد {d} عن المكتب، والنطاق المسموح {r} م.', 'Check-in and check-out work only inside the office. You are {d} from the office; the allowed area is {r} m.'],
+    oor_logged: ['سُجّلت هذه المحاولة لدى الموارد البشرية.', 'This attempt was logged for HR.'],
+    oor_tip: ['إذا كنت داخل المكتب فعلاً: فعّل «الموقع الدقيق»، واقترب من نافذة، ثم أعد المحاولة.', 'If you are in the office: turn on Precise Location, move near a window, and try again.'],
+    weak_title: ['إشارة الموقع ضعيفة', 'Weak location signal'],
+    // location help
+    loc_title_denied: ['اسمح بالوصول إلى الموقع', 'Allow location access'],
+    loc_title_off: ['تعذّر تحديد موقعك', 'Could not find your location'],
+    loc_intro_denied: ['تسجيل الحضور يحتاج موقعك للتأكد أنك في المكتب، والهاتف يمنع الوصول إليه الآن. اتبع الخطوات:', 'Check-in needs your location to confirm you are at the office, and your phone is blocking it. Follow these steps:'],
+    loc_intro_off: ['الإذن مفعّل، لكن الهاتف لا يستطيع تحديد موقعك الآن:', 'Permission is on, but the phone cannot find your position right now:'],
+    reload_page: ['إعادة تحميل الصفحة', 'Reload page'],
+    loc_ok: ['تم تفعيل الموقع', 'Location is on'],
+    loc_still_denied: ['ما زال الموقع غير مسموح، اتبع الخطوات ثم أعد تحميل الصفحة', 'Location is still blocked. Follow the steps, then reload'],
+    loc_still_off: ['تعذّر تحديد موقعك، تأكد أن خدمة الموقع مفعّلة', 'Still no position. Make sure Location Services are on'],
+    // selfie
+    selfie_title_in: ['صورة الحضور', 'Check-in selfie'], selfie_title_out: ['صورة الانصراف', 'Check-out selfie'],
+    selfie_hint: ['ضع وجهك داخل الإطار ثم التقط الصورة', 'Place your face inside the frame, then take the photo'],
+    selfie_starting: ['جارٍ تشغيل الكاميرا…', 'Starting camera…'],
+    selfie_denied: ['الكاميرا غير مسموحة. اسمح بها من إعدادات المتصفح ثم أعد المحاولة.', 'Camera access is blocked. Allow it in your browser settings and try again.'],
+    retake: ['إعادة', 'Retake'], use_photo: ['تأكيد التسجيل', 'Confirm'],
+    // log
+    log_days: ['أيام الحضور', 'Days present'], log_late: ['مرات التأخير', 'Late arrivals'], log_hours: ['إجمالي الساعات', 'Total hours'], log_excused: ['أيام بعذر', 'Excused days'],
+    log_empty: ['لا يوجد سجل لهذا الشهر', 'No records for this month'],
+    day_detail: ['تفاصيل اليوم', 'Day details'],
+    // excuses
+    ex_new: ['رفع عذر جديد', 'Submit an excuse'],
+    ex_intro: ['صوّر التقرير الطبي أو أي مستند، وسيُرسل كملف PDF واحد إلى الموارد البشرية للمراجعة.', 'Photograph the medical report or document. It is sent as one PDF to HR for review.'],
+    ex_kind: ['نوع العذر', 'Type'], ex_from: ['من تاريخ', 'From'], ex_to: ['إلى تاريخ', 'To'], ex_note: ['ملاحظة', 'Note'],
+    ex_pages: ['صفحات المستند', 'Document pages'], ex_add_page: ['إضافة صفحة', 'Add page'], ex_or_pdf: ['أو اختر ملف PDF', 'or choose a PDF file'],
+    ex_send: ['إرسال للموارد البشرية', 'Send to HR'], ex_sent: ['تم إرسال العذر للمراجعة', 'Excuse sent for review'],
+    ex_need_pages: ['أضف صورة صفحة واحدة على الأقل', 'Add at least one page photo'],
+    ex_empty: ['لم ترفع أي عذر بعد', 'No excuses submitted yet'], ex_empty_s: ['عند الغياب لعذر طبي أو غيره، ارفع المستند هنا', 'If you are absent for a medical or other reason, upload the document here'],
+    ex_mine: ['أعذاري', 'My excuses'], ex_open: ['فتح الملف', 'Open file'], ex_days: ['{n} يوم', '{n} day(s)'], ex_hr_note: ['ملاحظة الموارد البشرية', 'HR note'],
+    building_pdf: ['جارٍ تجهيز الملف…', 'Preparing file…'],
+    // account
+    me_info: ['بياناتي', 'My details'], me_code: ['الرقم الوظيفي', 'Employee no.'], me_dept: ['القسم', 'Department'], me_job: ['المسمى الوظيفي', 'Job title'],
+    me_hours: ['ساعات الدوام', 'Working hours'], me_id: ['رقم الهوية', 'ID number'], me_prefs: ['التفضيلات', 'Preferences'],
+    me_office: ['نطاق المكتب', 'Office area'], me_office_v: ['{r} م حول المكتب', '{r} m around the office'],
+    install_t: ['أضف التطبيق إلى الشاشة الرئيسية', 'Add the app to your home screen'],
+    install_ios: ['في Safari اضغط زر المشاركة ⬆︎ ثم «إضافة إلى الشاشة الرئيسية».', 'In Safari tap Share ⬆︎, then “Add to Home Screen”.'],
+    install_android: ['في Chrome اضغط القائمة ⋮ ثم «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».', 'In Chrome tap the ⋮ menu, then “Add to Home screen” or “Install app”.'],
+    install_btn: ['تثبيت التطبيق', 'Install app'],
+    signout_q: ['تسجيل الخروج من هذا الجهاز؟', 'Sign out on this device?'],
+  });
+
+  // Steps for turning location on, per phone/browser.
+  I.add({
+    'ls.ios_svc': ['افتح الإعدادات ← الخصوصية والأمان ← خدمات الموقع، وتأكد أنها مفعّلة.', 'Open Settings → Privacy & Security → Location Services and make sure it is on.'],
+    'ls.ios_safari': ['في نفس الصفحة اختر «مواقع Safari» ← «أثناء استخدام التطبيق»، وفعّل «الموقع الدقيق».', 'On the same screen choose “Safari Websites” → “While Using the App”, and turn on “Precise Location”.'],
+    'ls.ios_safari2': ['ارجع إلى Safari واضغط «aA» بجانب العنوان ← إعدادات موقع الويب ← الموقع ← «السماح».', 'Back in Safari tap “aA” next to the address → Website Settings → Location → “Allow”.'],
+    'ls.ios_chrome': ['في الإعدادات انزل إلى «Chrome» ← الموقع ← «أثناء استخدام التطبيق»، وفعّل «الموقع الدقيق».', 'In Settings scroll to “Chrome” → Location → “While Using the App”, and turn on “Precise Location”.'],
+    'ls.ios_other': ['في الإعدادات اختر المتصفح الذي تستخدمه ← الموقع ← «أثناء استخدام التطبيق».', 'In Settings choose the browser you use → Location → “While Using the App”.'],
+    'ls.ios_inapp': ['أنت تفتح الصفحة داخل تطبيق آخر لا يسمح بالموقع. افتحها في Safari من زر «⋯» ← «فتح في Safari».', 'You opened the page inside another app that blocks location. Open it in Safari via “⋯” → “Open in Safari”.'],
+    'ls.android_bar': ['اسحب شريط الإشعارات من الأعلى وفعّل «الموقع».', 'Swipe down from the top and turn on “Location”.'],
+    'ls.android_chrome': ['في Chrome اضغط الأيقونة بجانب العنوان ← الأذونات ← الموقع ← السماح.', 'In Chrome tap the icon next to the address → Permissions → Location → Allow.'],
+    'ls.android_chrome2': ['إذا لم تنجح: الإعدادات ← التطبيقات ← Chrome ← الأذونات ← الموقع ← «السماح أثناء الاستخدام» مع «الموقع الدقيق».', 'If that fails: Settings → Apps → Chrome → Permissions → Location → “Allow while using” with “Precise location”.'],
+    'ls.samsung': ['الإعدادات ← التطبيقات ← Samsung Internet ← الأذونات ← الموقع ← «السماح أثناء الاستخدام».', 'Settings → Apps → Samsung Internet → Permissions → Location → “Allow while using”.'],
+    'ls.reload': ['اضغط «إعادة تحميل الصفحة» بالأسفل، ثم «السماح» عند السؤال.', 'Tap “Reload page” below, then “Allow” when asked.'],
+    'ls.other': ['فعّل خدمة الموقع في جهازك واسمح للمتصفح باستخدامها.', 'Turn on location on your device and allow the browser to use it.'],
+    'ls.off_toggle': ['أطفئ خدمة الموقع وشغّلها مرة أخرى، أو أعد تشغيل الهاتف.', 'Turn Location off and on again, or restart the phone.'],
+    'ls.off_window': ['اقترب من نافذة إذا كنت داخل المبنى، وتأكد من اتصال الإنترنت.', 'Move near a window if you are indoors, and check your internet connection.'],
+    'ls.off_accuracy': ['أندرويد: الإعدادات ← الموقع ← خدمات الموقع ← «دقة الموقع من Google»: فعّلها.', 'Android: Settings → Location → Location services → “Google Location Accuracy”: turn it on.'],
+    'ls.retry': ['اضغط «إعادة المحاولة».', 'Tap “Try again”.'],
+  });
+  const LOC_STEPS = {
+    'ios-safari': ['ls.ios_svc', 'ls.ios_safari', 'ls.ios_safari2', 'ls.reload'],
+    'ios-chrome': ['ls.ios_svc', 'ls.ios_chrome', 'ls.reload'],
+    'ios-other': ['ls.ios_svc', 'ls.ios_other', 'ls.reload'],
+    'ios-inapp': ['ls.ios_inapp', 'ls.reload'],
+    'android-chrome': ['ls.android_bar', 'ls.android_chrome', 'ls.android_chrome2', 'ls.reload'],
+    'android-samsung': ['ls.android_bar', 'ls.samsung', 'ls.reload'],
+    other: ['ls.other', 'ls.reload'],
+  };
+  const LOC_OFF = { ios: ['ls.ios_svc', 'ls.off_toggle', 'ls.off_window', 'ls.retry'], android: ['ls.android_bar', 'ls.off_accuracy', 'ls.off_window', 'ls.retry'], other: ['ls.other', 'ls.off_window', 'ls.retry'] };
+
+  const state = { token: U.store.get(TOKEN_KEY), me: null, tab: 'home', offset: 0, pos: null, geo: 'pending', timers: [], month: null, monthData: null, excuses: null };
+
+  document.querySelectorAll('[data-icon]').forEach((el) => { el.outerHTML = U.ICONS[el.dataset.icon]; });
+  $('#loginMark').outerHTML = U.MARK;
+  $('#topMark').outerHTML = U.MARK;
+  $('#pinEye').innerHTML = U.ICONS.eye;
+  I.apply();
+
+  /* ───────── boot & sign-in ───────── */
+  async function boot() {
+    if (!state.token) return showLogin();
+    try { await loadMe(); showApp(); } catch (e) {
+      if (e.code === 'unauthorized') return signOut(true);
+      showLogin(); U.toast(U.errorText(e), 'bad');
+    }
+  }
+  async function loadMe() {
+    const me = await U.rpc('emp_me', { p_token: state.token });
+    state.me = me;
+    state.offset = new Date(me.server_now).getTime() - Date.now();
+    return me;
+  }
+  function showLogin() {
+    $('#app').classList.add('hidden'); $('#tabbar').classList.add('hidden');
+    $('#login').classList.remove('hidden');
+    const saved = U.store.get('usl.emp.id');
+    if (saved) $('#loginId').value = saved;
+    setTimeout(() => (saved ? $('#pin') : $('#loginId')).focus(), 300);
+  }
+  function showApp() {
+    $('#login').classList.add('hidden');
+    $('#app').classList.remove('hidden'); $('#tabbar').classList.remove('hidden');
+    startGeo();
+    render();
+  }
+  $('#pinEye').onclick = () => {
+    const p = $('#pin'); const show = p.type === 'password';
+    p.type = show ? 'text' : 'password';
+    $('#pinEye').innerHTML = show ? U.ICONS.eyeOff : U.ICONS.eye;
+  };
+  $('#loginForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const id = U.toDigits($('#loginId').value), pin = U.toDigits($('#pin').value);
+    const form = $('#loginForm');
+    const shake = () => { form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake'); U.vibrate([30, 40, 30]); };
+    if (id.length < 9) { shake(); U.toast(t('e.bad_national_id'), 'bad'); return $('#loginId').focus(); }
+    if (pin.length < 4) { shake(); return $('#pin').focus(); }
+    const btn = $('#loginBtn');
+    U.busy(btn, true);
+    try {
+      const r = await U.rpc('emp_login', { p_id: id, p_pin: pin });
+      state.token = r.token;
+      U.store.set(TOKEN_KEY, r.token);
+      U.store.set('usl.emp.id', id);
+      await loadMe();
+      $('#pin').value = '';
+      showApp();
+    } catch (e) {
+      shake();
+      U.toast(e.code === 'invalid_login' ? t('login_bad') : U.errorText(e), 'bad');
+    } finally { U.busy(btn, false); }
+  });
+  function signOut(expired) {
+    if (state.token && !expired) U.rpc('emp_logout', { p_token: state.token }).catch(() => {});
+    U.store.del(TOKEN_KEY);
+    state.token = null; state.me = null; state.monthData = null; state.excuses = null;
+    clearTimers();
+    showLogin();
+    if (expired) U.toast(t('e.unauthorized'));
+  }
+
+  /* ───────── location ───────── */
+  let watchId = null;
+  const setPos = (p) => { state.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() }; state.geo = 'ok'; };
+  function startGeo() {
+    if (!('geolocation' in navigator)) { state.geo = 'unsupported'; return; }
+    if (watchId != null) return;
+    watchId = navigator.geolocation.watchPosition(
+      (p) => { setPos(p); updateGeo(); },
+      (err) => { state.geo = err.code === 1 ? 'denied' : (state.pos ? 'ok' : 'error'); if (err.code === 1) state.pos = null; reportGeo(err); updateGeo(); },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+  }
+  function freshPosition() {
+    return new Promise((resolve) => {
+      if (state.pos && state.geo === 'ok' && Date.now() - state.pos.at < 20e3) return resolve(state.pos);
+      if (!('geolocation' in navigator)) return resolve(null);
+      const got = (p) => { setPos(p); resolve(state.pos); };
+      const failed = (err) => { state.geo = err.code === 1 ? 'denied' : 'error'; if (err.code === 1) state.pos = null; reportGeo(err); resolve(state.pos); };
+      navigator.geolocation.getCurrentPosition(got, (err) => {
+        if (err.code === 1) return failed(err);
+        navigator.geolocation.getCurrentPosition(got, failed, { enableHighAccuracy: false, maximumAge: 60000, timeout: 12000 });
+      }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 12000 });
+    });
+  }
+  function restartGeo() {
+    if (watchId != null && 'geolocation' in navigator) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    if (state.geo !== 'ok') state.geo = 'pending';
+    startGeo(); updateGeo();
+    return freshPosition().then((p) => { updateGeo(); return p; });
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && state.me && state.geo !== 'ok') restartGeo(); });
+
+  function device() {
+    const ua = navigator.userAgent || '';
+    const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    if (ios) {
+      if (/FBAN|FBAV|Instagram|Snapchat|Line\/|TikTok|WhatsApp/i.test(ua)) return 'ios-inapp';
+      if (/CriOS/i.test(ua)) return 'ios-chrome';
+      if (/FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua)) return 'ios-other';
+      return 'ios-safari';
+    }
+    if (/Android/i.test(ua)) return /SamsungBrowser/i.test(ua) ? 'android-samsung' : 'android-chrome';
+    return 'other';
+  }
+  const geoReported = new Set();
+  function reportGeo(err) {
+    const code = String(err && err.code != null ? err.code : 'unsupported');
+    if (!state.token || geoReported.has(code)) return;
+    geoReported.add(code);
+    const send = (perm) => U.rpc('emp_client_log', { p_token: state.token, p_kind: 'location', p_code: code, p_message: String((err && err.message) || '').slice(0, 200), p_platform: device(), p_permission: perm || null }).catch(() => {});
+    try {
+      if (navigator.permissions && navigator.permissions.query) { navigator.permissions.query({ name: 'geolocation' }).then((r) => send(r.state), () => send(null)); return; }
+    } catch (e) {}
+    send(null);
+  }
+
+  // Where am I relative to the office? Mirrors the server's rule (worker.js → fence).
+  function geoInfo() {
+    const o = state.me && state.me.office;
+    if (state.geo === 'unsupported') return { cls: 'bad', key: 'geo_error', ok: false, help: true };
+    if (state.geo === 'denied') return { cls: 'bad', key: 'geo_denied', ok: false, help: true };
+    if (!state.pos) return state.geo === 'error' ? { cls: 'bad', key: 'geo_error', ok: false, help: true } : { cls: 'warn', key: 'geo_pending', ok: false };
+    const acc = Math.round(state.pos.acc || 0);
+    if (!o || o.lat == null) return { cls: 'warn', key: 'geo_unset', ok: true, sub: t('geo_unset_s') };
+    const d = U.distanceM(o.lat, o.lng, state.pos.lat, state.pos.lng);
+    const sub = t('geo_dist', { d: U.fmtDistance(d), a: U.n(acc) });
+    const inside = d <= o.radius + Math.min(acc, 75);
+    if (inside) return { cls: 'ok', key: 'geo_in', ok: true, sub, d, acc };
+    if (acc > 150 && d - acc <= o.radius) return { cls: 'warn', key: 'geo_weak', ok: false, sub, d, acc, weak: true };
+    return { cls: 'bad', key: 'geo_out', ok: false, sub, d, acc, out: true };
+  }
+  function radarSvg(g) {
+    // office zone in the centre; my dot placed by bearing, scaled so the zone fills half the radar
+    let x = 23, y = 23;
+    const o = state.me.office;
+    if (state.pos && o && o.lat != null) {
+      const d = U.distanceM(o.lat, o.lng, state.pos.lat, state.pos.lng);
+      const dy = (state.pos.lat - o.lat) * 111320, dx = (state.pos.lng - o.lng) * 111320 * Math.cos(o.lat * Math.PI / 180);
+      const scale = 10 / (o.radius || 250);
+      const rr = Math.min(19, d * scale);
+      const ang = Math.atan2(dy, dx);
+      x = 23 + Math.cos(ang) * rr; y = 23 - Math.sin(ang) * rr;
+    }
+    return `<svg class="radar" viewBox="0 0 46 46"><circle class="ring" cx="23" cy="23" r="21.5"/><circle class="zone" cx="23" cy="23" r="10"/>
+      ${state.pos ? `<circle class="pulse" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5"/><circle class="me" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5"/>` : ''}</svg>`;
+  }
+  function updateGeo() {
+    const el = $('#geo');
+    if (!el) return;
+    const g = geoInfo();
+    const tappable = !g.ok && g.key !== 'geo_pending';
+    el.className = `geo ${g.cls}${tappable ? ' tap' : ''}`;
+    el.innerHTML = `${radarSvg(g)}<div><div class="gt">${esc(t(g.key))}</div><div class="gs">${esc(g.sub || (g.help ? t('geo_tap') : ''))}</div></div>${tappable ? U.ICONS.chevron.replace('<svg', '<svg class="chev"') : ''}`;
+    el.onclick = tappable ? () => (g.help ? locationHelp() : g.out ? outOfRangeSheet({ distance: g.d, radius: state.me.office.radius }) : restartGeo()) : null;
+    const btn = $('#punchBtn');
+    if (btn && !btn.classList.contains('loading') && !btn.classList.contains('success')) {
+      btn.classList.toggle('locked', !g.ok);
+      $('.hint', btn).textContent = g.ok ? t('punch_hint') : g.out ? t('punch_locked') : t(g.key);
+    }
+  }
+
+  let helpOpen = false;
+  function locationHelp() {
+    if (helpOpen) return;
+    helpOpen = true;
+    const d = device();
+    const off = state.geo === 'error';
+    const list = off ? (LOC_OFF[d.split('-')[0]] || LOC_OFF.other) : (LOC_STEPS[d] || LOC_STEPS.other);
+    U.sheet(`<div class="sheet-head"><div><span class="eyebrow">Location</span><h3 style="margin-top:6px">${esc(t(off ? 'loc_title_off' : 'loc_title_denied'))}</h3>
+      <p class="muted small" style="margin-top:6px">${esc(t(off ? 'loc_intro_off' : 'loc_intro_denied'))}</p></div></div>
+      <ol class="steps">${list.map((k, i) => `<li><span class="n num">${i + 1}</span><span>${esc(t(k))}</span></li>`).join('')}</ol>
+      <button class="btn block" id="lhRetry">${esc(t('retry'))}</button>
+      <button class="btn ghost block" id="lhReload" style="margin-top:10px">${esc(t('reload_page'))}</button>`, (el, close) => {
+      $('#lhReload', el).onclick = () => location.reload();
+      $('#lhRetry', el).onclick = async (ev) => {
+        const b = ev.currentTarget; U.busy(b, true);
+        const p = await restartGeo(); U.busy(b, false);
+        if (p && state.geo === 'ok') { close(); U.toast(t('loc_ok'), 'ok'); }
+        else U.toast(t(state.geo === 'denied' ? 'loc_still_denied' : 'loc_still_off'), 'bad');
+      };
+    }, () => { helpOpen = false; });
+  }
+  function outOfRangeSheet(d, logged, weak) {
+    U.sheet(`<div class="sheet-head"><div><span class="eyebrow">Geofence</span><h3 style="margin-top:6px">${esc(t(weak ? 'weak_title' : 'oor_title'))}</h3></div></div>
+      <div class="card flat" style="display:flex;gap:14px;align-items:center;margin-bottom:14px">
+        <div style="width:54px;height:54px;border-radius:14px;background:var(--bad-soft);color:var(--bad);display:grid;place-items:center;flex:none">${U.ICONS.building.replace('<svg', '<svg style="width:26px;height:26px"')}</div>
+        <div><div style="font-size:22px;font-weight:600" class="num">${esc(U.fmtDistance(d.distance))}</div><div class="muted small">${esc(t('acc_line', { a: U.n(d.accuracy != null ? d.accuracy : state.pos ? Math.round(state.pos.acc) : 0) }))}</div></div>
+      </div>
+      <p style="margin-bottom:10px">${esc(weak ? U.errorText({ code: 'location_weak', data: d }) : t('oor_text', { d: U.fmtDistance(d.distance), r: U.n(d.radius) }))}</p>
+      ${logged ? `<p class="muted small" style="margin-bottom:10px">${esc(t('oor_logged'))}</p>` : ''}
+      <p class="muted small" style="margin-bottom:18px">${esc(t('oor_tip'))}</p>
+      <button class="btn block" id="oorRetry">${esc(t('retry'))}</button>`, (el, close) => {
+      $('#oorRetry', el).onclick = async (ev) => { U.busy(ev.currentTarget, true); await restartGeo(); close(); };
+    });
+  }
+
+  /* ───────── render ───────── */
+  function clearTimers() { state.timers.forEach(clearInterval); state.timers = []; }
+  const now = () => new Date(Date.now() + state.offset);
+
+  function render() {
+    clearTimers();
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.dataset.tab === state.tab));
+    const e = state.me.employee;
+    $('#topAvatar').textContent = U.initials(U.displayName(e));
+    $('#topAvatar').onclick = () => go('me');
+    const v = $('#view');
+    v.innerHTML = state.tab === 'home' ? homeView() : state.tab === 'log' ? logView() : state.tab === 'excuses' ? excusesView() : meView();
+    v.classList.remove('fade-in'); void v.offsetWidth; v.classList.add('fade-in');
+    if (state.tab === 'home') mountHome();
+    if (state.tab === 'log') mountLog();
+    if (state.tab === 'excuses') mountExcuses();
+    if (state.tab === 'me') mountMe();
+  }
+  function go(tab) { if (state.tab === tab) return; state.tab = tab; U.vibrate(6); render(); window.scrollTo({ top: 0 }); }
+  document.querySelectorAll('.tab').forEach((x) => x.addEventListener('click', () => go(x.dataset.tab)));
+  window.addEventListener('usl:lang', () => { if (state.me) render(); });
+
+  async function refresh() {
+    try { await loadMe(); render(); } catch (e) { if (e.code === 'unauthorized') return signOut(true); U.toast(U.errorText(e), 'bad'); }
+  }
+
+  const punchState = () => (state.me.today && state.me.today.last_in ? 'out' : 'in');
+  const workedMs = (td, n) => (td ? Number(td.worked_minutes || 0) * 60000 + (td.last_in ? Math.max(0, n - new Date(td.last_in)) : 0) : 0);
+  function dayClass(date, rec) {
+    const me = state.me;
+    if (rec && rec.check_in) return rec.status === 'late' ? 'late' : 'present';
+    if ((me.excuses || []).some((x) => x.status === 'approved' && x.date_from <= date && x.date_to >= date)) return 'excused';
+    if ((me.weekend_days || []).includes(U.weekdayOf(date))) return 'off';
+    if (date >= me.today_date) return '';
+    return date >= (me.employee.created_at || '').slice(0, 10) ? 'absent' : '';
+  }
+
+  function homeView() {
+    const me = state.me, e = me.employee, td = me.today || {};
+    const ps = punchState();
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: me.timezone }).format(now()));
+    const firstName = U.displayName(e).split(' ')[0];
+    const lbl = ps === 'out' ? t('do_out') : td.check_in ? t('do_in_again') : t('do_in');
+    const prints = me.today_punches || [];
+    const isWeekend = (me.weekend_days || []).includes(U.weekdayOf(me.today_date));
+    const status = td.check_in ? U.pill(td.status) : isWeekend ? U.pill('off') : `<span class="pill">${esc(t('not_yet'))}</span>`;
+    const map = Object.fromEntries((me.history || []).map((h) => [h.work_date, h]));
+    let week = '';
+    for (let i = 6; i >= 0; i--) {
+      const d = U.addDays(me.today_date, -i);
+      const cls = dayClass(d, map[d]);
+      week += `<div><div class="d">${esc(U.fmtDate(d, { weekday: I.lang === 'en' ? 'short' : 'narrow', day: undefined, month: undefined }))}</div><div class="b ${cls} ${i === 0 ? 'today' : ''} num">${Number(d.slice(8))}</div></div>`;
+    }
+    return `
+      <div class="greet"><span class="eyebrow">${esc(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: me.timezone }))}</span>
+        <h1>${esc(t('greet', { g: t(hour < 12 ? 'morning' : 'evening'), name: firstName }))}</h1></div>
+      <section class="card presence">
+        <div class="clock"><div class="time num" id="clockTime">--:--</div><div class="date" id="clockDate"></div><div class="hijri">${esc(U.fmtHijri(me.timezone))}</div></div>
+        <div class="punch-wrap">
+          <svg class="punch-ring" viewBox="0 0 196 196"><circle class="track" cx="98" cy="98" r="97"/><circle class="tick" cx="98" cy="98" r="91"/><circle class="arc" cx="98" cy="98" r="97"/></svg>
+          <button class="punch ${ps}" id="punchBtn" type="button">
+            <span class="fp-wrap">${U.ICONS.fingerprint.replace('<svg', '<svg class="fp"')}</span>
+            <span class="lbl">${esc(lbl)}</span><span class="hint">${esc(t('punch_hint'))}</span>
+          </button>
+        </div>
+        <div class="geo" id="geo"></div>
+      </section>
+      <section class="card">
+        <div class="stats3">
+          <div><div class="k">${esc(t('check_in'))}</div><div class="v num">${U.fmtTime(td.check_in, me.timezone)}</div></div>
+          <div><div class="k">${esc(t('check_out'))}</div><div class="v num">${td.last_in ? '—' : U.fmtTime(td.check_out, me.timezone)}</div></div>
+          <div><div class="k">${esc(t('worked'))}</div><div class="v num" id="worked">${td.check_in ? '' : '00:00:00'}</div></div>
+        </div>
+      </section>
+      <section class="card"><div class="shift-row"><div class="ico">${U.ICONS.clock}</div>
+        <div style="flex:1"><div class="bold">${esc(t('today_shift'))}</div><div class="muted small num" dir="ltr" style="text-align:start">${esc(e.shift_start)} – ${esc(e.shift_end)}</div></div>${status}</div></section>
+      ${prints.length ? `<div class="section-title"><h2>${esc(t('today_prints'))}</h2></div>
+      <section class="card"><div class="timeline">${prints.map((p, i) => `<div class="tl ${p.type}" style="animation-delay:${i * 50}ms"><b>${esc(t(p.type === 'in' ? 'in_word' : 'out_word'))}</b>
+        <span class="num">${U.fmtTime(p.at, me.timezone)}</span><span class="meta">${p.source === 'hr' ? esc(t('by_hr')) : p.distance != null ? esc(U.fmtDistance(p.distance)) : ''}</span></div>`).join('')}</div></section>` : ''}
+      <div class="section-title"><h2>${esc(t('last7'))}</h2></div>
+      <section class="card"><div class="week">${week}</div>
+        <div class="legend">${U.pill('present')}${U.pill('late')}${U.pill('excused')}${U.pill('absent')}</div></section>`;
+  }
+
+  function mountHome() {
+    const tz = state.me.timezone;
+    const tick = () => {
+      const n = now();
+      const parts = new Intl.DateTimeFormat(I.locale, { hour: 'numeric', minute: '2-digit', timeZone: tz }).formatToParts(n);
+      const g = (k) => (parts.find((p) => p.type === k) || {}).value || '';
+      const ct = $('#clockTime');
+      if (ct) ct.innerHTML = `${g('hour')}:${g('minute')}${g('dayPeriod') ? `<small>${esc(g('dayPeriod'))}</small>` : ''}`;
+      const cd = $('#clockDate');
+      if (cd && !cd.textContent) cd.textContent = n.toLocaleDateString(I.locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: tz });
+      const td = state.me.today, w = $('#worked');
+      if (w && td && td.check_in) w.textContent = U.fmtClock(workedMs(td, n));
+    };
+    tick();
+    state.timers.push(setInterval(tick, 1000));
+    updateGeo();
+    $('#punchBtn').addEventListener('click', onPunch);
+  }
+
+  async function onPunch() {
+    const btn = $('#punchBtn');
+    if (btn.classList.contains('loading') || btn.classList.contains('success')) return;
+    const ps = punchState();
+    U.vibrate(10);
+    // 1) a position is required
+    let pos = state.pos;
+    if (!pos || state.geo !== 'ok') {
+      $('.hint', btn).textContent = t('locating');
+      pos = await freshPosition();
+      updateGeo();
+      if (!pos || state.geo !== 'ok') return state.geo === 'pending' ? U.toast(t('geo_pending')) : locationHelp();
+    }
+    // 2) clearly outside → ask the server anyway (it logs the attempt for HR), skip the selfie
+    let g = geoInfo();
+    if (g.out || g.weak) {
+      pos = await freshPosition(); updateGeo(); g = geoInfo();
+    }
+    if (g.out || g.weak) {
+      try {
+        await U.rpc('emp_punch', { p_token: state.token, p_type: ps, p_lat: pos.lat, p_lng: pos.lng, p_accuracy: pos.acc, p_photo: null });
+      } catch (e) {
+        if (e.code === 'out_of_range' || e.code === 'location_weak') return outOfRangeSheet(e.data, true, e.code === 'location_weak');
+        if (e.code === 'unauthorized') return signOut(true);
+        if (e.code !== 'photo_required') return U.toast(U.errorText(e), 'bad');
+        // the server accepted the position after all: continue with the selfie
+      }
+    }
+    // 3) live selfie
+    const photo = await selfieSheet(ps);
+    if (!photo) return;
+    // 4) submit with a fresh position
+    btn.classList.add('loading');
+    $('.lbl', btn).textContent = t('punch_wait');
+    try {
+      pos = (await freshPosition()) || pos;
+      const r = await U.rpc('emp_punch', { p_token: state.token, p_type: ps, p_lat: pos.lat, p_lng: pos.lng, p_accuracy: pos.acc, p_photo: photo });
+      btn.classList.remove('loading', 'locked');
+      btn.classList.add('success');
+      $('.fp-wrap', btn).innerHTML = U.ICONS.check.replace('<svg', '<svg class="ok-check"');
+      $('.lbl', btn).textContent = t(ps === 'in' ? 'done_in' : 'done_out');
+      $('.hint', btn).textContent = U.fmtTime(r.at, state.me.timezone);
+      const rp = document.createElement('span'); rp.className = 'ripple'; btn.parentElement.appendChild(rp); setTimeout(() => rp.remove(), 1100);
+      U.vibrate([20, 60, 40]);
+      U.toast(ps === 'in' ? t(r.status === 'late' && !state.me.today ? 'toast_in_late' : 'toast_in') : t('toast_out'), 'ok');
+      setTimeout(async () => { try { await loadMe(); } catch (e) {} if (state.tab === 'home') render(); }, 1700);
+    } catch (e) {
+      btn.classList.remove('loading');
+      $('.lbl', btn).textContent = t(ps === 'out' ? 'do_out' : 'do_in');
+      btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake');
+      U.vibrate([40, 50, 40]);
+      if (e.code === 'unauthorized') return signOut(true);
+      if (e.code === 'out_of_range' || e.code === 'location_weak') return outOfRangeSheet(e.data, true, e.code === 'location_weak');
+      U.toast(U.errorText(e), 'bad');
+      updateGeo();
+      if (/^already_|^not_checked/.test(e.code || '')) refresh();
+    }
+  }
+
+  /* ───────── selfie camera (front camera, no gallery) ───────── */
+  function selfieSheet(ps) {
+    return new Promise((resolve) => {
+      let stream = null, photo = null, done = false;
+      const stop = () => { if (stream) stream.getTracks().forEach((x) => x.stop()); stream = null; };
+      U.sheet(`<div class="sheet-head"><div><span class="eyebrow">Selfie</span><h3 style="margin-top:6px">${esc(t(ps === 'in' ? 'selfie_title_in' : 'selfie_title_out'))}</h3>
+        <p class="muted small" style="margin-top:4px">${esc(t('selfie_hint'))}</p></div><button class="icon-btn x" data-close aria-label="${esc(t('close'))}">${U.ICONS.x}</button></div>
+        <div class="cam" id="cam"><video id="camVideo" playsinline autoplay muted></video><div class="frame"></div><div class="corners"><i></i><i></i><i></i><i></i></div><div class="msg" id="camMsg">${esc(t('selfie_starting'))}</div></div>
+        <div id="camCtl"><button class="shutter" id="shutter" aria-label="${esc(t('take_photo'))}"><span></span></button></div>`, (el, close) => {
+        const video = $('#camVideo', el), msg = $('#camMsg', el), ctl = $('#camCtl', el);
+        const start = async () => {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false });
+            video.srcObject = stream;
+            await video.play().catch(() => {});
+            msg.textContent = '';
+          } catch (e) {
+            msg.textContent = t('selfie_denied');
+            U.rpc('emp_client_log', { p_token: state.token, p_kind: 'camera', p_code: String(e && e.name || 'error').slice(0, 20), p_message: String(e && e.message || '').slice(0, 200), p_platform: device() }).catch(() => {});
+          }
+        };
+        const bindShutter = () => {
+          $('#shutter', el).onclick = () => {
+            if (!video.videoWidth) return;
+            const max = 720, sc = Math.min(1, max / Math.max(video.videoWidth, video.videoHeight));
+            const c = document.createElement('canvas');
+            c.width = Math.round(video.videoWidth * sc); c.height = Math.round(video.videoHeight * sc);
+            const x = c.getContext('2d');
+            x.translate(c.width, 0); x.scale(-1, 1);
+            x.drawImage(video, 0, 0, c.width, c.height);
+            let q = 0.78; photo = c.toDataURL('image/jpeg', q);
+            while (photo.length > 760000 && q > 0.4) { q -= 0.12; photo = c.toDataURL('image/jpeg', q); }
+            const f = document.createElement('div'); f.className = 'flash'; $('#cam', el).appendChild(f); setTimeout(() => f.remove(), 450);
+            U.vibrate(15);
+            stop();
+            video.classList.add('hidden');
+            const img = document.createElement('img'); img.src = photo; img.id = 'camShot'; $('#cam', el).prepend(img);
+            ctl.innerHTML = `<div class="grid-2"><button class="btn ghost" id="retake">${esc(t('retake'))}</button><button class="btn gold" id="usePhoto">${U.ICONS.check}${esc(t('use_photo'))}</button></div>`;
+            $('#retake', el).onclick = () => {
+              photo = null; $('#camShot', el).remove(); video.classList.remove('hidden');
+              ctl.innerHTML = `<button class="shutter" id="shutter"><span></span></button>`; bindShutter(); start();
+            };
+            $('#usePhoto', el).onclick = () => { done = true; close(); resolve(photo); };
+          };
+        };
+        bindShutter();
+        start();
+      }, () => { stop(); if (!done) resolve(null); });
+    });
+  }
+
+  /* ───────── my log (month calendar) ───────── */
+  function monthRange(ym) {
+    const [y, m] = ym.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return { from: `${ym}-01`, to: `${ym}-${String(last).padStart(2, '0')}`, days: last, first: new Date(Date.UTC(y, m - 1, 1)).getUTCDay() };
+  }
+  function logView() {
+    if (!state.month) state.month = state.me.today_date.slice(0, 7);
+    const ym = state.month, r = monthRange(ym);
+    const title = new Date(ym + '-15T12:00:00Z').toLocaleDateString(I.locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const atMax = ym >= state.me.today_date.slice(0, 7);
+    return `<div class="month-nav"><button class="icon-btn" id="mPrev" aria-label="prev">${U.ICONS.chevronL}</button><h2>${esc(title)}</h2>
+      <button class="icon-btn" id="mNext" ${atMax ? 'disabled style="opacity:.35"' : ''} aria-label="next">${U.ICONS.chevron}</button></div>
+      <div id="logBody"><div class="tiles">${[1, 2, 3, 4].map(() => '<div class="tile"><div class="skel" style="height:44px"></div></div>').join('')}</div></div>`;
+  }
+  async function mountLog() {
+    const shift = (k) => {
+      const [y, m] = state.month.split('-').map(Number);
+      const d = new Date(Date.UTC(y, m - 1 + k, 1));
+      state.month = d.toISOString().slice(0, 7); state.monthData = null; render();
+    };
+    $('#mPrev').onclick = () => shift(-1);
+    $('#mNext').onclick = () => { if (state.month < state.me.today_date.slice(0, 7)) shift(1); };
+    const r = monthRange(state.month);
+    try {
+      if (!state.monthData || state.monthData.ym !== state.month) {
+        const d = await U.rpc('emp_history', { p_token: state.token, p_from: r.from, p_to: r.to });
+        state.monthData = { ym: state.month, ...d };
+      }
+    } catch (e) { if (e.code === 'unauthorized') return signOut(true); $('#logBody').innerHTML = `<div class="empty">${esc(U.errorText(e))}</div>`; return; }
+    if (state.tab !== 'log') return;
+    const md = state.monthData, me = state.me;
+    const by = Object.fromEntries(md.days.map((d) => [d.work_date, d]));
+    const excusedOn = (d) => md.excuses.some((x) => x.status === 'approved' && x.date_from <= d && x.date_to >= d);
+    const present = md.days.filter((d) => d.check_in).length;
+    const late = md.days.filter((d) => d.status === 'late').length;
+    const mins = md.days.reduce((s, d) => s + Number(d.worked_minutes || 0), 0);
+    let excused = 0;
+    const firstDay = I.lang === 'en' ? 0 : 6; // Arabic calendars start on Saturday
+    const wds = []; for (let i = 0; i < 7; i++) wds.push(new Date(Date.UTC(2026, 0, 4 + ((firstDay + i) % 7), 12)).toLocaleDateString(I.locale, { weekday: 'narrow', timeZone: 'UTC' }));
+    let cells = wds.map((w) => `<div class="wd">${esc(w)}</div>`).join('');
+    const lead = (r.first - firstDay + 7) % 7;
+    for (let i = 0; i < lead; i++) cells += '<div></div>';
+    for (let k = 1; k <= r.days; k++) {
+      const date = `${state.month}-${String(k).padStart(2, '0')}`;
+      const rec = by[date];
+      let cls = date > me.today_date ? 'future' : rec && rec.check_in ? (rec.status === 'late' ? 'late' : 'present') : excusedOn(date) ? 'excused' : (me.weekend_days || []).includes(U.weekdayOf(date)) ? 'off' : date < me.today_date && date >= (me.employee.created_at || '').slice(0, 10) ? 'absent' : '';
+      if (cls === 'excused') excused++;
+      cells += `<button class="c ${cls} ${rec ? 'has' : ''} ${date === me.today_date ? 'today' : ''} num" data-date="${date}">${k}${rec && rec.edited ? '<i></i>' : ''}</button>`;
+    }
+    $('#logBody').innerHTML = `
+      <div class="tiles">
+        <div class="tile"><div class="k">${esc(t('log_days'))}</div><div class="v num">${U.n(present)}</div></div>
+        <div class="tile"><div class="k">${esc(t('log_late'))}</div><div class="v num" style="color:${late ? 'var(--warn)' : 'inherit'}">${U.n(late)}</div></div>
+        <div class="tile"><div class="k">${esc(t('log_hours'))}</div><div class="v num">${esc(U.fmtMinutes(mins))}</div></div>
+        <div class="tile"><div class="k">${esc(t('log_excused'))}</div><div class="v num">${U.n(excused)}</div></div>
+      </div>
+      <section class="card" style="margin-top:14px"><div class="cal">${cells}</div>
+        <div class="legend">${U.pill('present')}${U.pill('late')}${U.pill('excused')}${U.pill('absent')}</div></section>
+      ${md.days.length ? `<section class="card"><div class="list">${md.days.slice().reverse().map((d) => `<div class="li tap" data-date="${d.work_date}">
+        <div class="main"><div class="t">${esc(U.fmtDate(d.work_date))}</div><div class="s num">${U.fmtTime(d.check_in, me.timezone)} → ${d.last_in ? '…' : U.fmtTime(d.check_out, me.timezone)} · ${esc(U.fmtMinutes(d.worked_minutes))}</div></div>
+        ${d.edited ? `<span class="pill info plain">HR</span>` : ''}${U.pill(d.status)}</div>`).join('')}</div></section>`
+        : `<div class="empty">${U.ICONS.calendar}<h4>${esc(t('log_empty'))}</h4></div>`}`;
+    document.querySelectorAll('#logBody [data-date]').forEach((b) => b.addEventListener('click', () => { const d = by[b.dataset.date]; if (d) dayDetail(d); }));
+  }
+  function dayDetail(d) {
+    const tz = state.me.timezone;
+    U.sheet(`<div class="sheet-head"><div><span class="eyebrow">${esc(d.work_date)}</span><h3 style="margin-top:6px">${esc(U.fmtDate(d.work_date, { year: 'numeric' }))}</h3></div>
+      <button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      <div class="kv"><span class="k">${esc(t('check_in'))}</span><span class="v num">${U.fmtTime(d.check_in, tz)}</span></div>
+      <div class="kv"><span class="k">${esc(t('check_out'))}</span><span class="v num">${d.last_in ? '—' : U.fmtTime(d.check_out, tz)}</span></div>
+      <div class="kv"><span class="k">${esc(t('worked'))}</span><span class="v num">${esc(U.fmtMinutes(d.worked_minutes))}</span></div>
+      <div class="kv"><span class="k">${esc(t('today_shift'))}</span><span class="v">${U.pill(d.status)}</span></div>
+      ${d.edited ? `<p class="muted small" style="margin-top:12px">${esc(t('edited_by_hr'))}</p>` : ''}`);
+  }
+
+  /* ───────── excuses ───────── */
+  function excusesView() {
+    return `<div class="greet"><span class="eyebrow">Excuses</span><h1>${esc(t('tab_excuses'))}</h1></div>
+      <section class="card"><p class="muted small" style="margin-bottom:14px">${esc(t('ex_intro'))}</p>
+        <button class="btn gold block" id="exNew">${U.ICONS.plus}${esc(t('ex_new'))}</button></section>
+      <div class="section-title"><h2>${esc(t('ex_mine'))}</h2></div>
+      <section class="card" id="exList"><div class="skel" style="height:56px"></div></section>`;
+  }
+  async function mountExcuses() {
+    $('#exNew').onclick = excuseSheet;
+    try {
+      if (!state.excuses) state.excuses = await U.rpc('emp_excuses', { p_token: state.token });
+    } catch (e) { if (e.code === 'unauthorized') return signOut(true); $('#exList').innerHTML = `<div class="empty">${esc(U.errorText(e))}</div>`; return; }
+    if (state.tab !== 'excuses') return;
+    const list = state.excuses;
+    $('#exList').innerHTML = list.length ? list.map((x) => {
+      const days = Math.round((Date.parse(x.date_to) - Date.parse(x.date_from)) / 86400e3) + 1;
+      return `<div class="ex-card"><div class="ico">${U.ICONS.doc}</div><div style="flex:1;min-width:0">
+        <div class="row" style="justify-content:space-between"><b>${esc(t('ex_' + x.kind))}</b>${U.pill(x.status)}</div>
+        <div class="muted small num">${esc(U.fmtDate(x.date_from, { weekday: undefined }))}${x.date_to !== x.date_from ? ' – ' + esc(U.fmtDate(x.date_to, { weekday: undefined })) : ''} · ${esc(t('ex_days', { n: U.n(days) }))}</div>
+        ${x.note ? `<div class="small" style="margin-top:4px">${esc(x.note)}</div>` : ''}
+        ${x.review_note ? `<div class="small" style="margin-top:6px;color:var(--gold-ink)">${esc(t('ex_hr_note'))}: ${esc(x.review_note)}</div>` : ''}
+        ${x.url ? `<a class="small bold" href="${esc(x.url)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px">${esc(t('ex_open'))}</a>` : ''}
+      </div></div>`;
+    }).join('') : `<div class="empty">${U.ICONS.doc}<h4>${esc(t('ex_empty'))}</h4><p class="small">${esc(t('ex_empty_s'))}</p></div>`;
+  }
+  function excuseSheet() {
+    const today = state.me.today_date;
+    const pages = []; let pdfFile = null;
+    U.sheet(`<div class="sheet-head"><div><span class="eyebrow">New excuse</span><h3 style="margin-top:6px">${esc(t('ex_new'))}</h3></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      <div class="field"><span>${esc(t('ex_kind'))}</span><div class="kind-pick">
+        <label><input type="radio" name="exKind" value="sick" checked>${esc(t('ex_sick'))}</label><label><input type="radio" name="exKind" value="other">${esc(t('ex_other'))}</label></div></div>
+      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('ex_from'))}</span><input class="input num" type="date" id="exFrom" value="${today}" max="${U.addDays(today, 60)}"></label>
+        <label class="field"><span>${esc(t('ex_to'))}</span><input class="input num" type="date" id="exTo" value="${today}" max="${U.addDays(today, 60)}"></label></div>
+      <div class="field"><span>${esc(t('ex_pages'))}</span><div class="pages" id="exPages"></div>
+        <input type="file" id="exCam" accept="image/*" capture="environment" class="hidden"><input type="file" id="exPdf" accept="application/pdf" class="hidden">
+        <button class="link-btn small" id="exPickPdf">${esc(t('ex_or_pdf'))}</button></div>
+      <label class="field"><span>${esc(t('ex_note'))} <span class="faint">(${esc(t('optional'))})</span></span><textarea class="input" id="exNote" maxlength="300"></textarea></label>
+      <button class="btn block" id="exSend">${esc(t('ex_send'))}</button>`, (el, close) => {
+      const drawPages = () => {
+        $('#exPages', el).innerHTML = (pdfFile ? `<div class="pg" style="display:grid;place-items:center;color:var(--gold-ink)">${U.ICONS.doc}<button data-rm="pdf">${U.ICONS.x}</button></div>`
+          : pages.map((p, i) => `<div class="pg"><img src="${p.dataUrl}" alt=""><button data-rm="${i}">${U.ICONS.x}</button></div>`).join(''))
+          + (pdfFile ? '' : `<button class="add" id="exAdd">${U.ICONS.camera}${esc(t('ex_add_page'))}</button>`);
+        el.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => { if (b.dataset.rm === 'pdf') pdfFile = null; else pages.splice(Number(b.dataset.rm), 1); drawPages(); }; });
+        const add = $('#exAdd', el); if (add) add.onclick = () => $('#exCam', el).click();
+      };
+      drawPages();
+      $('#exCam', el).onchange = async (ev) => {
+        const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+        if (!f) return;
+        const img = new Image();
+        img.onload = () => { pages.push(window.UslPdf.pageFromSource(img, img.naturalWidth, img.naturalHeight, 1600)); URL.revokeObjectURL(img.src); drawPages(); };
+        img.src = URL.createObjectURL(f);
+      };
+      $('#exPickPdf', el).onclick = () => $('#exPdf', el).click();
+      $('#exPdf', el).onchange = (ev) => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (f) { pdfFile = f; pages.length = 0; drawPages(); } };
+      $('#exSend', el).onclick = async (ev) => {
+        const from = $('#exFrom', el).value, to = $('#exTo', el).value;
+        if (!from || !to || to < from) return U.toast(t('e.bad_dates'), 'bad');
+        if (!pages.length && !pdfFile) return U.toast(t('ex_need_pages'), 'bad');
+        const b = ev.currentTarget; U.busy(b, true);
+        try {
+          const blob = pdfFile || window.UslPdf.build(pages);
+          if (blob.size > 12 * 1024 * 1024) throw { code: 'pdf_too_large' };
+          const dataUrl = await window.UslPdf.toDataUrl(blob);
+          await U.rpc('emp_upload_excuse', { p_token: state.token, p_kind: el.querySelector('[name=exKind]:checked').value, p_from: from, p_to: to,
+            p_note: $('#exNote', el).value.trim() || null, p_pages: pdfFile ? 1 : pages.length, p_pdf: dataUrl.replace(/^data:[^;]+;/, 'data:application/pdf;') });
+          close(); U.toast(t('ex_sent'), 'ok');
+          state.excuses = null; render();
+        } catch (e) { U.busy(b, false); if (e.code === 'unauthorized') return signOut(true); U.toast(U.errorText(e), 'bad'); }
+      };
+    });
+  }
+
+  /* ───────── account ───────── */
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+  function meView() {
+    const e = state.me.employee, o = state.me.office;
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    return `<div class="profile-head"><div class="avatar lg">${esc(U.initials(U.displayName(e)))}</div>
+        <div><h1 style="font-size:20px">${esc(U.displayName(e))}</h1><div class="muted small">${esc([e.job_title, e.department].filter(Boolean).join(' · '))}</div></div></div>
+      <section class="card"><div class="card-head"><h3 class="cap">${esc(t('me_info'))}</h3></div>
+        <div class="kv"><span class="k">${esc(t('me_code'))}</span><span class="v num">${esc(e.code)}</span></div>
+        <div class="kv"><span class="k">${esc(t('me_id'))}</span><span class="v num ltr">${esc(e.national_id || '—')}</span></div>
+        ${e.department ? `<div class="kv"><span class="k">${esc(t('me_dept'))}</span><span class="v">${esc(e.department)}</span></div>` : ''}
+        <div class="kv"><span class="k">${esc(t('me_hours'))}</span><span class="v num" dir="ltr">${esc(e.shift_start)} – ${esc(e.shift_end)}</span></div>
+        ${o && o.lat != null ? `<div class="kv"><span class="k">${esc(t('me_office'))}</span><span class="v">${esc(t('me_office_v', { r: U.n(o.radius) }))}</span></div>` : ''}
+      </section>
+      <section class="card"><div class="card-head"><h3 class="cap">${esc(t('me_prefs'))}</h3></div>
+        <div class="set-row"><span>${esc(t('language'))}</span>${I.switchHtml()}</div>
+        <div class="set-row"><span>${esc(t('theme'))}</span>${U.theme.seg()}</div></section>
+      ${standalone ? '' : `<section class="card"><div class="install-tip"><div class="ico">${U.ICONS.share}</div><div style="flex:1"><div class="bold small">${esc(t('install_t'))}</div>
+        <div class="muted tiny">${esc(t(ios ? 'install_ios' : 'install_android'))}</div></div>${installEvt ? `<button class="btn sm" id="installBtn">${esc(t('install_btn'))}</button>` : ''}</div></section>`}
+      <button class="btn danger-ghost block" id="signOut" style="margin-top:18px">${U.ICONS.logout}${esc(t('sign_out'))}</button>
+      <p class="center tiny faint" style="margin-top:18px">${esc(t('company_full'))}</p>`;
+  }
+  function mountMe() {
+    $('#signOut').onclick = async () => { if (await U.confirmSheet(t('signout_q'), '', t('sign_out'))) signOut(); };
+    const ib = $('#installBtn');
+    if (ib) ib.onclick = async () => { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; render(); };
+  }
+
+  if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  boot();
+})();

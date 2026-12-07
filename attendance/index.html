@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-t="app_title">أسلوب العمران · الحضور</title>
+  <meta name="description" content="تسجيل الحضور والانصراف — شركة أسلوب العمران للاستشارات الهندسية">
+  <meta name="theme-color" content="#f6f5f1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="أسلوب العمران">
+  <link rel="icon" href="assets/brand/mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/brand/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <script>try{var t=localStorage.getItem('usl.theme');if(t)document.documentElement.setAttribute('data-theme',t);if(localStorage.getItem('usl.lang')==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+  <div class="shell">
+    <!-- Sign in -->
+    <section id="login" class="auth hidden">
+      <div class="auth-top">
+        <span class="eyebrow">Attendance</span>
+        <div class="lang-switch" role="group" aria-label="Language"><button type="button" data-lang="ar" lang="ar">ع</button><button type="button" data-lang="en" lang="en">EN</button></div>
+      </div>
+      <div class="auth-brand">
+        <span id="loginMark"></span>
+        <h1><span data-t="login_h1a">شركة أسلوب العمران</span><span class="gold" data-t="login_h1b">للاستشارات الهندسية</span></h1>
+        <p class="en" data-t="login_sub">Uslub Al-Umran Engineering Consultancy</p>
+        <hr class="rule">
+      </div>
+      <form class="auth-form" id="loginForm" autocomplete="on" novalidate>
+        <label class="field"><span data-t="login_id">رقم الهوية / الإقامة</span>
+          <input class="input ltr num" id="loginId" name="username" type="text" inputmode="numeric" autocomplete="username" maxlength="16" placeholder="1xxxxxxxxx" required>
+        </label>
+        <label class="field"><span data-t="login_pin">الرمز السري</span>
+          <div class="pw-wrap"><input class="input pin-input num" id="pin" name="password" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" placeholder="••••" required>
+          <button type="button" class="eye" id="pinEye" data-t-aria="show_pin"></button></div>
+        </label>
+        <button class="btn block" type="submit" id="loginBtn" style="margin-top:6px" data-t="sign_in">تسجيل الدخول</button>
+        <p class="tiny muted center" style="margin-top:14px" data-t="login_help">نسيت الرمز؟ تواصل مع الموارد البشرية</p>
+      </form>
+      <div class="auth-foot">
+        <span data-t="company_full">شركة أسلوب العمران للاستشارات الهندسية</span>
+        <a href="admin.html" data-t="hr_link">الموارد البشرية</a>
+      </div>
+      <div class="blueprint" aria-hidden="true">
+        <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMax slice" fill="none" stroke="currentColor" stroke-width=".7">
+          <path d="M-10 200 L250 160 M-10 222 L250 180 M-10 244 L250 200" opacity=".45"/>
+          <rect x="250" y="120" width="120" height="70"/><rect x="278" y="84" width="58" height="36"/>
+          <rect x="250" y="190" width="120" height="40" stroke-dasharray="3 3" opacity=".6"/>
+          <path d="M250 246 V252 M370 246 V252 M250 249 H370" opacity=".6"/>
+          <circle cx="250" cy="120" r="3"/><circle cx="120" cy="180" r="3"/>
+          <path d="M210 40 V260 M240 20 V260" stroke-dasharray="2 4" opacity=".35"/>
+        </svg>
+      </div>
+    </section>
+
+    <!-- App -->
+    <main id="app" class="hidden">
+      <header class="topbar">
+        <span id="topMark"></span>
+        <div class="brand"><span data-t="company">أسلوب العمران</span><small data-t="attendance_system">نظام الحضور والانصراف</small></div>
+        <span class="spacer"></span>
+        <div class="lang-switch" role="group" aria-label="Language"><button type="button" data-lang="ar" lang="ar">ع</button><button type="button" data-lang="en" lang="en">EN</button></div>
+        <div class="avatar" id="topAvatar" role="button" tabindex="0"></div>
+      </header>
+      <div class="view" id="view"></div>
+    </main>
+    <nav class="tabbar hidden" id="tabbar">
+      <div class="tabbar-inner">
+        <button class="tab on" data-tab="home"><span data-icon="home"></span><span data-t="tab_home">الرئيسية</span></button>
+        <button class="tab" data-tab="log"><span data-icon="calendar"></span><span data-t="tab_log">سجلي</span></button>
+        <button class="tab" data-tab="excuses"><span data-icon="doc"></span><span data-t="tab_excuses">الأعذار</span></button>
+        <button class="tab" data-tab="me"><span data-icon="user"></span><span data-t="tab_me">حسابي</span></button>
+      </div>
+    </nav>
+  </div>
+
+  <script src="assets/config.js"></script>
+  <script src="assets/i18n.js"></script>
+  <script src="assets/core.js"></script>
+  <script src="assets/pdf.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

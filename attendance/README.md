@@ -1,0 +1,19 @@
+# Uslub Al-Umran · Attendance
+
+Attendance and HR system for **Uslub Al-Umran Engineering Consultancy** (شركة أسلوب العمران للاستشارات الهندسية).
+
+- **Employee app** (`index.html`): sign in with national ID / Iqama + PIN. Check-in and check-out need a live selfie and the phone's GPS position, and are accepted only **inside the office area** (geofence around the office pin; GPS accuracy is taken into account). Refused attempts are logged for HR. The app also has a monthly log and sick-leave and excuse uploads (photos become one PDF on the phone). Installable as a PWA.
+- **HR dashboard** (`admin.html`): today's attendance (clickable tiles), a 14-day chart, day details with photos, HR corrections, employees (add, edit, Excel import and export, PIN sharing), a photo log, reports (summary, payroll file, Excel, print), excuse approvals, and settings (office map and radius, hours, weekend, email, security, location issues).
+- Arabic-first (RTL) with an English toggle, plus light and dark modes.
+
+## Stack
+- Static site on GitHub Pages (no build step). `.github/workflows/pages.yml` publishes every push to `main`.
+- Server: one Cloudflare Worker (`worker/worker.js`) with D1 (`worker/schema.sql`) and file storage in R2, or Workers KV when R2 is not enabled. Deploy with `python3 worker/deploy.py`.
+- Email through Brevo (`BREVO_API_KEY` secret, set in the Cloudflare dashboard). A morning summary goes out at 09:00 Riyadh time on workdays.
+
+## Tests
+```
+node tests/api.test.mjs            # server logic against a local D1 (node:sqlite)
+node tests/dev-server.mjs          # run everything locally on http://localhost:8787  (admin / Test-Admin-1)
+NODE_PATH=$(npm root -g) node tests/ui.mjs   # browser walkthrough with screenshots in tests/out/
+```

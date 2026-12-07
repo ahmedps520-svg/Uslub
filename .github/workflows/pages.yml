@@ -1,0 +1,40 @@
+name: Publish site
+
+# Every push to main publishes the website to the gh-pages branch (GitHub Pages):
+#   /             the company website
+#   /attendance/  the attendance app (employees) and admin.html (HR dashboard)
+# Server code (worker/), tests and tooling are not published.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble site
+        run: |
+          rm -rf _site && mkdir _site
+          rsync -a --exclude '.git' --exclude '.github' --exclude '.claude' --exclude 'worker' --exclude 'tests' --exclude '_site' ./ _site/
+          touch _site/.nojekyll
+          # bust browser caches for the attendance app's code on every publish
+          sed -i "s/usl-v1/usl-${GITHUB_SHA::7}/" _site/attendance/sw.js
+          for f in _site/attendance/*.html; do sed -i -E "s#(assets/[a-z-]+\.(js|css))\"#\1?v=${GITHUB_SHA::7}\"#g" "$f"; done
+      - name: Publish to gh-pages
+        run: |
+          cd _site
+          git init -q && git checkout -q -b gh-pages
+          git config user.email "actions@github.com" && git config user.name "GitHub Actions"
+          git add -A && git commit -qm "Publish ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

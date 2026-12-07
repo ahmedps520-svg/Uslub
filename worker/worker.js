@@ -70,17 +70,58 @@ function distanceM(lat1, lng1, lat2, lng2) {
   const a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lng2 - lng1) / 2) ** 2;
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
 }
-// Is this position inside the office area? Accuracy is the phone's own uncertainty radius.
-function fence(s, lat, lng, acc) {
-  if (s.office_lat == null || s.office_lng == null) return { ok: true, distance: null, configured: false };
-  const d = Math.round(distanceM(Number(s.office_lat), Number(s.office_lng), lat, lng));
-  const radius = Number(s.office_radius) || 250;
+// Which office is this position in? The candidates are the employee's own office, or every office
+// when the employee has none. Accuracy is the phone's own uncertainty radius. Returns the matching
+// office, or (when refused) the nearest candidate with its distance.
+function fence(offices, e, lat, lng, acc) {
+  let cand = offices || [];
+  if (e && e.office_id) { const own = cand.filter((o) => o.id === e.office_id); if (own.length) cand = own; }
+  if (!cand.length) return { ok: true, distance: null, office: null, configured: false };
   const a = acc != null && isFinite(acc) ? Math.max(0, acc) : WEAK_GPS;
-  if (d <= radius + Math.min(a, ACC_TOLERANCE)) return { ok: true, distance: d, configured: true };
+  let best = null;
+  for (const o of cand) {
+    const d = Math.round(distanceM(Number(o.lat), Number(o.lng), lat, lng));
+    const radius = Number(o.radius) || 250;
+    const r = { office: o, distance: d, radius, inside: d <= radius + Math.min(a, ACC_TOLERANCE), margin: d - radius };
+    if (!best || (r.inside && !best.inside) || (r.inside === best.inside && r.margin < best.margin)) best = r;
+  }
+  if (best.inside) return { ok: true, distance: best.distance, office: best.office, configured: true };
+  const out = { ok: false, distance: best.distance, accuracy: Math.round(a), radius: best.radius, office: best.office,
+    office_name: best.office.name, office_name_en: best.office.name_en || null };
   // Far by the reading, but the reading itself is too vague to be sure: ask for a better fix.
-  if (a > WEAK_GPS && d - a <= radius) return { ok: false, reason: 'location_weak', distance: d, accuracy: Math.round(a), radius };
-  return { ok: false, reason: 'out_of_range', distance: d, accuracy: Math.round(a), radius };
+  out.reason = a > WEAK_GPS && best.distance - a <= best.radius ? 'location_weak' : 'out_of_range';
+  return out;
 }
+
+// Weekly schedule: { "0": ["08:00","17:00"], … } keyed by weekday (0 = Sunday); a missing day is a day off.
+function parseSched(v) {
+  try { const o = typeof v === 'string' ? JSON.parse(v) : v; return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch { return null; }
+}
+function cleanSched(v) {
+  const o = parseSched(v);
+  if (!o) return null;
+  const out = {};
+  for (let d = 0; d <= 6; d++) {
+    const x = o[d];
+    if (Array.isArray(x) && validHm(String(x[0])) && validHm(String(x[1]))) out[d] = [String(x[0]), String(x[1])];
+  }
+  return out;
+}
+// An employee's hours on a date: { start, end }, or null on a day off. Office schedule unless the
+// employee has custom hours (then the office's working days with the employee's own times). Without an
+// office: the company weekend and the employee's own times.
+function schedFor(e, office, s, date) {
+  const wd = weekday(date);
+  const sch = office ? parseSched(office.schedule) : null;
+  if (sch && Object.keys(sch).length) {
+    const day = sch[wd];
+    if (!day) return null;
+    return Number(e.custom_hours) ? { start: e.shift_start, end: e.shift_end } : { start: day[0], end: day[1] };
+  }
+  if (weekendList(s).includes(wd)) return null;
+  return { start: e.shift_start, end: e.shift_end };
+}
+const officeOf = (offs, id) => (id ? offs.find((o) => o.id === id) || null : null);
 
 /* ───────── secrets: PBKDF2 hashes, AES-GCM for PINs ───────── */
 async function pbkdf2(secret, salt, iter) {
@@ -229,6 +270,13 @@ async function settings(db, fresh = false) {
   if (!fresh && settingsCache && Date.now() - settingsCache.t < 20e3) return settingsCache.v;
   const v = (await db.first('SELECT * FROM settings WHERE id = 1')) || {};
   settingsCache = { v, t: Date.now() };
+  return v;
+}
+let officesCache = null;
+async function offices(db, fresh = false) {
+  if (!fresh && officesCache && Date.now() - officesCache.t < 20e3) return officesCache.v;
+  const v = await db.all('SELECT * FROM offices ORDER BY sort, created_at');
+  officesCache = { v, t: Date.now() };
   return v;
 }
 async function saveSettings(db, patch) {
@@ -419,12 +467,13 @@ function empOut(e) {
   return {
     id: e.id, code: e.code, name: e.name, name_en: e.name_en || null, national_id: e.national_id || null, phone: e.phone || null,
     email: e.email || null, job_title: e.job_title || null, department: e.department || null,
-    shift_start: e.shift_start, shift_end: e.shift_end, active: !!Number(e.active), created_at: e.created_at,
+    shift_start: e.shift_start, shift_end: e.shift_end, office_id: e.office_id || null, custom_hours: !!Number(e.custom_hours),
+    active: !!Number(e.active), created_at: e.created_at,
   };
 }
-function officeOut(s) {
-  return { lat: s.office_lat == null ? null : Number(s.office_lat), lng: s.office_lng == null ? null : Number(s.office_lng),
-    radius: Number(s.office_radius) || 250, label: s.office_label || null };
+function officeOut(o) {
+  return { id: o.id, name: o.name, name_en: o.name_en || null, address: o.address || null, lat: Number(o.lat), lng: Number(o.lng),
+    radius: Number(o.radius) || 250, schedule: parseSched(o.schedule) || {} };
 }
 async function excuseOut(db, x, emp) {
   return {
@@ -436,7 +485,7 @@ async function excuseOut(db, x, emp) {
 }
 
 // Validates employee fields. `cur` = existing row when updating (only fields present change).
-async function employeeRow(db, p, cur, all, s) {
+async function employeeRow(db, p, cur, all, s, offs) {
   const has = (k) => Object.prototype.hasOwnProperty.call(p, k) && p[k] !== undefined && p[k] !== null;
   const others = all.filter((x) => !cur || x.id !== cur.id);
   const row = {};
@@ -474,6 +523,12 @@ async function employeeRow(db, p, cur, all, s) {
     const v = has(k) ? String(p[k]).slice(0, 5) : '';
     if (validHm(v)) row[k] = v; else if (!cur) row[k] = dflt;
   }
+  if (!cur || has('office_id')) {
+    const oid = str(p.office_id, 64);
+    if (oid && !(offs || []).some((o) => o.id === oid)) throw new Fail('bad_office');
+    row.office_id = oid;
+  }
+  if (!cur || has('custom_hours')) row.custom_hours = p.custom_hours === true || p.custom_hours === 1 || p.custom_hours === '1' ? 1 : 0;
   if (!cur || has('active')) row.active = p.active === false || p.active === 'false' || p.active === 0 ? 0 : 1;
   const pin = has('pin') ? digits(p.pin) : '';
   if (has('pin') && String(p.pin).trim() && !/^\d{4,8}$/.test(pin)) throw new Fail('bad_pin');
@@ -505,9 +560,12 @@ const actions = {
   },
 
   async emp_me(db, a) {
-    const [e, s] = await Promise.all([requireEmployee(db, a.p_token), settings(db)]);
+    const [e, s, offs] = await Promise.all([requireEmployee(db, a.p_token), settings(db), offices(db)]);
     const today = localParts(s.timezone).date;
     const from = addDays(today, -62);
+    const own = officeOf(offs, e.office_id);
+    const week = {};
+    for (let i = 0; i < 7; i++) { const d = addDays(today, i); const x = schedFor(e, own, s, d); week[weekday(d)] = x ? [x.start, x.end] : null; }
     const [hist, prints, exc] = await Promise.all([
       db.all('SELECT work_date, check_in, check_out, last_in, worked_minutes, status, edited FROM attendance WHERE employee_id = ? AND work_date > ? ORDER BY work_date DESC', e.id, from),
       db.all('SELECT type, at, distance, source FROM punches WHERE employee_id = ? AND work_date = ? ORDER BY at', e.id, today),
@@ -516,24 +574,25 @@ const actions = {
     return {
       employee: empOut(e), server_now: nowIso(), today_date: today,
       company: { ar: s.company_ar, en: s.company_en }, timezone: s.timezone, grace_minutes: Number(s.grace_minutes),
-      weekend_days: weekendList(s), office: officeOut(s),
+      weekend_days: weekendList(s), week, office: own ? officeOut(own) : null, offices: offs.map(officeOut),
       today: hist.find((h) => h.work_date === today) || null, today_punches: prints, history: hist, excuses: exc,
     };
   },
 
   // Check-in / check-out: live selfie + GPS position inside the office area.
   async emp_punch(db, a) {
-    const [e, s] = await Promise.all([requireEmployee(db, a.p_token), settings(db)]);
+    const [e, s, offs] = await Promise.all([requireEmployee(db, a.p_token), settings(db), offices(db)]);
     const type = a.p_type;
     if (type !== 'in' && type !== 'out') throw new Fail('bad_type');
     const lat = num(a.p_lat), lng = num(a.p_lng), acc = num(a.p_accuracy);
     if (lat === null || lng === null || !isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Fail('location_required');
     const accuracy = acc !== null && isFinite(acc) ? Math.round(acc) : null;
-    const f = fence(s, lat, lng, accuracy);
+    const f = fence(offs, e, lat, lng, accuracy);
     if (!f.ok) {
-      await db.insert('geo_rejects', { id: uuid(), employee_id: e.id, at: nowIso(), type, lat, lng, accuracy, distance: f.distance, reason: f.reason, device: str(a.__meta.ua, 300) });
-      throw new Fail(f.reason, 403, { distance: f.distance, accuracy: f.accuracy, radius: f.radius });
+      await db.insert('geo_rejects', { id: uuid(), employee_id: e.id, at: nowIso(), type, lat, lng, accuracy, distance: f.distance, reason: f.reason, device: str(a.__meta.ua, 300), office_id: f.office.id });
+      throw new Fail(f.reason, 403, { distance: f.distance, accuracy: f.accuracy, radius: f.radius, office_name: f.office_name, office_name_en: f.office_name_en });
     }
+    const officeId = f.office ? f.office.id : null;
     const photo = decodePhoto(a.p_photo);
     const local = localParts(s.timezone);
     const rec = await db.first('SELECT * FROM attendance WHERE employee_id = ? AND work_date = ?', e.id, local.date);
@@ -544,13 +603,14 @@ const actions = {
     const at = nowIso();
     const path = `selfies/${e.id}/${local.date}-${type}-${hex(crypto.getRandomValues(new Uint8Array(4)))}.${photo.ext}`;
     await db.upload(path, photo.bytes, photo.type);
-    const punch = ['INSERT INTO punches (id, employee_id, work_date, type, at, lat, lng, accuracy, distance, photo) VALUES (?,?,?,?,?,?,?,?,?,?)',
-      uuid(), e.id, local.date, type, at, lat, lng, accuracy, f.distance, path];
+    const punch = ['INSERT INTO punches (id, employee_id, work_date, type, at, lat, lng, accuracy, distance, photo, office_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+      uuid(), e.id, local.date, type, at, lat, lng, accuracy, f.distance, path, officeId];
     let day;
     if (type === 'in' && !rec) {
-      const status = local.minutes > hmToMin(e.shift_start) + Number(s.grace_minutes) ? 'late' : 'present';
-      day = ['INSERT INTO attendance (id, employee_id, work_date, check_in, last_in, worked_minutes, status, in_photo, in_distance) VALUES (?,?,?,?,?,0,?,?,?)',
-        uuid(), e.id, local.date, at, at, status, path, f.distance];
+      const sched = schedFor(e, officeOf(offs, e.office_id) || f.office, s, local.date);
+      const status = sched && local.minutes > hmToMin(sched.start) + Number(s.grace_minutes) ? 'late' : 'present';
+      day = ['INSERT INTO attendance (id, employee_id, work_date, check_in, last_in, worked_minutes, status, in_photo, in_distance, office_id) VALUES (?,?,?,?,?,0,?,?,?,?)',
+        uuid(), e.id, local.date, at, at, status, path, f.distance, officeId];
     } else if (type === 'in') {
       day = ['UPDATE attendance SET last_in = ?, check_out = NULL WHERE id = ?', at, rec.id];
     } else {
@@ -564,7 +624,7 @@ const actions = {
       throw err;
     }
     const row = await db.first('SELECT check_in, check_out, worked_minutes, status FROM attendance WHERE employee_id = ? AND work_date = ?', e.id, local.date);
-    return { ok: true, type, at, distance: f.distance, ...row };
+    return { ok: true, type, at, distance: f.distance, office_id: officeId, ...row };
   },
 
   async emp_client_log(db, a) {
@@ -716,7 +776,7 @@ const actions = {
 
   /* ── admin: today ── */
   async admin_overview(db, a) {
-    const [, s] = await Promise.all([requireAdmin(db, a.p_token), settings(db)]);
+    const [, s, offs] = await Promise.all([requireAdmin(db, a.p_token), settings(db), offices(db)]);
     const local = localParts(s.timezone);
     const date = validDate(a.p_date) ? a.p_date : local.date;
     const [emps, att, week, exc, rejects] = await Promise.all([
@@ -728,19 +788,22 @@ const actions = {
     ]);
     const attBy = Object.fromEntries(att.map((r) => [r.employee_id, r]));
     const excBy = {}; exc.forEach((x) => { if (!excBy[x.employee_id] || x.status === 'approved') excBy[x.employee_id] = x; });
-    const isWeekend = weekendList(s).includes(weekday(date));
     const isToday = date === local.date;
+    let working = 0;
     const rows = await Promise.all(emps.map(async (e) => {
       const r = attBy[e.id];
+      const sched = schedFor(e, officeOf(offs, e.office_id), s, date);
+      if (sched) working++;
       let state;
       if (r && r.last_in) state = 'in';
       else if (r && r.check_in) state = 'left';
       else if (excBy[e.id]) state = 'excused';
-      else if (isWeekend) state = 'off';
-      else if (isToday && local.minutes < hmToMin(e.shift_start) + Number(s.grace_minutes)) state = 'not_yet';
+      else if (!sched) state = 'off';
+      else if (isToday && local.minutes < hmToMin(sched.start) + Number(s.grace_minutes)) state = 'not_yet';
       else state = 'absent';
       return {
-        ...empOut(e), state, status: r ? r.status : null, excuse: excBy[e.id] || null,
+        ...empOut(e), state, status: r ? r.status : null, excuse: excBy[e.id] || null, sched,
+        at_office: r ? r.office_id || null : null,
         attendance_id: r ? r.id : null, check_in: r ? r.check_in : null, check_out: r ? r.check_out : null, last_in: r ? r.last_in : null,
         worked_minutes: r ? Number(r.worked_minutes || 0) : 0, in_distance: r ? r.in_distance : null, edited: r ? !!r.edited : false,
         in_photo_url: r ? await db.signed(r.in_photo) : null,
@@ -753,34 +816,34 @@ const actions = {
       const g = (st) => Number((week.find((w) => w.work_date === d && w.status === st) || {}).n || 0);
       days.push({ d, present: g('present'), late: g('late'), weekend: weekendList(s).includes(weekday(d)) });
     }
-    return { date, today: local.date, timezone: s.timezone, weekend: isWeekend, rows, days, total: emps.length,
-      rejects_today: rejects.filter((x) => localParts(s.timezone, new Date(x.at)).date === date).length, setup: setupState(db.env, s) };
+    return { date, today: local.date, timezone: s.timezone, weekend: emps.length > 0 && working === 0, rows, days, total: emps.length,
+      offices: offs.map(officeOut), rejects_today: rejects.filter((x) => localParts(s.timezone, new Date(x.at)).date === date).length, setup: setupState(db.env, s, offs) };
   },
 
   // One employee's day: every check-in/out with photo, distance and position.
   async admin_day(db, a) {
-    const [, s] = await Promise.all([requireAdmin(db, a.p_token), settings(db)]);
+    const [, s, offs] = await Promise.all([requireAdmin(db, a.p_token), settings(db), offices(db)]);
     const id = str(a.p_employee, 64);
     if (!id || !validDate(a.p_date)) throw new Fail('missing_fields');
     const [emp, prints, rec, rej] = await Promise.all([
       db.first('SELECT * FROM employees WHERE id = ?', id),
       db.all('SELECT * FROM punches WHERE employee_id = ? AND work_date = ? ORDER BY at', id, a.p_date),
       db.first('SELECT * FROM attendance WHERE employee_id = ? AND work_date = ?', id, a.p_date),
-      db.all('SELECT at, type, distance, accuracy, reason, lat, lng FROM geo_rejects WHERE employee_id = ? AND at BETWEEN ? AND ? ORDER BY at',
+      db.all('SELECT at, type, distance, accuracy, reason, lat, lng, office_id FROM geo_rejects WHERE employee_id = ? AND at BETWEEN ? AND ? ORDER BY at',
         id, localToIso(s.timezone, a.p_date, '00:00'), localToIso(s.timezone, addDays(a.p_date, 1), '00:00')),
     ]);
     if (!emp) throw new Fail('not_found', 404);
     return {
-      employee: empOut(emp), date: a.p_date, office: officeOut(s),
+      employee: empOut(emp), date: a.p_date, sched: schedFor(emp, officeOf(offs, emp.office_id), s, a.p_date), offices: offs.map(officeOut),
       attendance: rec ? { id: rec.id, check_in: rec.check_in, check_out: rec.check_out, last_in: rec.last_in, worked_minutes: Number(rec.worked_minutes || 0), status: rec.status, edited: !!rec.edited, note: rec.note } : null,
-      punches: await Promise.all(prints.map(async (p) => ({ id: p.id, type: p.type, at: p.at, lat: p.lat, lng: p.lng, accuracy: p.accuracy, distance: p.distance, source: p.source, photo_url: await db.signed(p.photo) }))),
+      punches: await Promise.all(prints.map(async (p) => ({ id: p.id, type: p.type, at: p.at, lat: p.lat, lng: p.lng, accuracy: p.accuracy, distance: p.distance, source: p.source, office_id: p.office_id, photo_url: await db.signed(p.photo) }))),
       rejects: rej,
     };
   },
 
   // HR correction of a day: first check-in and last check-out typed in local time (e.g. a forgotten check-out).
   async admin_fix_day(db, a) {
-    const [, s] = await Promise.all([requireAdmin(db, a.p_token), settings(db)]);
+    const [, s, offs] = await Promise.all([requireAdmin(db, a.p_token), settings(db), offices(db)]);
     const id = str(a.p_employee, 64), date = a.p_date;
     if (!id || !validDate(date)) throw new Fail('missing_fields');
     const emp = await db.first('SELECT * FROM employees WHERE id = ?', id);
@@ -791,7 +854,8 @@ const actions = {
     const outIso = outHm ? localToIso(s.timezone, hmToMin(outHm) < hmToMin(inHm) ? addDays(date, 1) : date, outHm) : null;
     if (outIso && outIso <= inIso) throw new Fail('bad_time');
     const note = str(a.p_note, 200);
-    const status = hmToMin(inHm) > hmToMin(emp.shift_start) + Number(s.grace_minutes) ? 'late' : 'present';
+    const sched = schedFor(emp, officeOf(offs, emp.office_id), s, date);
+    const status = sched && hmToMin(inHm) > hmToMin(sched.start) + Number(s.grace_minutes) ? 'late' : 'present';
     const worked = outIso ? Math.round((Date.parse(outIso) - Date.parse(inIso)) / 60000) : 0;
     const rec = await db.first('SELECT id FROM attendance WHERE employee_id = ? AND work_date = ?', id, date);
     const stmts = [];
@@ -821,10 +885,11 @@ const actions = {
 
   /* ── admin: employees ── */
   async admin_list(db, a) {
-    const [, emps, s] = await Promise.all([requireAdmin(db, a.p_token), db.all('SELECT * FROM employees ORDER BY created_at'), settings(db, true)]);
+    const [, emps, s, offs] = await Promise.all([requireAdmin(db, a.p_token), db.all('SELECT * FROM employees ORDER BY created_at'), settings(db, true), offices(db, true)]);
     return {
       employees: await Promise.all(emps.map(async (e) => ({ ...empOut(e), pin: await decryptPin(db.env, e.pin_enc) }))),
-      settings: settingsOut(db.env, s),
+      offices: offs.map((o) => ({ ...officeOut(o), employees: emps.filter((e) => e.office_id === o.id && Number(e.active)).length })),
+      settings: settingsOut(db.env, s, offs),
     };
   },
   async admin_save_employee(db, a) {
@@ -835,7 +900,7 @@ const actions = {
     const all = await db.all('SELECT id, code, national_id, phone_key FROM employees');
     const cur = id ? await db.first('SELECT * FROM employees WHERE id = ?', id) : null;
     if (id && !cur) throw new Fail('not_found', 404);
-    const row = await employeeRow(db, p, cur, all, s);
+    const row = await employeeRow(db, p, cur, all, s, await offices(db));
     const pin = row._pin || null; delete row._pin;
     let saved;
     if (!cur) { saved = { id: uuid(), created_at: nowIso(), ...row }; await db.insert('employees', saved); }
@@ -862,7 +927,7 @@ const actions = {
         const cur = (nid && all.find((x) => x.national_id === nid)) || null;
         if (!cur && !String(p.pin || '').trim()) p.pin = randomPin();
         if (cur) for (const k of Object.keys(p)) if (p[k] === '' || p[k] == null) delete p[k];
-        const row = await employeeRow(db, p, cur, all, s);
+        const row = await employeeRow(db, p, cur, all, s, await offices(db));
         delete row._pin;
         if (cur) { Object.assign(cur, row); if (Object.keys(row).length) updates.push([cur.id, row]); }
         else { const id = uuid(); all.push({ id, ...row }); inserts.push({ id, created_at: nowIso(), ...row }); }
@@ -909,22 +974,22 @@ const actions = {
     if (a.p_before && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(a.p_before)) { where.push('p.at < ?'); args.push(a.p_before); }
     const rows = await db.all(`SELECT p.*, e.name, e.name_en, e.code FROM punches p JOIN employees e ON e.id = p.employee_id WHERE ${where.join(' AND ')} ORDER BY p.at DESC LIMIT ${limit}`, ...args);
     const items = await Promise.all(rows.map(async (p) => ({ id: p.id, employee_id: p.employee_id, name: p.name, name_en: p.name_en, code: p.code, type: p.type, at: p.at, work_date: p.work_date,
-      lat: p.lat, lng: p.lng, accuracy: p.accuracy, distance: p.distance, source: p.source, photo_url: await db.signed(p.photo) })));
+      lat: p.lat, lng: p.lng, accuracy: p.accuracy, distance: p.distance, source: p.source, office_id: p.office_id, photo_url: await db.signed(p.photo) })));
     return { items, next_before: rows.length === limit ? rows[rows.length - 1].at : null };
   },
   // Daily summaries for a date range (reports, Excel, payroll). No photos, so it stays fast.
   async admin_report(db, a) {
-    const [, s] = await Promise.all([requireAdmin(db, a.p_token), settings(db)]);
+    const [, s, offs] = await Promise.all([requireAdmin(db, a.p_token), settings(db), offices(db)]);
     if (!validDate(a.p_from) || !validDate(a.p_to) || a.p_to < a.p_from) throw new Fail('missing_fields');
     if ((Date.parse(a.p_to) - Date.parse(a.p_from)) / 86400e3 > 400) throw new Fail('range_too_long');
     const empFilter = a.p_employee ? ' AND employee_id = ?' : '';
     const args = a.p_employee ? [String(a.p_employee)] : [];
     const [days, exc, punches] = await Promise.all([
-      db.all(`SELECT employee_id, work_date, check_in, check_out, last_in, worked_minutes, status, edited, note FROM attendance WHERE work_date BETWEEN ? AND ?${empFilter} ORDER BY work_date`, a.p_from, a.p_to, ...args),
+      db.all(`SELECT employee_id, work_date, check_in, check_out, last_in, worked_minutes, status, edited, note, office_id FROM attendance WHERE work_date BETWEEN ? AND ?${empFilter} ORDER BY work_date`, a.p_from, a.p_to, ...args),
       db.all(`SELECT id, employee_id, kind, date_from, date_to, status FROM excuses WHERE status = 'approved' AND date_to >= ? AND date_from <= ?${empFilter}`, a.p_from, a.p_to, ...args),
-      a.p_punches ? db.all(`SELECT employee_id, work_date, type, at, distance, source FROM punches WHERE work_date BETWEEN ? AND ?${empFilter} ORDER BY at`, a.p_from, a.p_to, ...args) : Promise.resolve(null),
+      a.p_punches ? db.all(`SELECT employee_id, work_date, type, at, distance, source, office_id FROM punches WHERE work_date BETWEEN ? AND ?${empFilter} ORDER BY at`, a.p_from, a.p_to, ...args) : Promise.resolve(null),
     ]);
-    return { from: a.p_from, to: a.p_to, today: localParts(s.timezone).date, timezone: s.timezone, grace_minutes: Number(s.grace_minutes), weekend_days: weekendList(s), days, excuses: exc, punches };
+    return { from: a.p_from, to: a.p_to, today: localParts(s.timezone).date, timezone: s.timezone, grace_minutes: Number(s.grace_minutes), weekend_days: weekendList(s), offices: offs.map(officeOut), days, excuses: exc, punches };
   },
 
   /* ── admin: excuses ── */
@@ -957,10 +1022,43 @@ const actions = {
   async admin_issues(db, a) {
     await requireAdmin(db, a.p_token);
     const [rej, logs] = await Promise.all([
-      db.all('SELECT r.*, e.name, e.name_en FROM geo_rejects r LEFT JOIN employees e ON e.id = r.employee_id ORDER BY r.at DESC LIMIT 150'),
+      db.all('SELECT r.*, e.name, e.name_en, o.name AS office_name, o.name_en AS office_name_en FROM geo_rejects r LEFT JOIN employees e ON e.id = r.employee_id LEFT JOIN offices o ON o.id = r.office_id ORDER BY r.at DESC LIMIT 150'),
       db.all('SELECT l.*, e.name, e.name_en FROM client_logs l LEFT JOIN employees e ON e.id = l.employee_id ORDER BY l.at DESC LIMIT 100'),
     ]);
     return { rejects: rej.map((r) => ({ ...r, device: deviceLabel(r.device) })), logs: logs.map((r) => ({ ...r, device: deviceLabel(r.device) })) };
+  },
+
+  /* ── admin: offices ── */
+  async admin_save_office(db, a) {
+    await requireAdmin(db, a.p_token);
+    const p = a.p || {};
+    const id = str(p.id, 64);
+    const cur = id ? await db.first('SELECT * FROM offices WHERE id = ?', id) : null;
+    if (id && !cur) throw new Fail('not_found', 404);
+    const name = str(p.name, 80);
+    if (!name) throw new Fail('missing_fields');
+    const lat = num(p.lat), lng = num(p.lng);
+    if (lat === null || lng === null || !isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Fail('bad_location');
+    const radius = Math.round(Number(p.radius == null ? 250 : p.radius));
+    if (!isFinite(radius) || radius < 30 || radius > 2000) throw new Fail('bad_radius');
+    const sched = p.schedule === undefined ? (cur ? cur.schedule : null) : JSON.stringify(cleanSched(p.schedule) || {});
+    const row = { name, name_en: str(p.name_en, 80), address: str(p.address, 200), lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6, radius, schedule: sched };
+    if (cur) await db.update('offices', row, 'id = ?', id);
+    else {
+      const n = await db.first('SELECT COUNT(*) AS n FROM offices');
+      if (n && n.n >= 20) throw new Fail('too_many_offices');
+      await db.insert('offices', { id: uuid(), sort: n ? n.n : 0, created_at: nowIso(), ...row });
+    }
+    officesCache = null;
+    return { ok: true };
+  },
+  async admin_delete_office(db, a) {
+    await requireAdmin(db, a.p_token);
+    const id = str(a.p_id, 64);
+    if (!id) throw new Fail('missing_fields');
+    await db.batch([['UPDATE employees SET office_id = NULL WHERE office_id = ?', id], ['DELETE FROM offices WHERE id = ?', id]]);
+    officesCache = null;
+    return { ok: true };
   },
 
   /* ── admin: settings ── */
@@ -1021,7 +1119,7 @@ const actions = {
       }
     }
     if (Object.keys(patch).length) await saveSettings(db, patch);
-    return { ok: true, settings: settingsOut(db.env, await settings(db, true)) };
+    return { ok: true, settings: settingsOut(db.env, await settings(db, true), await offices(db)) };
   },
 
   // Turns a pasted Google Maps link (also short maps.app.goo.gl links) into coordinates.
@@ -1062,18 +1160,18 @@ function coordsIn(text) {
   return null;
 }
 
-function settingsOut(env, s) {
+function settingsOut(env, s, offs) {
   return {
     company_ar: s.company_ar, company_en: s.company_en, timezone: s.timezone, grace_minutes: Number(s.grace_minutes),
-    weekend_days: weekendList(s), default_start: s.default_start, default_end: s.default_end, office: officeOut(s),
+    weekend_days: weekendList(s), default_start: s.default_start, default_end: s.default_end,
     company_email: s.company_email || '', email_sender: s.email_sender || '', company_phone: s.company_phone || '', admin_username: s.admin_username,
     digest_enabled: !!Number(s.digest_enabled), has_recovery_code: !!s.recovery_hash, must_change_password: !!Number(s.must_change_password),
-    setup: setupState(env, s),
+    setup: setupState(env, s, offs),
   };
 }
-function setupState(env, s) {
+function setupState(env, s, offs) {
   return {
-    office: s.office_lat != null, email: !!s.company_email, email_service: !!env.BREVO_API_KEY, email_sender: !!(s.email_sender || env.BREVO_SENDER),
+    office: !!(offs && offs.length), email: !!s.company_email, email_service: !!env.BREVO_API_KEY, email_sender: !!(s.email_sender || env.BREVO_SENDER),
     password: !Number(s.must_change_password), recovery: !!s.recovery_hash,
   };
 }
@@ -1081,25 +1179,29 @@ function setupState(env, s) {
 /* ───────── morning summary email (cron) ───────── */
 async function morningDigest(env) {
   const db = makeDb(env);
-  const s = await settings(db, true);
+  const [s, offs] = await Promise.all([settings(db, true), offices(db, true)]);
   if (!Number(s.digest_enabled) || !s.company_email || !env.BREVO_API_KEY || !(s.email_sender || env.BREVO_SENDER)) return;
   const local = localParts(s.timezone);
-  if (weekendList(s).includes(weekday(local.date)) || s.last_digest === local.date) return;
+  if (s.last_digest === local.date) return;
   const [emps, att, exc] = await Promise.all([
-    db.all('SELECT id, name, shift_start FROM employees WHERE active = 1 ORDER BY name'),
+    db.all('SELECT * FROM employees WHERE active = 1 ORDER BY name'),
     db.all('SELECT employee_id, status, check_in FROM attendance WHERE work_date = ?', local.date),
     db.all("SELECT employee_id FROM excuses WHERE status = 'approved' AND date_from <= ? AND date_to >= ?", local.date, local.date),
   ]);
-  if (!emps.length) return;
   const by = Object.fromEntries(att.map((r) => [r.employee_id, r]));
   const excused = new Set(exc.map((x) => x.employee_id));
   const d = { date: local.date, present: 0, late: [], absent: [], excused: [] };
+  let working = 0;
   for (const e of emps) {
     const r = by[e.id];
+    const sched = schedFor(e, officeOf(offs, e.office_id), s, local.date);
+    if (sched) working++;
     if (r && r.check_in) { d.present++; if (r.status === 'late') d.late.push(e.name); }
+    else if (!sched) continue;
     else if (excused.has(e.id)) d.excused.push(e.name);
-    else d.absent.push(e.name);
+    else if (local.minutes >= hmToMin(sched.start) + Number(s.grace_minutes)) d.absent.push(e.name);
   }
+  if (!working) return;
   await saveSettings(db, { last_digest: local.date });
   await sendEmail(env, s, { to: s.company_email, ...digestEmail(env, s, d) });
 }
@@ -1154,4 +1256,4 @@ export default {
 };
 
 // for local tests
-export { actions, fence, coordsIn, localToIso, Fail, makeDb };
+export { actions, fence, schedFor, coordsIn, localToIso, Fail, makeDb };

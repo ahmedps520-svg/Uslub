@@ -9,7 +9,7 @@ Attendance and HR system for **Uslub Al-Umran Engineering Consultancy** (شرك�
 ## Stack
 - Static site on GitHub Pages (no build step). `.github/workflows/pages.yml` publishes every push to `main`.
 - Server: one Cloudflare Worker (`worker/worker.js`) with D1 (`worker/schema.sql`) and file storage in R2, or Workers KV when R2 is not enabled. Deploy with `python3 worker/deploy.py`.
-- Email through Brevo (`BREVO_API_KEY` secret, set in the Cloudflare dashboard). A morning summary goes out at 09:00 Riyadh time on workdays.
+- Email through Brevo (`BREVO_API_KEY` secret, set in the Cloudflare dashboard). An attendance summary goes out at 12:00 Riyadh time on workdays.
 
 ## Tests
 ```

@@ -114,6 +114,19 @@
     return (first(parts[0]) + (parts[1] ? '‌' + first(parts[parts.length - 1]) : '')).toUpperCase();
   }
   const displayName = (e) => (e ? (I.lang === 'en' && e.name_en ? e.name_en : e.name) : '—');
+  const officeName = (o) => (o ? (I.lang === 'en' && o.name_en ? o.name_en : o.name) : '');
+  // An employee's hours on a date ({ start, end } or null = day off). Same rule as the server (worker.js → schedFor).
+  function schedFor(e, office, settings, date) {
+    const wd = weekdayOf(date);
+    const sch = office && office.schedule;
+    if (sch && Object.keys(sch).length) {
+      const day = sch[wd];
+      if (!day) return null;
+      return e.custom_hours ? { start: e.shift_start, end: e.shift_end } : { start: day[0], end: day[1] };
+    }
+    if ((settings.weekend_days || []).includes(wd)) return null;
+    return { start: e.shift_start, end: e.shift_end };
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
@@ -271,7 +284,7 @@
     API_URL, rpc, errorText, ApiError, store, theme, t, I18N: I,
     get lang() { return I.lang; }, get locale() { return I.locale; },
     fmtTime, fmtDate, fmtHijri, fmtMinutes, fmtClock, fmtDistance, n, todayISO, addDays, weekdayOf, localMinutes, hmToMin,
-    initials, displayName, esc, pill, distanceM, norm, match, toDigits,
+    initials, displayName, officeName, schedFor, esc, pill, distanceM, norm, match, toDigits,
     toast, sheet, confirmSheet, busy, countUp, vibrate, copyText, MARK, ICONS,
   };
 })();

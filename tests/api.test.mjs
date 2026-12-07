@@ -1,7 +1,7 @@
 // API tests against the real worker code with a local D1/R2:  node tests/api.test.mjs
 import assert from 'node:assert/strict';
 import { start } from './dev-server.mjs';
-import { fence, coordsIn, localToIso } from '../worker/worker.js';
+import { fence, schedFor, coordsIn, localToIso } from '../worker/worker.js';
 
 const PORT = 8899;
 const { server } = await start(PORT);
@@ -19,14 +19,28 @@ let ok = 0;
 const t = async (name, fn) => { await fn(); ok++; console.log('✓', name); };
 
 // pure helpers
-await t('fence: inside, edge with accuracy, outside, weak gps', () => {
-  const s = { office_lat: OFFICE.lat, office_lng: OFFICE.lng, office_radius: 250 };
-  assert.equal(fence(s, OFFICE.lat, OFFICE.lng, 10).ok, true);
-  assert.equal(fence(s, OFFICE.lat + 0.0025, OFFICE.lng, 30).ok, true);   // ~278 m, +30 m accuracy
-  const far = fence(s, OFFICE.lat + 0.01, OFFICE.lng, 20);                // ~1.1 km
-  assert.equal(far.reason, 'out_of_range');
-  assert.equal(fence(s, OFFICE.lat + 0.004, OFFICE.lng, 400).reason, 'location_weak');
-  assert.equal(fence({}, 0, 0, 5).ok, true);                                // office not set yet
+const MAKKAH = { lat: 21.3554723, lng: 39.8900609 };
+await t('fence: inside, edge with accuracy, outside, weak gps, two offices', () => {
+  const offs = [{ id: 'j', name: 'جدة', lat: OFFICE.lat, lng: OFFICE.lng, radius: 250 }, { id: 'm', name: 'مكة', lat: MAKKAH.lat, lng: MAKKAH.lng, radius: 250 }];
+  assert.equal(fence(offs, {}, OFFICE.lat, OFFICE.lng, 10).office.id, 'j');
+  assert.equal(fence(offs, {}, MAKKAH.lat, MAKKAH.lng, 10).office.id, 'm');            // unassigned: any office
+  const wrong = fence(offs, { office_id: 'j' }, MAKKAH.lat, MAKKAH.lng, 10);            // assigned to Jeddah, standing in Makkah
+  assert.equal(wrong.reason, 'out_of_range'); assert.equal(wrong.office.id, 'j');
+  assert.equal(fence(offs, { office_id: 'j' }, OFFICE.lat + 0.0025, OFFICE.lng, 30).ok, true);   // ~278 m, +30 m accuracy
+  assert.equal(fence(offs, {}, OFFICE.lat + 0.01, OFFICE.lng, 20).reason, 'out_of_range');
+  assert.equal(fence(offs, { office_id: 'j' }, OFFICE.lat + 0.004, OFFICE.lng, 400).reason, 'location_weak');
+  assert.equal(fence([], {}, 0, 0, 5).ok, true);                                              // no office yet
+});
+await t('schedules: office week, custom hours, company default', () => {
+  const s = { weekend_days: '5,6' };
+  const off = { schedule: '{"4":["08:00","14:00"],"6":["08:30","18:00"]}' };
+  const e = { shift_start: '07:00', shift_end: '15:00', custom_hours: 0 };
+  assert.deepEqual(schedFor(e, off, s, '2026-12-10'), { start: '08:00', end: '14:00' });  // Thursday
+  assert.deepEqual(schedFor(e, off, s, '2026-12-12'), { start: '08:30', end: '18:00' });  // Saturday works in this office
+  assert.equal(schedFor(e, off, s, '2026-12-11'), null);                                   // Friday off
+  assert.deepEqual(schedFor({ ...e, custom_hours: 1 }, off, s, '2026-12-10'), { start: '07:00', end: '15:00' });
+  assert.equal(schedFor(e, null, s, '2026-12-12'), null);                                  // company weekend
+  assert.deepEqual(schedFor(e, null, s, '2026-12-07'), { start: '07:00', end: '15:00' });
 });
 await t('maps links → coordinates', () => {
   assert.deepEqual(coordsIn('https://www.google.com/maps/place/X/@21.5433,39.1728,17z/data=!3d21.54331!4d39.17281'), { lat: 21.54331, lng: 39.17281 });
@@ -47,14 +61,25 @@ await t('admin login + forced password change', async () => {
   assert.equal(l.settings.must_change_password, false);
   assert.equal(l.settings.setup.office, false);
 });
-await t('settings: office + hours', async () => {
-  const r = await call('admin_save_settings', { p_token: admin, p: { office_lat: OFFICE.lat, office_lng: OFFICE.lng, office_radius: 250, grace_minutes: 15, weekend_days: [5, 6], default_start: '08:00', default_end: '17:00' } });
-  assert.equal(r.settings.office.radius, 250);
+const ALLWEEK = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, ['08:00', '17:00']]));
+let JED;
+await t('offices + settings', async () => {
+  await fails(call('admin_save_office', { p_token: admin, p: { name: 'x', lat: 200, lng: 0 } }), 'bad_location');
+  await call('admin_save_office', { p_token: admin, p: { name: 'مكتب جدة', name_en: 'Jeddah office', lat: OFFICE.lat, lng: OFFICE.lng, radius: 250, schedule: ALLWEEK } });
+  await call('admin_save_office', { p_token: admin, p: { name: 'مكتب مكة', lat: MAKKAH.lat, lng: MAKKAH.lng, radius: 200, schedule: ALLWEEK } });
+  const l = await call('admin_list', { p_token: admin });
+  assert.equal(l.offices.length, 2);
+  assert.equal(l.settings.setup.office, true);
+  JED = l.offices.find((o) => o.name_en === 'Jeddah office').id;
+  const r = await call('admin_save_settings', { p_token: admin, p: { grace_minutes: 15, weekend_days: [5, 6], default_start: '08:00', default_end: '17:00' } });
+  assert.equal(r.settings.grace_minutes, 15);
   await fails(call('admin_save_settings', { p_token: admin, p: { company_email: 'hr@x.com' } }), 'password_required');
   await call('admin_save_settings', { p_token: admin, p: { company_email: 'hr@x.com', current_password: 'Better-Pass-2' } });
 });
 await t('employees: create, duplicate, import', async () => {
-  const e = await call('admin_save_employee', { p_token: admin, p: { name: 'سارة أحمد', name_en: 'Sara Ahmed', national_id: '1012345678', phone: '0501234567', pin: '4321', department: 'التصميم' } });
+  const e = await call('admin_save_employee', { p_token: admin, p: { name: 'سارة أحمد', name_en: 'Sara Ahmed', national_id: '1012345678', phone: '0501234567', pin: '4321', department: 'التصميم', office_id: JED } });
+  assert.equal(e.office_id, JED);
+  await fails(call('admin_save_employee', { p_token: admin, p: { name: 'y', national_id: '1112223334', pin: '1111', office_id: 'nope' } }), 'bad_office');
   empId = e.id;
   assert.equal(e.pin, '4321');
   assert.equal(e.shift_start, '08:00');
@@ -69,13 +94,19 @@ await t('employee login + me', async () => {
   const me = await call('emp_me', { p_token: emp });
   assert.equal(me.employee.name_en, 'Sara Ahmed');
   assert.equal(me.office.radius, 250);
+  assert.equal(me.offices.length, 2);
+  assert.deepEqual(me.week[1], ['08:00', '17:00']);
 });
 await t('punch: refused outside, logged for HR', async () => {
   const e = await fails(call('emp_punch', { p_token: emp, p_type: 'in', p_lat: OFFICE.lat + 0.02, p_lng: OFFICE.lng, p_accuracy: 15, p_photo: jpeg }), 'out_of_range');
   assert.equal(e.status, 403);
   assert.ok(e.data.distance > 2000);
+  assert.equal(e.data.office_name_en, 'Jeddah office');
+  // assigned to Jeddah, so the Makkah office does not count
+  await fails(call('emp_punch', { p_token: emp, p_type: 'in', p_lat: MAKKAH.lat, p_lng: MAKKAH.lng, p_accuracy: 10, p_photo: jpeg }), 'out_of_range');
   const iss = await call('admin_issues', { p_token: admin });
-  assert.equal(iss.rejects.length, 1);
+  assert.equal(iss.rejects.length, 2);
+  assert.equal(iss.rejects[0].office_name, 'مكتب جدة');
 });
 await t('punch in/out inside the office', async () => {
   await fails(call('emp_punch', { p_token: emp, p_type: 'out', p_lat: OFFICE.lat, p_lng: OFFICE.lng, p_accuracy: 10, p_photo: jpeg }), 'not_checked_in');
@@ -90,7 +121,9 @@ await t('overview + day detail with signed photo', async () => {
   const o = await call('admin_overview', { p_token: admin });
   const row = o.rows.find((r) => r.id === empId);
   assert.equal(row.state, 'left');
-  assert.equal(row.rejects, 1);
+  assert.equal(row.rejects, 2);
+  assert.equal(row.at_office, JED);
+  assert.equal(o.offices.length, 2);
   assert.equal(o.days.length, 14);
   const d = await call('admin_day', { p_token: admin, p_employee: empId, p_date: o.today });
   assert.equal(d.punches.length, 2);
@@ -127,6 +160,8 @@ await t('pin reset signs the employee out', async () => {
 await t('sessions + delete employee', async () => {
   const s = await call('admin_sessions', { p_token: admin });
   assert.equal(s.items.filter((x) => x.current).length, 1);
+  await call('admin_delete_office', { p_token: admin, p_id: JED });
+  assert.equal((await call('admin_list', { p_token: admin })).employees.find((x) => x.id === empId).office_id, null);
   await call('admin_delete_employee', { p_token: admin, p_id: empId });
   const l = await call('admin_list', { p_token: admin });
   assert.equal(l.employees.length, 1);

@@ -16,7 +16,7 @@ DB_NAME = 'uslub'
 BUCKET = 'uslub-files'
 SITE_ORIGIN = 'https://ahmedps520-svg.github.io'
 SITE_URL = 'https://ahmedps520-svg.github.io/Uslub/attendance/'
-CRON = '0 6 * * *'          # 09:00 Riyadh: morning attendance summary to HR (workdays only)
+CRON = '0 9 * * *'          # 12:00 Riyadh: attendance summary to HR, after both offices have opened
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOKEN = os.environ.get('CF_API_TOKEN', 'injected-by-proxy')
 API = 'https://api.cloudflare.com/client/v4'
@@ -143,9 +143,21 @@ def bootstrap_admin(acc, db):
 if __name__ == '__main__':
     acc = os.environ.get('CF_ACCOUNT_ID') or account()
     db, fresh = d1(acc)
+    mig_dir = os.path.join(ROOT, 'worker/migrations')
+    migs = sorted(f for f in os.listdir(mig_dir) if f.endswith('.sql')) if os.path.isdir(mig_dir) else []
     if fresh or '--schema' in sys.argv:
         d1_query(acc, db, open(os.path.join(ROOT, 'worker/schema.sql')).read())
         print('schema applied')
+    d1_query(acc, db, 'CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, at TEXT NOT NULL)')
+    if fresh:  # schema.sql already contains every migration
+        for m in migs:
+            d1_query(acc, db, "INSERT OR IGNORE INTO _migrations (name, at) VALUES (?, datetime('now'))", [m])
+    done = {r['name'] for r in d1_query(acc, db, 'SELECT name FROM _migrations')[0]['results']}
+    for m in migs:
+        if m not in done:
+            d1_query(acc, db, open(os.path.join(mig_dir, m)).read())
+            d1_query(acc, db, "INSERT INTO _migrations (name, at) VALUES (?, datetime('now'))", [m])
+            print('migration applied:', m)
     bucket = r2(acc)
     files = {'type': 'r2_bucket', 'name': 'FILES', 'bucket_name': bucket} if bucket else {'type': 'kv_namespace', 'name': 'KV', 'namespace_id': kv(acc)}
     sub = subdomain(acc)

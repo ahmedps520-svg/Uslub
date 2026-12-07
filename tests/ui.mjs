@@ -18,7 +18,10 @@ const call = async (action, args = {}) => {
 };
 // seed
 const admin = (await call('admin_login', { p_username: 'admin', p_password: 'Test-Admin-1' })).token;
-await call('admin_save_settings', { p_token: admin, p: { office_lat: OFFICE.latitude, office_lng: OFFICE.longitude, office_radius: 250, office_label: 'جدة — حي الروضة' } });
+const WEEK = (days, a, b) => Object.fromEntries(days.map((d) => [d, [a, b]]));
+await call('admin_save_office', { p_token: admin, p: { name: 'مكتب جدة', name_en: 'Jeddah office', address: 'حي الروضة، شارع الأمير سعود الفيصل', lat: OFFICE.latitude, lng: OFFICE.longitude, radius: 250, schedule: WEEK([0, 1, 2, 3, 4], '08:00', '17:00') } });
+await call('admin_save_office', { p_token: admin, p: { name: 'مكتب مكة المكرمة', name_en: 'Makkah office', address: 'حي العوالي', lat: 21.3554723, lng: 39.8900609, radius: 250, schedule: { ...WEEK([6, 0, 1, 2, 3], '08:30', '18:00'), 4: ['08:00', '14:00'] } } });
+const OFFS = (await call('admin_list', { p_token: admin })).offices;
 const people = [
   ['سارة عبدالله القحطاني', 'Sara Al-Qahtani', '1012345678', 'مهندسة معمارية', 'التصميم المعماري'],
   ['محمد أحمد الغامدي', 'Mohammed Al-Ghamdi', '1023456789', 'مهندس إنشائي', 'الإنشائي'],
@@ -29,7 +32,7 @@ const people = [
 ];
 const ids = [];
 for (const [name, name_en, nid, job, dept] of people) {
-  const e = await call('admin_save_employee', { p_token: admin, p: { name, name_en, national_id: nid, job_title: job, department: dept, pin: '1234', phone: '05' + nid.slice(2) } });
+  const e = await call('admin_save_employee', { p_token: admin, p: { name, name_en, national_id: nid, job_title: job, department: dept, pin: '1234', phone: '05' + nid.slice(2), office_id: OFFS[ids.length % 3 === 2 ? 1 : 0].id } });
   ids.push(e.id);
 }
 // some history for the first employee
@@ -41,14 +44,14 @@ for (let i = 1; i <= 24; i++) {
   for (let k = 0; k < ids.length; k++) {
     if ((i + k) % 9 === 0) continue;
     const late = (i + k) % 5 === 0;
-    await call('admin_fix_day', { p_token: admin, p_employee: ids[k], p_date: d, p_in: late ? '08:3' + (k % 6) : '07:5' + (k % 6), p_out: '17:0' + (k % 9) });
+    await call('admin_fix_day', { p_token: admin, p_employee: ids[k], p_date: d, p_in: late ? '08:4' + (k % 6) : '07:5' + (k % 6), p_out: '17:0' + (k % 9) });
   }
 }
 // three colleagues already in today
 const jpeg = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(3000, 7)]).toString('base64');
 for (const k of [1, 2, 3]) {
   const tok = (await call('emp_login', { p_id: people[k][2], p_pin: '1234' })).token;
-  await call('emp_punch', { p_token: tok, p_type: 'in', p_lat: OFFICE.latitude + 0.0002 * k, p_lng: OFFICE.longitude, p_accuracy: 14, p_photo: jpeg });
+  await call('emp_punch', { p_token: tok, p_type: 'in', p_lat: OFFS[k % 3 === 2 ? 1 : 0].lat + 0.0002 * k, p_lng: OFFS[k % 3 === 2 ? 1 : 0].lng, p_accuracy: 14, p_photo: jpeg });
 }
 const t5 = (await call('emp_login', { p_id: people[4][2], p_pin: '1234' })).token;
 await call('emp_punch', { p_token: t5, p_type: 'in', p_lat: OFFICE.latitude + 0.03, p_lng: OFFICE.longitude, p_accuracy: 10, p_photo: jpeg }).catch(() => {});
@@ -132,6 +135,8 @@ if (which === 'admin' || which === 'all') {
     if (label === 'desk') {
       await page.click('.side [data-nav="today"]'); await page.waitForTimeout(900);
       const row = await page.$('[data-emp]'); if (row) { await row.click(); await page.waitForTimeout(1200); await shot(page, 'a5-day-detail'); await page.keyboard.press('Escape'); }
+      await page.click('.side [data-nav="settings"]'); await page.waitForTimeout(1200);
+      await page.click('[data-eoffice]'); await page.waitForTimeout(1500); await shot(page, 'a8-office-edit'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
       await page.click('.side [data-nav="employees"]'); await page.waitForTimeout(800);
       const er = await page.$('[data-edit]'); if (er) { await er.click(); await page.waitForTimeout(700); await shot(page, 'a6-employee-edit'); await page.keyboard.press('Escape'); }
       await page.click('.side .lang-switch [data-lang="en"]'); await page.click('.side [data-nav="today"]'); await page.waitForTimeout(1000);

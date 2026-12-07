@@ -35,7 +35,8 @@
   const S = () => A.state;
   const tz = () => S().tz;
   const settings = () => S().list.settings;
-  const shiftMin = (e) => ((U.hmToMin(e.shift_end) - U.hmToMin(e.shift_start)) + 1440) % 1440 || 1440;
+  const spanMin = (x) => ((U.hmToMin(x.end) - U.hmToMin(x.start)) + 1440) % 1440 || 1440;
+  const offName = (id) => U.officeName((S().list.offices || []).find((o) => o.id === id)) || '';
   const hhmm = (m) => { m = Math.max(0, Math.round(m)); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
   const dec = (m) => Math.round((Math.max(0, m) / 60) * 100) / 100;
   const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz() }) : '');
@@ -58,12 +59,15 @@
     const exc = data.excuses || [];
     const days = [];
     for (let d = data.from; d <= data.to && d <= s.today; d = U.addDays(d, 1)) days.push(d);
+    const offs = data.offices || [];
     return emps.map((e) => {
       const hired = (e.created_at || '').slice(0, 10);
+      const off = offs.find((o) => o.id === e.office_id) || null;
       const st = { e, workdays: 0, present: 0, late: 0, lateMin: 0, early: 0, earlyMin: 0, absent: 0, excused: 0, open: 0, worked: 0, over: 0, rows: [] };
       for (const d of days) {
         const r = att.get(e.id + '|' + d);
-        const weekend = s.weekend.includes(U.weekdayOf(d));
+        const sched = U.schedFor(e, off, { weekend_days: s.weekend }, d);
+        const weekend = !sched;
         const excused = exc.some((x) => x.employee_id === e.id && x.date_from <= d && x.date_to >= d);
         const row = { date: d, status: '', in: r && r.check_in, out: r && !r.last_in ? r.check_out : null, worked: 0, lateMin: 0, earlyMin: 0, note: r ? r.note || (r.edited ? t('edited_by_hr') : '') : '' };
         if (r && r.check_in) {
@@ -71,18 +75,18 @@
           st.present++;
           row.worked = Number(r.worked_minutes || 0) + (r.last_in && d === s.today ? Math.max(0, (Date.now() - Date.parse(r.last_in)) / 60000) : 0);
           row.status = r.status;
-          if (r.status === 'late') { row.lateMin = Math.max(0, U.localMinutes(r.check_in, tz()) - U.hmToMin(e.shift_start)); st.late++; st.lateMin += row.lateMin; }
+          if (r.status === 'late' && sched) { row.lateMin = Math.max(0, U.localMinutes(r.check_in, tz()) - U.hmToMin(sched.start)); st.late++; st.lateMin += row.lateMin; }
           if (r.last_in && d < s.today) { row.status = 'open'; st.open++; }
-          if (row.out) {
-            const om = U.localMinutes(row.out, tz()), endM = U.hmToMin(e.shift_end);
-            if (om < endM && om > U.hmToMin(e.shift_start)) { row.earlyMin = endM - om; st.early++; st.earlyMin += row.earlyMin; }
+          if (row.out && sched) {
+            const om = U.localMinutes(row.out, tz()), endM = U.hmToMin(sched.end);
+            if (om < endM && om > U.hmToMin(sched.start)) { row.earlyMin = endM - om; st.early++; st.earlyMin += row.earlyMin; }
           }
           st.worked += row.worked;
-          st.over += Math.max(0, row.worked - shiftMin(e));
+          st.over += sched ? Math.max(0, row.worked - spanMin(sched)) : row.worked; // work on a day off counts as overtime
         } else if (weekend) row.status = 'off';
         else if (d < hired) row.status = '';
         else if (excused) { row.status = 'excused'; st.excused++; st.workdays++; }
-        else if (d === s.today && nowMin < U.hmToMin(e.shift_end)) row.status = 'not_yet';
+        else if (d === s.today && nowMin < U.hmToMin(sched.end)) row.status = 'not_yet';
         else { row.status = 'absent'; st.absent++; st.workdays++; }
         if (row.status) st.rows.push(row);
       }
@@ -93,7 +97,8 @@
 
   let cur = null; // { from, to, preset, emp, data, stats }
   function render(v) {
-    if (!cur) { const p = presets().this; cur = { from: p[0], to: p[1], preset: 'this', emp: '' }; }
+    if (!cur) { const p = presets().this; cur = { from: p[0], to: p[1], preset: 'this', emp: '', office: '' }; }
+    const offs = S().list.offices || [];
     const emps = S().list.employees.slice().sort((a, b) => empName(a).localeCompare(empName(b), I.lang));
     const today = U.todayISO(tz());
     v.innerHTML = A.head('Reports', t('rp_title'), esc(t('rp_sub')),
@@ -103,7 +108,9 @@
         <div class="toolbar" style="margin:0"><label class="field" style="margin:0;min-width:150px"><span>${esc(t('rec_from'))}</span><input class="input num" type="date" id="pFrom" value="${cur.from}" max="${today}"></label>
         <label class="field" style="margin:0;min-width:150px"><span>${esc(t('rec_to'))}</span><input class="input num" type="date" id="pTo" value="${cur.to}" max="${today}"></label>
         <label class="field" style="margin:0;flex:1;min-width:200px"><span>${esc(t('rec_emp'))}</span><select class="input" id="pEmp"><option value="">${esc(t('all_emps'))}</option>
-        ${emps.map((e) => `<option value="${e.id}" ${cur.emp === e.id ? 'selected' : ''}>${esc(empName(e))}</option>`).join('')}</select></label></div></section>
+        ${emps.map((e) => `<option value="${e.id}" ${cur.emp === e.id ? 'selected' : ''}>${esc(empName(e))}</option>`).join('')}</select></label>
+        ${offs.length > 1 ? `<label class="field" style="margin:0;min-width:170px"><span>${esc(t('col_office'))}</span><select class="input" id="pOff"><option value="">${esc(t('all_offices'))}</option>
+          ${offs.map((o) => `<option value="${o.id}" ${cur.office === o.id ? 'selected' : ''}>${esc(U.officeName(o))}</option>`).join('')}</select></label>` : ''}</div></section>
       <div id="pBody">${A.skeleton()}</div>`;
     $$('.chip[data-p]').forEach((b) => { b.onclick = () => {
       cur.preset = b.dataset.p;
@@ -113,6 +120,7 @@
     const onRange = () => { cur.from = $('#pFrom').value; cur.to = $('#pTo').value; cur.preset = 'custom'; cur.data = null; render(v); };
     $('#pFrom').onchange = onRange; $('#pTo').onchange = onRange;
     $('#pEmp').onchange = () => { cur.emp = $('#pEmp').value; draw(); };
+    const po = $('#pOff'); if (po) po.onchange = () => { cur.office = po.value; draw(); };
     $('#xRep').onclick = (ev) => exportReport(ev.currentTarget);
     $('#xPay').onclick = (ev) => exportPayroll(ev.currentTarget);
     $('#xPrint').onclick = () => printReport();
@@ -124,7 +132,9 @@
     } catch (e) { $('#pBody').innerHTML = `<div class="card empty">${esc(U.errorText(e))}</div>`; return; }
     if (S().view === 'reports') draw();
   }
-  function people() { return S().list.employees.filter((e) => (cur.emp ? e.id === cur.emp : e.active || cur.data.days.some((d) => d.employee_id === e.id))); }
+  function people() {
+    return S().list.employees.filter((e) => (cur.emp ? e.id === cur.emp : e.active || cur.data.days.some((d) => d.employee_id === e.id)) && (!cur.office || e.office_id === cur.office));
+  }
   function draw() {
     const stats = compute(cur.data, people()).sort((a, b) => empName(a.e).localeCompare(empName(b.e), I.lang));
     cur.stats = stats;
@@ -136,7 +146,7 @@
         ${tile('rk_late', esc(hhmm(sum('lateMin'))), 'warn')}${tile('rk_absent', U.n(sum('absent')), 'bad')}${tile('rk_excused', U.n(sum('excused')), 'info')}</div>
       <section class="card" style="margin-top:14px">${stats.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${esc(t('col_emp'))}</th>
         ${['c_workdays', 'c_present', 'c_late', 'c_late_t', 'c_early', 'c_absent', 'c_excused', 'c_open', 'c_hours', 'c_over'].map((k) => `<th class="r">${esc(t(k))}</th>`).join('')}</tr></thead>
-        <tbody>${stats.map((s) => `<tr class="tap" data-h="${s.e.id}"><td><div class="name">${A.avatar(s.e)}<div><b>${esc(empName(s.e))}</b><small>${esc(s.e.department || '')}</small></div></div></td>
+        <tbody>${stats.map((s) => `<tr class="tap" data-h="${s.e.id}"><td><div class="name">${A.avatar(s.e)}<div><b>${esc(empName(s.e))}</b><small>${esc([offName(s.e.office_id), s.e.department].filter(Boolean).join(' · '))}</small></div></div></td>
           <td class="r num">${U.n(s.workdays)}</td><td class="r num">${U.n(s.present)}</td><td class="r num" style="${s.late ? 'color:var(--warn);font-weight:600' : ''}">${U.n(s.late)}</td>
           <td class="r num">${esc(hhmm(s.lateMin))}</td><td class="r num">${U.n(s.early)}</td><td class="r num" style="${s.absent ? 'color:var(--bad);font-weight:600' : ''}">${U.n(s.absent)}</td>
           <td class="r num">${U.n(s.excused)}</td><td class="r num" style="${s.open ? 'color:var(--warn)' : ''}">${U.n(s.open)}</td><td class="r num"><b>${esc(hhmm(s.worked))}</b></td><td class="r num">${esc(hhmm(s.over))}</td></tr>`).join('')}</tbody></table></div>`
@@ -148,13 +158,13 @@
   const ST = (s) => (s ? t(s === 'open' ? 'st_open' : s === 'not_yet' ? 'st_not_yet' : 'st_' + s) : '');
   function dailySheet(stats) {
     const rows = [];
-    stats.forEach((s) => s.rows.forEach((r) => rows.push([s.e.code, empName(s.e), r.date, dayName(r.date), ST(r.status), clock(r.in), clock(r.out), r.in ? hhmm(r.worked) : '', r.lateMin || '', r.earlyMin || '', r.note || ''])));
-    rows.sort((a, b) => (a[2] === b[2] ? String(a[1]).localeCompare(String(b[1]), I.lang) : a[2] < b[2] ? -1 : 1));
-    return { name: t('sh_daily'), headers: ['h_code', 'h_name', 'h_date', 'h_day', 'h_status', 'h_in', 'h_out', 'h_worked', 'h_late_min', 'h_early_min', 'h_note'].map(t), rows };
+    stats.forEach((s) => s.rows.forEach((r) => rows.push([s.e.code, empName(s.e), offName(s.e.office_id), r.date, dayName(r.date), ST(r.status), clock(r.in), clock(r.out), r.in ? hhmm(r.worked) : '', r.lateMin || '', r.earlyMin || '', r.note || ''])));
+    rows.sort((a, b) => (a[3] === b[3] ? String(a[1]).localeCompare(String(b[1]), I.lang) : a[3] < b[3] ? -1 : 1));
+    return { name: t('sh_daily'), headers: ['h_code', 'h_name', 'col_office', 'h_date', 'h_day', 'h_status', 'h_in', 'h_out', 'h_worked', 'h_late_min', 'h_early_min', 'h_note'].map(t), rows };
   }
   function summarySheet(stats) {
-    return { name: t('sh_summary'), headers: ['h_code', 'h_name', 'h_dept', 'c_workdays', 'c_present', 'c_late', 'c_late_t', 'c_early', 'c_absent', 'c_excused', 'c_open', 'c_hours', 'c_over', 'h_rate'].map(t),
-      rows: stats.map((s) => [s.e.code, empName(s.e), s.e.department || '', s.workdays, s.present, s.late, hhmm(s.lateMin), s.early, s.absent, s.excused, s.open, hhmm(s.worked), hhmm(s.over), s.rate]) };
+    return { name: t('sh_summary'), headers: ['h_code', 'h_name', 'col_office', 'h_dept', 'c_workdays', 'c_present', 'c_late', 'c_late_t', 'c_early', 'c_absent', 'c_excused', 'c_open', 'c_hours', 'c_over', 'h_rate'].map(t),
+      rows: stats.map((s) => [s.e.code, empName(s.e), offName(s.e.office_id), s.e.department || '', s.workdays, s.present, s.late, hhmm(s.lateMin), s.early, s.absent, s.excused, s.open, hhmm(s.worked), hhmm(s.over), s.rate]) };
   }
   const fname = (k) => `${t('company')} - ${t(k)} ${cur.from}_${cur.to}.xlsx`.replace(/[\\/:*?"<>|]/g, '-');
   async function exportReport(btn) {
@@ -163,28 +173,28 @@
     try {
       const full = await A.call('admin_report', { p_from: cur.from, p_to: cur.to, p_employee: cur.emp || null, p_punches: true });
       const emps = new Map(S().list.employees.map((e) => [e.id, e]));
-      const punches = { name: t('sh_punches'), headers: ['h_code', 'h_name', 'h_date', 'h_type', 'h_time', 'h_dist', 'h_source'].map(t),
-        rows: (full.punches || []).map((p) => { const e = emps.get(p.employee_id) || {}; return [e.code || '', empName(e), p.work_date, t(p.type === 'in' ? 'in_word' : 'out_word'), clock(p.at), p.distance == null ? '' : p.distance, t(p.source === 'hr' ? 'src_hr' : 'src_app')]; }) };
+      const punches = { name: t('sh_punches'), headers: ['h_code', 'h_name', 'h_date', 'h_type', 'h_time', 'col_office', 'h_dist', 'h_source'].map(t),
+        rows: (full.punches || []).map((p) => { const e = emps.get(p.employee_id) || {}; return [e.code || '', empName(e), p.work_date, t(p.type === 'in' ? 'in_word' : 'out_word'), clock(p.at), offName(p.office_id), p.distance == null ? '' : p.distance, t(p.source === 'hr' ? 'src_hr' : 'src_app')]; }) };
       xdl(fname('x_report'), [summarySheet(cur.stats), dailySheet(cur.stats), punches]);
     } catch (e) { A.fail(e); } finally { U.busy(btn, false); }
   }
   function exportPayroll(btn) {
     if (!cur.stats) return;
-    const sh = { name: t('sh_payroll'), headers: ['h_code', 'h_name', 'h_id', 'h_dept', 'h_job', 'c_workdays', 'c_present', 'h_absent_days', 'h_excused_days', 'h_late_h', 'h_early_h', 'h_hours_dec', 'h_over_h'].map(t),
-      rows: cur.stats.map((s) => [s.e.code, empName(s.e), s.e.national_id || '', s.e.department || '', s.e.job_title || '', s.workdays, s.present, s.absent, s.excused, dec(s.lateMin), dec(s.earlyMin), dec(s.worked), dec(s.over)]) };
+    const sh = { name: t('sh_payroll'), headers: ['h_code', 'h_name', 'h_id', 'col_office', 'h_dept', 'h_job', 'c_workdays', 'c_present', 'h_absent_days', 'h_excused_days', 'h_late_h', 'h_early_h', 'h_hours_dec', 'h_over_h'].map(t),
+      rows: cur.stats.map((s) => [s.e.code, empName(s.e), s.e.national_id || '', offName(s.e.office_id), s.e.department || '', s.e.job_title || '', s.workdays, s.present, s.absent, s.excused, dec(s.lateMin), dec(s.earlyMin), dec(s.worked), dec(s.over)]) };
     xdl(fname('x_payroll'), [sh]);
     U.busy(btn, false);
   }
   function exportEmployees() {
     const list = S().list.employees;
-    xdl(`${t('company')} - ${t('emp_title')}.xlsx`, [{ name: t('emp_title'), headers: TPL.map((c) => c[1]), rows: list.map((e) => [e.name, e.name_en || '', e.national_id || '', e.phone || '', e.email || '', e.job_title || '', e.department || '', e.code, e.shift_start, e.shift_end, e.pin || '', e.active ? 1 : 0]) }]);
+    xdl(`${t('company')} - ${t('emp_title')}.xlsx`, [{ name: t('emp_title'), headers: TPL.map((c) => c[1]), rows: list.map((e) => [e.name, e.name_en || '', e.national_id || '', e.phone || '', e.email || '', e.job_title || '', e.department || '', e.code, offName(e.office_id), e.shift_start, e.shift_end, e.pin || '', e.active ? 1 : 0]) }]);
   }
 
   /* ── print ── */
   function printReport() {
     if (!cur.stats) return;
     const s = settings();
-    const rows = cur.stats.map((x) => `<tr><td>${esc(x.e.code)}</td><td class="n">${esc(empName(x.e))}</td><td>${x.workdays}</td><td>${x.present}</td><td>${x.late}</td><td>${hhmm(x.lateMin)}</td><td>${x.absent}</td><td>${x.excused}</td><td>${x.open}</td><td><b>${hhmm(x.worked)}</b></td></tr>`).join('');
+    const rows = cur.stats.map((x) => `<tr><td>${esc(x.e.code)}</td><td class="n">${esc(empName(x.e))}</td><td>${esc(offName(x.e.office_id))}</td><td>${x.workdays}</td><td>${x.present}</td><td>${x.late}</td><td>${hhmm(x.lateMin)}</td><td>${x.absent}</td><td>${x.excused}</td><td>${x.open}</td><td><b>${hhmm(x.worked)}</b></td></tr>`).join('');
     const w = window.open('', '_blank');
     if (!w) return;
     const dir = I.lang === 'en' ? 'ltr' : 'rtl';
@@ -198,7 +208,7 @@
       .sig{display:flex;gap:60px;margin-top:46px}.sig div{flex:1;border-top:1px solid #999;padding-top:6px;text-align:center;color:#555}
       footer{margin-top:24px;font-size:10px;color:#888;display:flex;justify-content:space-between}</style></head><body>
       <header><div><div class="eb">Attendance report</div><h1>${esc(t('print_title'))}</h1><div>${esc(t('print_period'))}: <b dir="ltr">${cur.from} → ${cur.to}</b></div></div><img src="${new URL('assets/brand/logo-full.png', location.href).href}" alt=""></header>
-      <table><thead><tr><th>${esc(t('h_code'))}</th><th>${esc(t('h_name'))}</th><th>${esc(t('c_workdays'))}</th><th>${esc(t('c_present'))}</th><th>${esc(t('c_late'))}</th><th>${esc(t('c_late_t'))}</th>
+      <table><thead><tr><th>${esc(t('h_code'))}</th><th>${esc(t('h_name'))}</th><th>${esc(t('col_office'))}</th><th>${esc(t('c_workdays'))}</th><th>${esc(t('c_present'))}</th><th>${esc(t('c_late'))}</th><th>${esc(t('c_late_t'))}</th>
       <th>${esc(t('c_absent'))}</th><th>${esc(t('c_excused'))}</th><th>${esc(t('c_open'))}</th><th>${esc(t('c_hours'))}</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="sig"><div>${esc(t('sig_hr'))}</div><div>${esc(t('sig_gm'))}</div></div>
       <footer><span>${esc(I.lang === 'en' ? s.company_en : s.company_ar)}</span><span>${esc(t('print_by'))} ${esc(new Date().toLocaleString(I.locale, { timeZone: tz() }))}</span></footer>
@@ -238,14 +248,14 @@
   /* ── import ── */
   const TPL = [['name', 'الاسم (عربي) / Name (Arabic)', /اسم|name/i], ['name_en', 'الاسم (إنجليزي) / Name (English)', /انجليزي|إنجليزي|english|name_en/i],
     ['national_id', 'رقم الهوية / National ID', /هوي|اقام|إقام|national|iqama|\bid\b/i], ['phone', 'الجوال / Mobile', /جوال|هاتف|mobile|phone/i], ['email', 'البريد / Email', /بريد|ايميل|إيميل|email/i],
-    ['job_title', 'المسمى / Job title', /مسمى|وظيف(?!ي)|job|title/i], ['department', 'القسم / Department', /قسم|ادار|إدار|depart/i], ['code', 'الرقم الوظيفي / Emp. no.', /رقم وظيفي|الرقم الوظيفي|code|emp/i],
+    ['job_title', 'المسمى / Job title', /مسمى|وظيف(?!ي)|job|title/i], ['department', 'القسم / Department', /قسم|ادار|إدار|depart/i], ['code', 'الرقم الوظيفي / Emp. no.', /رقم وظيفي|الرقم الوظيفي|code|emp/i], ['office', 'المكتب / Office', /مكتب|فرع|office|branch/i],
     ['shift_start', 'بداية الدوام / Shift start', /بداي|start/i], ['shift_end', 'نهاية الدوام / Shift end', /نهاي|end/i], ['pin', 'الرمز السري / PIN', /رمز|pin/i], ['active', 'نشط / Active', /نشط|active/i]];
   function mapColumns(header) {
     const used = new Set(), map = {};
     const norm = header.map((h) => String(h || '').trim());
     // exact template headers first, then keyword matches (name_en before name, etc.)
     TPL.forEach(([k, label]) => { const i = norm.indexOf(label); if (i >= 0) { map[k] = i; used.add(i); } });
-    ['name_en', 'national_id', 'phone', 'email', 'code', 'shift_start', 'shift_end', 'pin', 'job_title', 'department', 'active', 'name'].forEach((k) => {
+    ['name_en', 'national_id', 'phone', 'email', 'code', 'office', 'shift_start', 'shift_end', 'pin', 'job_title', 'department', 'active', 'name'].forEach((k) => {
       if (map[k] != null) return;
       const re = TPL.find((x) => x[0] === k)[2];
       const i = norm.findIndex((h, j) => !used.has(j) && re.test(h));
@@ -267,7 +277,7 @@
       <div class="grid-2"><button class="btn ghost" id="imTpl">${U.ICONS.download}${esc(t('im_tpl'))}</button><button class="btn" id="imPick">${U.ICONS.upload}${esc(t('im_pick'))}</button></div>
       <input type="file" id="imFile" accept=".xlsx,.csv" class="hidden"><div id="imOut" style="margin-top:14px"></div>`, (el) => {
       $('#imTpl', el).onclick = () => xdl(`${t('company')} - template.xlsx`, [{ name: 'Employees', headers: TPL.map((c) => c[1]),
-        rows: [['سارة عبدالله القحطاني', 'Sara Al-Qahtani', '1012345678', '0501234567', '', 'مهندسة معمارية', 'التصميم المعماري', '', settings().default_start, settings().default_end, '', 1]] }]);
+        rows: [['سارة عبدالله القحطاني', 'Sara Al-Qahtani', '1012345678', '0501234567', '', 'مهندسة معمارية', 'التصميم المعماري', '', ((S().list.offices || [])[0] || {}).name || '', settings().default_start, settings().default_end, '', 1]] }]);
       $('#imPick', el).onclick = () => $('#imFile', el).click();
       $('#imFile', el).onchange = async (ev) => {
         const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
@@ -281,6 +291,12 @@
           const o = { __row: hi + i + 2 };
           Object.entries(map).forEach(([k, j]) => { o[k] = r[j] == null ? '' : String(r[j]).trim(); });
           o.shift_start = cleanTime(o.shift_start); o.shift_end = cleanTime(o.shift_end);
+          if (o.office !== undefined) {
+            const q = U.norm(o.office);
+            const hit = q && (S().list.offices || []).find((x) => [x.name, x.name_en, x.id].some((n) => n && (U.norm(n) === q || U.norm(n).includes(q) || q.includes(U.norm(n)))));
+            if (hit) o.office_id = hit.id;
+            delete o.office;
+          }
           if (o.active !== undefined) o.active = o.active === '' ? undefined : !/^(0|no|false|لا|موقوف)$/i.test(o.active);
           return o;
         }).filter((o) => o.name || o.national_id);

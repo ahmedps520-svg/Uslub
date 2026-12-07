@@ -37,7 +37,7 @@
     dd_fix: ['تصحيح اليوم', 'Correct this day'], dd_fix_sub: ['للحالات مثل نسيان تسجيل الانصراف. يظهر التعديل في التقارير.', 'For cases like a forgotten check-out. Corrections are marked in reports.'],
     dd_in: ['وقت الحضور', 'Check-in time'], dd_out: ['وقت الانصراف', 'Check-out time'], dd_note: ['سبب التعديل', 'Reason'], dd_save: ['حفظ التصحيح', 'Save correction'],
     dd_saved: ['تم حفظ التصحيح', 'Correction saved'], dd_delete: ['حذف سجل اليوم', 'Delete this day'], dd_delete_q: ['حذف حضور هذا اليوم وصوره؟', "Delete this day's attendance and photos?"],
-    dd_rejects: ['محاولات خارج النطاق', 'Out-of-range attempts'], dd_map: ['الخريطة', 'Map'], dd_from_office: ['من المكتب', 'from office'],
+    dd_rejects: ['محاولات خارج النطاق', 'Out-of-range attempts'], dd_map: ['الخريطة', 'Map'], dd_from_office: ['من المكتب', 'from office'], dd_from: ['من', 'from'],
     by_hr: ['أُدخل من الموارد البشرية', 'Entered by HR'], in_word: ['حضور', 'In'], out_word: ['انصراف', 'Out'],
     r_out_of_range: ['خارج النطاق', 'Out of range'], r_location_weak: ['إشارة ضعيفة', 'Weak signal'],
     // employees
@@ -67,6 +67,18 @@
     // settings
     set_title: ['الإعدادات', 'Settings'],
     s_office: ['موقع المكتب ونطاق التسجيل', 'Office location & check-in area'],
+    s_offices: ['المكاتب ونطاق التسجيل', 'Offices & check-in areas'],
+    s_offices_d: ['لكل مكتب موقعه ونطاقه وجدول دوامه. يسجّل كل موظف حضوره في المكتب المعيّن له فقط (أو في أي مكتب إن لم يُعيَّن له مكتب).', 'Each office has its own pin, radius and weekly schedule. Employees check in only at their assigned office (or at any office if none is assigned).'],
+    add_office: ['إضافة مكتب', 'Add office'], edit_office: ['تعديل المكتب', 'Edit office'], new_office: ['مكتب جديد', 'New office'],
+    o_name: ['اسم المكتب (عربي)', 'Office name (Arabic)'], o_name_en: ['اسم المكتب (إنجليزي)', 'Office name (English)'], o_address: ['العنوان', 'Address'],
+    o_emps: ['{n} موظف', '{n} employees'], o_sched: ['جدول الدوام الأسبوعي', 'Weekly schedule'], o_sched_d: ['يُحتسب التأخير من بداية الدوام لكل يوم. الأيام غير المحددة إجازة.', 'Lateness counts from each day’s start time. Unticked days are days off.'],
+    o_del: ['حذف المكتب', 'Delete office'], o_del_q: ['حذف {o}؟ يصبح موظفوه بلا مكتب معيّن.', 'Delete {o}? Its employees become unassigned.'],
+    o_no: ['لم تُضف أي مكاتب بعد', 'No offices yet'], o_open_google: ['فتح في خرائط Google', 'Open in Google Maps'],
+    map_std: ['خريطة', 'Map'], map_sat: ['قمر صناعي', 'Satellite'], f_office: ['المكتب', 'Office'], any_office: ['أي مكتب', 'Any office'],
+    f_custom: ['أوقات دوام خاصة لهذا الموظف', 'Custom hours for this employee'], f_custom_hint: ['بدونها يتبع الموظف جدول مكتبه.', 'Otherwise the employee follows the office schedule.'],
+    all_offices: ['كل المكاتب', 'All offices'], in_now_n: ['{n} في المكتب الآن', '{n} in office now'], col_office: ['المكتب', 'Office'],
+    s_defaults: ['الدوام الافتراضي', 'Default hours'], s_defaults_d: ['للموظفين غير المعيّنين لمكتب، ودقائق السماح قبل احتساب التأخير لجميع الموظفين.', 'For employees without an office, plus the grace minutes before lateness for everyone.'],
+    sched_today: ['دوام اليوم: {h}', 'Today’s hours: {h}'],
     s_office_d: ['يُقبل الحضور والانصراف فقط من داخل هذه الدائرة. اسحب الدبوس أو الصق رابط الموقع من خرائط Google.', 'Check-in is accepted only inside this circle. Drag the pin or paste a Google Maps link.'],
     s_maplink: ['رابط خرائط Google', 'Google Maps link'], s_maplink_ph: ['https://maps.app.goo.gl/…', 'https://maps.app.goo.gl/…'], s_read_link: ['قراءة الرابط', 'Read link'],
     s_here: ['استخدم موقع هذا الجهاز', 'Use this device’s location'], s_radius: ['النطاق المسموح', 'Allowed radius'], s_label: ['اسم الموقع', 'Location name'],
@@ -76,7 +88,7 @@
     s_grace: ['دقائق السماح', 'Grace minutes'], s_weekend: ['الإجازة الأسبوعية', 'Weekend days'], s_apply_all: ['تطبيق هذه الأوقات على جميع الموظفين الحاليين', 'Apply these hours to all current employees'],
     s_company: ['بيانات الشركة', 'Company'], s_company_ar: ['اسم الشركة (عربي)', 'Company name (Arabic)'], s_company_en: ['اسم الشركة (إنجليزي)', 'Company name (English)'], s_phone: ['هاتف الشركة', 'Company phone'],
     s_email: ['البريد والتنبيهات', 'Email & alerts'], s_email_d: ['يصل إلى هذا البريد: تنبيه عند كل دخول للوحة، ملخص الحضور الصباحي، ورموز استرداد كلمة المرور.', 'This inbox receives sign-in alerts, the morning attendance summary and password recovery codes.'],
-    s_hr_email: ['بريد الموارد البشرية', 'HR email'], s_sender: ['بريد المرسل (المسجّل في Brevo)', 'Sender address (registered in Brevo)'], s_digest: ['إرسال ملخص الحضور كل صباح عمل (9:00)', 'Send the attendance summary every workday morning (9:00)'],
+    s_hr_email: ['بريد الموارد البشرية', 'HR email'], s_sender: ['بريد المرسل (المسجّل في Brevo)', 'Sender address (registered in Brevo)'], s_digest: ['إرسال ملخص الحضور يومياً الساعة 12:00 ظهراً', 'Send the attendance summary every workday at 12:00 noon'],
     s_test: ['إرسال بريد تجريبي', 'Send test email'], s_test_ok: ['أُرسل البريد التجريبي إلى {e}', 'Test email sent to {e}'],
     s_service_off: ['خدمة البريد غير مفعّلة بعد. أضف مفتاح Brevo في Cloudflare (الخطوات أدناه).', 'The email service is not on yet. Add the Brevo key in Cloudflare (steps below).'],
     s_service_on: ['خدمة البريد مفعّلة', 'Email service is on'], s_brevo_steps: ['طريقة تفعيل البريد', 'How to turn on email'],
@@ -100,7 +112,7 @@
 
   const NAV = [['today', 'grid'], ['employees', 'users'], ['records', 'camera'], ['reports', 'chart'], ['excuses', 'doc'], ['settings', 'gear']];
   const state = { token: U.store.get(TOKEN_KEY), view: 'today', date: null, ov: null, list: null, filter: 'all', q: '', empQ: '', pending: 0,
-    rec: null, ex: { status: 'pending', items: null, next: null }, tz: 'Asia/Riyadh' };
+    rec: null, ex: { status: 'pending', items: null, next: null }, tz: 'Asia/Riyadh', office: '' };
 
   ['#artMark', '#formMark', '#sideMark', '#topMark'].forEach((s) => { const el = $(s); if (el) el.outerHTML = U.MARK; });
   I.apply();
@@ -235,7 +247,6 @@
     fn(v);
   }
   window.addEventListener('usl:lang', () => { if (state.token && state.list) { drawNav(); render(); } $('[data-t="art_h"]').innerHTML = t('art_h'); });
-  window.addEventListener('usl:theme', () => { if (state.view === 'settings' && A.map) A.map.retheme(); });
 
   async function ensureList(force) {
     if (!state.list || force) state.list = await call('admin_list');
@@ -294,16 +305,20 @@
   }
 
   function drawToday() {
-    const o = state.ov, rows = o.rows;
+    const o = state.ov;
+    const offs = o.offices || [];
+    if (state.office && !offs.some((x) => x.id === state.office) && state.office !== '_none') state.office = '';
+    const rows = o.rows.filter((r) => !state.office || r.office_id === state.office || (state.office === '_none' && !r.office_id));
     const c = (f) => rows.filter(f).length;
-    const k = { in: c((r) => r.state === 'in'), present: c((r) => r.check_in), late: c((r) => r.status === 'late'), absent: c((r) => r.state === 'absent'), excused: c((r) => r.state === 'excused'), rejects: o.rejects_today };
-    const total = o.total || 0;
+    const k = { in: c((r) => r.state === 'in'), present: c((r) => r.check_in), late: c((r) => r.status === 'late'), absent: c((r) => r.state === 'absent'), excused: c((r) => r.state === 'excused'), rejects: rows.reduce((n, r) => n + (r.rejects || 0), 0) };
+    const total = rows.length;
     const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
     const kpi = (key, cls, n, showOf) => `<button class="kpi ${cls} ${state.filter === key ? 'on' : ''}" data-f="${key}"><div class="k"><i></i>${esc(t('k_' + key))}</div>
       <div class="v num">${U.n(n)}${showOf ? ` <small>${esc(t('of_n', { n: U.n(total) }))}</small>` : ''}</div><div class="bar"><span data-w="${key === 'rejects' ? Math.min(100, n * 20) : pct(n)}"></span></div></button>`;
-    const s = state.list.settings, off = s.office;
     $('#tBody').innerHTML = `
       ${o.weekend ? `<div class="note">${U.ICONS.info}<span>${esc(t('weekend_banner'))}</span></div>` : ''}
+      ${offs.length > 1 ? `<div class="chips" style="margin-bottom:12px">${[['', t('all_offices')], ...offs.map((x) => [x.id, U.officeName(x)])].concat(o.rows.some((r) => !r.office_id) ? [['_none', t('any_office')]] : [])
+        .map(([id, label]) => `<button class="chip ${state.office === id ? 'on' : ''}" data-office="${esc(id)}">${esc(label)}</button>`).join('')}</div>` : ''}
       <div class="kpis">${kpi('in', 'ok', k.in, true)}${kpi('present', '', k.present, true)}${kpi('late', 'warn', k.late)}${kpi('absent', 'bad', k.absent)}${kpi('excused', 'info', k.excused)}${kpi('rejects', 'gold', k.rejects)}</div>
       <div class="two">
         <section class="card">
@@ -319,9 +334,11 @@
               const max = Math.max(1, total);
               return `<div class="col ${d.weekend ? 'we' : ''} ${d.d === o.date ? 'today' : ''}" title="${esc(d.d)} · ${d.present}/${d.late}"><div class="stack"><span class="p" data-h="${(d.present / max) * 100}"></span><span class="l" data-h="${(d.late / max) * 100}"></span></div>
                 <div class="lbl num">${Number(d.d.slice(8))}</div></div>`; }).join('')}</div></section>
-          <section class="card"><div class="card-head"><div class="ico">${U.ICONS.building}</div><div style="flex:1"><h3>${esc(off.label || t('office_card'))}</h3>
-            <div class="muted small">${off.lat != null ? esc(t('office_radius', { r: U.n(off.radius) })) : esc(t('office_unset'))}</div></div></div>
-            ${off.lat != null ? `<a class="btn ghost sm block" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${off.lat},${off.lng}">${U.ICONS.pin}${esc(t('dd_map'))}</a>` : `<button class="btn gold sm block" id="goOffice">${esc(t('set_office'))}</button>`}
+          <section class="card"><div class="card-head"><div class="ico">${U.ICONS.building}</div><h3>${esc(t('s_offices'))}</h3></div>
+            ${offs.length ? `<div class="list">${offs.map((x) => `<div class="li"><div class="main"><div class="t">${esc(U.officeName(x))}</div>
+              <div class="s">${esc(t('in_now_n', { n: U.n(o.rows.filter((r) => r.state === 'in' && r.at_office === x.id).length) }))} · ${esc(t('office_radius', { r: U.n(x.radius) }))}</div></div>
+              <a class="icon-btn" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${x.lat},${x.lng}" aria-label="${esc(t('o_open_google'))}">${U.ICONS.pin}</a></div>`).join('')}</div>`
+              : `<p class="muted small" style="margin-bottom:12px">${esc(t('office_unset'))}</p><button class="btn gold sm block" id="goOffice">${esc(t('set_office'))}</button>`}
           </section>
         </div>
       </div>`;
@@ -331,6 +348,7 @@
     });
     $$('.kpi').forEach((b) => { b.onclick = () => { state.filter = state.filter === b.dataset.f ? 'all' : b.dataset.f; drawToday(); }; });
     const gO = $('#goOffice'); if (gO) gO.onclick = () => go('settings');
+    $$('[data-office]').forEach((b) => { b.onclick = () => { state.office = b.dataset.office; drawToday(); }; });
     $('#tQ').oninput = (e) => { state.q = e.target.value; drawTodayList(); };
     drawTodayList();
   }
@@ -340,7 +358,8 @@
   };
   function drawTodayList() {
     const o = state.ov, tz = o.timezone;
-    const base = o.rows.filter((r) => U.match(state.q, [r.name, r.name_en, r.national_id, r.department, r.job_title, r.code]));
+    const base = o.rows.filter((r) => (!state.office || r.office_id === state.office || (state.office === '_none' && !r.office_id))
+      && U.match(state.q, [r.name, r.name_en, r.national_id, r.department, r.job_title, r.code]));
     const chips = ['all', 'in', 'left', 'late', 'absent', 'excused', 'not_yet', 'rejects'].map((f) => [f, base.filter(FILTERS[f]).length])
       .filter(([f, n]) => f === 'all' || n || state.filter === f);
     $('#tChips').innerHTML = chips.map(([f, n]) => `<button class="chip ${state.filter === f ? 'on' : ''}" data-c="${f}">${esc(t(f === 'present' ? 'k_present' : 'f_' + f))} <b class="num">${n}</b></button>`).join('');
@@ -377,7 +396,7 @@
     const tz = state.tz, a = d.attendance;
     const hm = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz }) : '');
     U.sheet(`<div class="sheet-head">${avatar(d.employee)}<div style="flex:1;min-width:0"><span class="eyebrow">${esc(date)}</span><h3 style="margin-top:4px">${esc(U.displayName(d.employee))}</h3>
-        <div class="muted small">${esc(U.fmtDate(date, { year: 'numeric' }))}</div></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+        <div class="muted small">${esc(U.fmtDate(date, { year: 'numeric' }))} · ${d.sched ? `${esc(t('col_hours'))} <span class="num" dir="ltr">${esc(d.sched.start)}–${esc(d.sched.end)}</span>` : esc(t('st_off'))}</div></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
       <div class="stats3" style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:6px;margin-bottom:6px">
         <div><div class="tiny muted">${esc(t('col_in'))}</div><b class="num">${a ? U.fmtTime(a.check_in, tz) : '—'}</b></div>
         <div><div class="tiny muted">${esc(t('col_out'))}</div><b class="num">${a && !a.last_in ? U.fmtTime(a.check_out, tz) : '—'}</b></div>
@@ -387,15 +406,15 @@
       <h3 class="cap" style="margin-top:16px">${esc(t('dd_prints'))}</h3>
       ${d.punches.length ? `<div class="punches">${d.punches.map((p) => `<div class="pc">${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" data-zoom="${esc(p.photo_url)}" loading="lazy">` : `<div class="noimg">${esc(t('by_hr'))}</div>`}
         <div class="bd"><b>${esc(t(p.type === 'in' ? 'in_word' : 'out_word'))} · <span class="num">${U.fmtTime(p.at, tz)}</span></b>
-        <span class="muted tiny">${p.distance != null ? `${esc(U.fmtDistance(p.distance))} ${esc(t('dd_from_office'))}` : ''}${p.accuracy ? ` · ±${U.n(p.accuracy)} ${esc(t('meters'))}` : ''}</span>
+        <span class="muted tiny">${p.distance != null ? `${esc(U.fmtDistance(p.distance))} ${esc(t('dd_from'))} ${esc(U.officeName(d.offices.find((x) => x.id === p.office_id)) || t('office_card'))}` : ''}${p.accuracy ? ` · ±${U.n(p.accuracy)} ${esc(t('meters'))}` : ''}</span>
         ${p.lat != null ? `<div><a class="tiny" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">${esc(t('dd_map'))} ↗</a></div>` : ''}</div></div>`).join('')}</div>`
         : `<p class="muted small" style="margin:8px 0 16px">${esc(t('dd_none'))}</p>`}
       ${d.rejects.length ? `<h3 class="cap">${esc(t('dd_rejects'))}</h3><div class="list" style="margin-bottom:14px">${d.rejects.map((r) => `<div class="li"><div class="main"><div class="t num">${U.fmtTime(r.at, tz)} · ${esc(t('r_' + r.reason))}</div>
         <div class="s num">${esc(U.fmtDistance(r.distance))} ${esc(t('dd_from_office'))} · ±${U.n(r.accuracy)} ${esc(t('meters'))}</div></div>
         ${r.lat != null ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${r.lat},${r.lng}">${esc(t('dd_map'))}</a>` : ''}</div>`).join('')}</div>` : ''}
       <div class="card flat" style="background:var(--surface-2)"><h3 style="font-size:15px">${esc(t('dd_fix'))}</h3><p class="muted small" style="margin:4px 0 14px">${esc(t('dd_fix_sub'))}</p>
-        <div class="grid-2" style="margin-bottom:12px"><label class="field"><span>${esc(t('dd_in'))}</span><input class="input num" type="time" id="fxIn" value="${a ? hm(a.check_in) : esc(d.employee.shift_start)}"></label>
-          <label class="field"><span>${esc(t('dd_out'))}</span><input class="input num" type="time" id="fxOut" value="${a && !a.last_in ? hm(a.check_out) : (a ? '' : esc(d.employee.shift_end))}"></label></div>
+        <div class="grid-2" style="margin-bottom:12px"><label class="field"><span>${esc(t('dd_in'))}</span><input class="input num" type="time" id="fxIn" value="${a ? hm(a.check_in) : esc((d.sched || d.employee).start || d.employee.shift_start)}"></label>
+          <label class="field"><span>${esc(t('dd_out'))}</span><input class="input num" type="time" id="fxOut" value="${a && !a.last_in ? hm(a.check_out) : (a ? '' : esc((d.sched || {}).end || d.employee.shift_end))}"></label></div>
         <label class="field"><span>${esc(t('dd_note'))}</span><input class="input" id="fxNote" maxlength="200" value="${esc((a && a.note) || '')}"></label>
         <div class="row wrap"><button class="btn" id="fxSave">${esc(t('dd_save'))}</button>${a ? `<button class="btn danger-ghost" id="fxDel">${U.ICONS.trash}${esc(t('dd_delete'))}</button>` : ''}</div></div>`,
     (el, close) => {
@@ -434,12 +453,12 @@
     const el = $('#eList');
     if (!state.list.employees.length) { el.innerHTML = `<div class="empty">${U.ICONS.users}<h4>${esc(t('no_emps'))}</h4></div>`; return; }
     if (!rows.length) { el.innerHTML = `<div class="empty">${U.ICONS.search}<h4>${esc(t('nobody'))}</h4></div>`; return; }
-    el.innerHTML = `<div class="tbl-wrap only-desk"><table class="tbl"><thead><tr><th>${esc(t('col_emp'))}</th><th>${esc(t('col_id'))}</th><th>${esc(t('col_dept'))}</th><th>${esc(t('col_hours'))}</th><th>${esc(t('col_pin'))}</th><th>${esc(t('col_status'))}</th></tr></thead>
+    el.innerHTML = `<div class="tbl-wrap only-desk"><table class="tbl"><thead><tr><th>${esc(t('col_emp'))}</th><th>${esc(t('col_id'))}</th><th>${esc(t('col_dept'))}</th><th>${esc(t('col_office'))}</th><th>${esc(t('col_pin'))}</th><th>${esc(t('col_status'))}</th></tr></thead>
       <tbody>${rows.map((e) => `<tr class="tap" data-edit="${e.id}"><td><div class="name">${avatar(e)}<div><b>${esc(U.displayName(e))}</b><small>${esc(e.job_title || '')}</small></div></div></td>
-        <td class="num ltr">${esc(e.national_id || '—')}</td><td>${esc(e.department || '—')}</td><td class="num" dir="ltr" style="text-align:start">${esc(e.shift_start)}–${esc(e.shift_end)}</td>
+        <td class="num ltr">${esc(e.national_id || '—')}</td><td>${esc(e.department || '—')}</td><td>${esc(U.officeName(state.list.offices.find((x) => x.id === e.office_id)) || t('any_office'))}${e.custom_hours || !e.office_id ? ` <small class="muted num" dir="ltr">${esc(e.shift_start)}–${esc(e.shift_end)}</small>` : ''}</td>
         <td><button class="link-btn pin-cell num" data-pin="${esc(e.pin || '')}" title="${esc(t('pin_hidden'))}">••••</button></td>
         <td>${e.active ? `<span class="pill ok">${esc(t('active'))}</span>` : `<span class="pill">${esc(t('inactive'))}</span>`}</td></tr>`).join('')}</tbody></table></div>
-      <div class="pcards only-phone">${rows.map((e) => `<div class="pcard" data-edit="${e.id}">${avatar(e)}<div class="main2"><b>${esc(U.displayName(e))}</b><small>${esc([e.job_title, e.department].filter(Boolean).join(' · '))}</small></div>
+      <div class="pcards only-phone">${rows.map((e) => `<div class="pcard" data-edit="${e.id}">${avatar(e)}<div class="main2"><b>${esc(U.displayName(e))}</b><small>${esc([e.job_title, U.officeName(state.list.offices.find((x) => x.id === e.office_id))].filter(Boolean).join(' · '))}</small></div>
         <div class="end">${e.active ? '' : `<span class="pill">${esc(t('inactive'))}</span>`}<small class="num muted ltr">${esc(e.national_id || '')}</small></div></div>`).join('')}</div>`;
     $$('#eList [data-pin]').forEach((b) => { b.onclick = (ev) => { ev.stopPropagation(); b.textContent = b.textContent === '••••' ? (b.dataset.pin || '—') : '••••'; }; });
     $$('#eList [data-edit]').forEach((r) => { r.onclick = () => employeeForm(state.list.employees.find((e) => e.id === r.dataset.edit)); });
@@ -458,7 +477,11 @@
         <label class="field"><span>${esc(t('f_dept'))}</span><input class="input" id="fDept" list="deptList" value="${esc(e.department || '')}"><datalist id="deptList">${depts.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></label></div>
       <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_email'))}</span><input class="input ltr" id="fEmail" type="email" value="${esc(e.email || '')}"></label>
         <label class="field"><span>${esc(t('f_code'))}</span><input class="input ltr num" id="fCode" value="${esc(e.code || '')}" placeholder="${esc(t('f_code_auto'))}"></label></div>
-      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_start'))}</span><input class="input num" type="time" id="fStart" value="${esc(e.shift_start)}"></label>
+      <label class="field"><span>${esc(t('f_office'))}</span><select class="input" id="fOffice"><option value="">${esc(t('any_office'))}</option>
+        ${state.list.offices.map((x) => `<option value="${x.id}" ${e.office_id === x.id ? 'selected' : ''}>${esc(U.officeName(x))}</option>`).join('')}</select>
+        <div class="field-hint" id="fOfficeSched"></div></label>
+      <label class="check" style="margin-bottom:12px"><input type="checkbox" id="fCustom" ${e.custom_hours ? 'checked' : ''}>${esc(t('f_custom'))}</label>
+      <div class="grid-2" id="fHours" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_start'))}</span><input class="input num" type="time" id="fStart" value="${esc(e.shift_start)}"></label>
         <label class="field"><span>${esc(t('f_end'))}</span><input class="input num" type="time" id="fEnd" value="${esc(e.shift_end)}"></label></div>
       <label class="field"><span>${esc(t('f_pin'))}${isNew ? ' *' : ''}</span><input class="input ltr num pin-cell" id="fPin" inputmode="numeric" maxlength="8" value="${isNew ? randomPin() : esc(e.pin || '')}">
         <small class="field-hint">${esc(t('f_pin_hint'))}</small></label>
@@ -468,11 +491,19 @@
         <button class="btn ghost sm" id="fShare">${U.ICONS.share}${esc(t('share_login'))}</button>
         <button class="btn ghost sm" id="fHist">${U.ICONS.calendar}${esc(t('view_history'))}</button>
         <span class="spacer"></span><button class="btn danger-ghost sm" id="fDel">${U.ICONS.trash}${esc(t('del_emp'))}</button></div>`}`, (el, close) => {
+      const syncHours = () => {
+        const off = state.list.offices.find((x) => x.id === $('#fOffice', el).value);
+        $('#fOfficeSched', el).innerHTML = off ? schedSummary(off.schedule) : '';
+        const custom = !off || $('#fCustom', el).checked;
+        $('#fCustom', el).closest('label').classList.toggle('hidden', !off);
+        $('#fHours', el).classList.toggle('hidden', !custom);
+      };
+      $('#fOffice', el).onchange = syncHours; $('#fCustom', el).onchange = syncHours; syncHours();
       $('#fSave', el).onclick = async (ev) => {
         const b = ev.currentTarget;
         const p = { name: $('#fName', el).value.trim(), name_en: $('#fNameEn', el).value.trim(), national_id: U.toDigits($('#fNid', el).value), phone: $('#fPhone', el).value.trim(),
           job_title: $('#fJob', el).value.trim(), department: $('#fDept', el).value.trim(), email: $('#fEmail', el).value.trim(), shift_start: $('#fStart', el).value, shift_end: $('#fEnd', el).value,
-          active: $('#fActive', el).checked };
+          active: $('#fActive', el).checked, office_id: $('#fOffice', el).value || null, custom_hours: $('#fCustom', el).checked };
         if ($('#fCode', el).value.trim()) p.code = $('#fCode', el).value.trim();
         const pin = U.toDigits($('#fPin', el).value);
         if (isNew || pin !== String(e.pin || '')) p.pin = pin;
@@ -606,22 +637,19 @@
   async function renderSettings(v) {
     await ensureList(true).catch(fail);
     if (state.view !== 'settings') return;
-    const s = state.list.settings, o = s.office, su = s.setup;
+    const s = state.list.settings, su = s.setup;
     const wd = [0, 1, 2, 3, 4, 5, 6];
     v.innerHTML = head('Settings', t('set_title'), '', '') + `<div class="set-grid">
-      <section class="card full"><div class="card-head"><div class="ico">${U.ICONS.pin}</div><h3>${esc(t('s_office'))}</h3></div><p class="desc">${esc(t('s_office_d'))}</p>
-        <div class="toolbar"><div class="search" style="flex:1 1 220px;min-width:0">${U.ICONS.pin}<input class="input ltr" id="sLink" placeholder="${esc(t('s_maplink_ph'))}" aria-label="${esc(t('s_maplink'))}"></div>
-          <button class="btn ghost sm" id="sReadLink">${esc(t('s_read_link'))}</button><button class="btn ghost sm" id="sHere">${U.ICONS.target}${esc(t('s_here'))}</button></div>
-        <div class="map" id="sMap"><div class="fallback">${esc(t('loading'))}</div></div>
-        <div class="grid-2" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-          <label class="field"><span>${esc(t('s_lat'))}</span><input class="input ltr num" id="sLat" value="${o.lat != null ? o.lat : ''}" inputmode="decimal"></label>
-          <label class="field"><span>${esc(t('s_lng'))}</span><input class="input ltr num" id="sLng" value="${o.lng != null ? o.lng : ''}" inputmode="decimal"></label>
-          <label class="field"><span>${esc(t('s_label'))}</span><input class="input" id="sLabel" value="${esc(o.label || '')}" placeholder="جدة — حي الروضة"></label></div>
-        <label class="field" style="margin-top:14px"><span>${esc(t('s_radius'))}: <b class="num" id="sRadV">${U.n(o.radius)}</b> ${esc(t('meters'))}</span>
-          <input type="range" class="range" id="sRad" min="50" max="600" step="10" value="${o.radius}"><small class="field-hint">${esc(t('s_radius_tip'))}</small></label>
-        <button class="btn" id="sOfficeSave">${esc(t('save'))}</button></section>
+      <section class="card full"><div class="card-head"><div class="ico">${U.ICONS.pin}</div><h3 style="flex:1">${esc(t('s_offices'))}</h3>
+        <button class="btn gold sm" id="sAddOffice">${U.ICONS.plus}${esc(t('add_office'))}</button></div><p class="desc">${esc(t('s_offices_d'))}</p>
+        <div class="offices">${state.list.offices.length ? state.list.offices.map((x) => `<div class="office">
+          <div class="omap"><iframe title="${esc(U.officeName(x))}" src="https://maps.google.com/maps?q=${x.lat},${x.lng}&z=16&hl=${I.lang}&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+          <div class="obd"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><b>${esc(U.officeName(x))}</b><div class="muted small">${esc(x.address || '')}</div></div>
+            <button class="btn ghost sm" data-eoffice="${x.id}">${U.ICONS.edit}${esc(t('edit'))}</button></div>
+            <div class="row wrap" style="gap:6px;margin-top:10px"><span class="pill gold plain">${esc(t('office_radius', { r: U.n(x.radius) }))}</span><span class="pill plain">${esc(t('o_emps', { n: U.n(x.employees || 0) }))}</span></div>
+            <div class="osched">${schedSummary(x.schedule)}</div></div></div>`).join('') : `<div class="empty">${U.ICONS.building}<h4>${esc(t('o_no'))}</h4></div>`}</div></section>
 
-      <section class="card"><div class="card-head"><div class="ico">${U.ICONS.clock}</div><h3>${esc(t('s_hours'))}</h3></div><p class="desc">${esc(t('s_hours_d'))}</p>
+      <section class="card"><div class="card-head"><div class="ico">${U.ICONS.clock}</div><h3>${esc(t('s_defaults'))}</h3></div><p class="desc">${esc(t('s_defaults_d'))}</p>
         <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_start'))}</span><input class="input num" type="time" id="sStart" value="${esc(s.default_start)}"></label>
           <label class="field"><span>${esc(t('f_end'))}</span><input class="input num" type="time" id="sEnd" value="${esc(s.default_end)}"></label></div>
         <label class="field"><span>${esc(t('s_grace'))}</span><input class="input num" type="number" min="0" max="240" id="sGrace" value="${s.grace_minutes}"></label>
@@ -660,32 +688,17 @@
       <section class="card full"><div class="card-head"><div class="ico">${U.ICONS.alert}</div><h3>${esc(t('s_issues'))}</h3></div><p class="desc">${esc(t('s_issues_d'))}</p><div id="sIssues"><div class="skel" style="height:40px"></div></div></section>
     </div>`;
 
-    // office
-    const latEl = $('#sLat'), lngEl = $('#sLng'), radEl = $('#sRad');
-    const pos = () => ({ lat: parseFloat(latEl.value), lng: parseFloat(lngEl.value) });
-    const setPos = (lat, lng, pan) => { latEl.value = Number(lat).toFixed(6); lngEl.value = Number(lng).toFixed(6); if (A.map) A.map.set(lat, lng, Number(radEl.value), pan); };
-    radEl.oninput = () => { $('#sRadV').textContent = U.n(radEl.value); if (A.map) A.map.radius(Number(radEl.value)); };
-    [latEl, lngEl].forEach((x) => { x.onchange = () => { const p = pos(); if (isFinite(p.lat) && isFinite(p.lng)) setPos(p.lat, p.lng, true); }; });
-    initMap(o, (lat, lng) => setPos(lat, lng, false));
-    $('#sReadLink').onclick = async (ev) => {
-      const b = ev.currentTarget, url = $('#sLink').value.trim(); if (!url) return $('#sLink').focus();
-      U.busy(b, true);
-      try { const r = await call('admin_resolve_map', { p_url: url }); setPos(r.lat, r.lng, true); U.toast(`${r.lat}, ${r.lng}`, 'ok'); } catch (e) { fail(e); } finally { U.busy(b, false); }
-    };
-    $('#sHere').onclick = (ev) => {
-      const b = ev.currentTarget; U.busy(b, true);
-      navigator.geolocation.getCurrentPosition((p) => { U.busy(b, false); setPos(p.coords.latitude, p.coords.longitude, true); }, () => { U.busy(b, false); U.toast(t('e.location_required'), 'bad'); }, { enableHighAccuracy: true, timeout: 15000 });
-    };
+    $('#sAddOffice').onclick = () => officeSheet(null);
+    $$('[data-eoffice]').forEach((b) => { b.onclick = () => officeSheet(state.list.offices.find((x) => x.id === b.dataset.eoffice)); });
     const save = async (b, p, after) => {
       U.busy(b, true);
       try { const r = await call('admin_save_settings', { p }); state.list.settings = r.settings; state.ov = null; U.toast(t('saved'), 'ok'); if (after) await after(); } catch (e) { fail(e); } finally { U.busy(b, false); }
     };
-    $('#sOfficeSave').onclick = (ev) => { const p = pos(); save(ev.currentTarget, { office_lat: isFinite(p.lat) ? p.lat : null, office_lng: isFinite(p.lng) ? p.lng : null, office_radius: Number(radEl.value), office_label: $('#sLabel').value.trim() }); };
     $('#sHoursSave').onclick = (ev) => {
       const p = { default_start: $('#sStart').value, default_end: $('#sEnd').value, grace_minutes: $('#sGrace').value, weekend_days: $$('.wdays input:checked').map((x) => Number(x.value)) };
       save(ev.currentTarget, p, async () => {
         if (!$('#sApplyAll').checked) return;
-        for (const e of state.list.employees) await call('admin_save_employee', { p: { id: e.id, shift_start: p.default_start, shift_end: p.default_end } });
+        for (const e of state.list.employees.filter((x) => !x.office_id || x.custom_hours)) await call('admin_save_employee', { p: { id: e.id, shift_start: p.default_start, shift_end: p.default_end } });
         await ensureList(true);
       });
     };
@@ -743,7 +756,7 @@
   async function loadIssues() {
     let r; try { r = await call('admin_issues'); } catch (e) { return; }
     const el = $('#sIssues'); if (!el) return;
-    const items = r.rejects.map((x) => ({ at: x.at, who: x, text: `${t('r_' + x.reason)} · ${U.fmtDistance(x.distance)} ${t('dd_from_office')} · ±${U.n(x.accuracy)} ${t('meters')}`, dev: x.device, map: x.lat != null ? `${x.lat},${x.lng}` : null, cls: 'gold' }))
+    const items = r.rejects.map((x) => ({ at: x.at, who: x, text: `${t('r_' + x.reason)} · ${U.fmtDistance(x.distance)} ${t('dd_from')} ${(I.lang === 'en' && x.office_name_en) || x.office_name || t('office_card')} · ±${U.n(x.accuracy)} ${t('meters')}`, dev: x.device, map: x.lat != null ? `${x.lat},${x.lng}` : null, cls: 'gold' }))
       .concat(r.logs.map((x) => ({ at: x.at, who: x, text: `${x.kind}: ${x.code === '1' ? 'permission denied' : x.code === '2' ? 'position unavailable' : x.code === '3' ? 'timeout' : x.code || ''}${x.permission ? ' · ' + x.permission : ''}`, dev: x.platform || x.device, cls: 'bad' })))
       .sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 60);
     el.innerHTML = items.length ? `<div class="list">${items.map((x) => `<div class="li"><span class="pill ${x.cls} plain" style="min-width:8px"></span><div class="main"><div class="t">${esc(U.displayName(x.who) || '—')} <span class="muted small num">· ${esc(U.fmtDate(x.at, { weekday: undefined, hour: 'numeric', minute: '2-digit' }, state.tz))}</span></div>
@@ -761,45 +774,132 @@
       setTimeout(() => rej(new Error('timeout')), 12000);
     });
   }
-  async function initMap(o, onMove) {
-    const box = $('#sMap');
+  // Map with a draggable pin and the allowed circle. Tiles: OpenStreetMap (map) and Esri World Imagery
+  // (satellite) — neither needs an API key. Returns a controller, or null when the map library can't load.
+  async function initMap(box, o, onMove) {
     let L;
-    try { L = await loadLeaflet(); } catch (e) { if (box) box.innerHTML = `<div class="fallback">${esc(t('s_map_fail'))}</div>`; A.map = null; return; }
-    if (!$('#sMap')) return;
+    try { L = await loadLeaflet(); } catch (e) { box.innerHTML = `<div class="fallback">${esc(t('s_map_fail'))}</div>`; return null; }
+    if (!box.isConnected) return null;
     box.innerHTML = '';
-    const start = o.lat != null ? [o.lat, o.lng] : [21.5433, 39.1728]; // Jeddah until the office is set
-    const map = L.map(box, { zoomControl: true, attributionControl: true }).setView(start, o.lat != null ? 17 : 12);
-    const dark = () => document.documentElement.getAttribute('data-theme') === 'dark' || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-    let tiles;
-    const setTiles = () => {
-      if (tiles) map.removeLayer(tiles);
-      tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark() ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, { maxZoom: 20, subdomains: 'abcd',
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>' }).addTo(map);
+    const has = o && o.lat != null && isFinite(o.lat);
+    const map = L.map(box, { zoomControl: true, attributionControl: true }).setView(has ? [o.lat, o.lng] : [21.5433, 39.1728], has ? 17 : 11);
+    const layers = {
+      std: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }),
+      sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri' }),
     };
-    setTiles();
+    let cur = 'std';
+    layers.std.addTo(map);
+    const Toggle = L.Control.extend({ onAdd() {
+      const d = L.DomUtil.create('div', 'map-toggle');
+      d.innerHTML = `<button type="button" data-l="std" class="on">${esc(t('map_std'))}</button><button type="button" data-l="sat">${esc(t('map_sat'))}</button>`;
+      L.DomEvent.disableClickPropagation(d);
+      d.querySelectorAll('button').forEach((b) => { b.onclick = () => {
+        if (b.dataset.l === cur) return;
+        map.removeLayer(layers[cur]); cur = b.dataset.l; layers[cur].addTo(map);
+        d.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      }; });
+      return d;
+    } });
+    new Toggle({ position: 'topright' }).addTo(map);
     const gold = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#af8c54';
     const icon = L.divIcon({ className: '', iconSize: [30, 40], iconAnchor: [15, 38], html: `<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39s13-12.5 13-23A13 13 0 0 0 2 16c0 10.5 13 23 13 23z" fill="${gold}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="16" r="5" fill="#fff"/></svg>` });
     let marker = null, circle = null;
     const place = (lat, lng, r) => {
       if (!marker) {
         marker = L.marker([lat, lng], { draggable: true, icon }).addTo(map);
-        circle = L.circle([lat, lng], { radius: r, color: gold, weight: 1.5, dashArray: '4 4', fillColor: gold, fillOpacity: 0.12 }).addTo(map);
+        circle = L.circle([lat, lng], { radius: r, color: gold, weight: 1.5, dashArray: '4 4', fillColor: gold, fillOpacity: 0.14 }).addTo(map);
         marker.on('drag', (e) => circle.setLatLng(e.latlng));
         marker.on('dragend', (e) => { const p = e.target.getLatLng(); onMove(p.lat, p.lng); });
       } else { marker.setLatLng([lat, lng]); circle.setLatLng([lat, lng]); circle.setRadius(r); }
     };
-    if (o.lat != null) place(o.lat, o.lng, o.radius);
+    if (has) place(o.lat, o.lng, o.radius || 250);
     map.on('click', (e) => { onMove(e.latlng.lat, e.latlng.lng); });
-    A.map = {
+    setTimeout(() => map.invalidateSize(), 300);
+    return {
       set(lat, lng, r, pan) { place(lat, lng, r); if (pan) map.setView([lat, lng], Math.max(map.getZoom(), 17)); },
       radius(r) { if (circle) circle.setRadius(r); },
-      retheme() { setTiles(); },
     };
-    setTimeout(() => map.invalidateSize(), 250);
+  }
+
+  const WD_ORDER = () => (I.lang === 'en' ? [0, 1, 2, 3, 4, 5, 6] : [6, 0, 1, 2, 3, 4, 5]);
+  // "Sun–Thu 11:00–17:30 · Thu 08:00–14:00": groups days that share the same hours.
+  function schedSummary(sch) {
+    sch = sch || {};
+    const groups = [];
+    WD_ORDER().forEach((d) => {
+      const h = sch[d] ? sch[d].join('–') : null;
+      if (!h) return;
+      const g = groups.find((x) => x.h === h);
+      if (g) g.days.push(d); else groups.push({ h, days: [d] });
+    });
+    if (!groups.length) return `<span class="faint small">—</span>`;
+    const name = (d) => t('wd' + d);
+    return groups.map((g) => {
+      const runs = [];
+      g.days.forEach((d) => { const last = runs[runs.length - 1]; const order = WD_ORDER(); if (last && order.indexOf(d) === order.indexOf(last[last.length - 1]) + 1) last.push(d); else runs.push([d]); });
+      const label = runs.map((r) => (r.length > 2 ? `${name(r[0])}–${name(r[r.length - 1])}` : r.map(name).join('، '))).join('، ');
+      return `<div class="small"><span class="muted">${esc(label)}</span> <span class="num" dir="ltr">${esc(g.h)}</span></div>`;
+    }).join('');
+  }
+
+  // Add / edit an office: names, address, pin (map, Google Maps link or this device), radius, weekly schedule.
+  function officeSheet(o) {
+    const isNew = !o;
+    const x = o || { name: '', name_en: '', address: '', lat: null, lng: null, radius: 250, schedule: { 0: ['08:00', '17:00'], 1: ['08:00', '17:00'], 2: ['08:00', '17:00'], 3: ['08:00', '17:00'], 4: ['08:00', '17:00'] } };
+    const sch = x.schedule || {};
+    let ctl = null;
+    U.sheet(`<div class="sheet-head"><div style="flex:1"><span class="eyebrow">Office</span><h3 style="margin-top:4px">${esc(isNew ? t('new_office') : t('edit_office'))}</h3></div>
+      <button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('o_name'))} *</span><input class="input" id="oName" dir="rtl" value="${esc(x.name)}" placeholder="مكتب جدة"></label>
+        <label class="field"><span>${esc(t('o_name_en'))}</span><input class="input" id="oNameEn" dir="ltr" value="${esc(x.name_en || '')}" placeholder="Jeddah office"></label></div>
+      <label class="field"><span>${esc(t('o_address'))}</span><input class="input" id="oAddr" value="${esc(x.address || '')}"></label>
+      <div class="toolbar"><div class="search" style="flex:1 1 220px;min-width:0">${U.ICONS.pin}<input class="input ltr" id="oLink" placeholder="${esc(t('s_maplink_ph'))}" aria-label="${esc(t('s_maplink'))}"></div>
+        <button class="btn ghost sm" id="oRead">${esc(t('s_read_link'))}</button><button class="btn ghost sm" id="oHere">${U.ICONS.target}${esc(t('s_here'))}</button></div>
+      <div class="map" id="oMap"><div class="fallback">${esc(t('loading'))}</div></div>
+      <div class="grid-2" style="margin-top:12px"><label class="field"><span>${esc(t('s_lat'))}</span><input class="input ltr num" id="oLat" inputmode="decimal" value="${x.lat != null ? x.lat : ''}"></label>
+        <label class="field"><span>${esc(t('s_lng'))}</span><input class="input ltr num" id="oLng" inputmode="decimal" value="${x.lng != null ? x.lng : ''}"></label></div>
+      <label class="field" style="margin-top:14px"><span>${esc(t('s_radius'))}: <b class="num" id="oRadV">${U.n(x.radius)}</b> ${esc(t('meters'))}</span>
+        <input type="range" class="range" id="oRad" min="50" max="600" step="10" value="${x.radius}"><small class="field-hint">${esc(t('s_radius_tip'))}</small></label>
+      <div class="field"><span>${esc(t('o_sched'))}</span><small class="field-hint" style="margin:-4px 0 10px">${esc(t('o_sched_d'))}</small>
+        <div class="sched">${WD_ORDER().map((d) => `<div class="srow ${sch[d] ? '' : 'off'}" data-d="${d}"><label class="check"><input type="checkbox" ${sch[d] ? 'checked' : ''}>${esc(t('wd' + d))}</label>
+          <input class="input num" type="time" value="${esc(sch[d] ? sch[d][0] : '08:00')}"><span class="faint">–</span><input class="input num" type="time" value="${esc(sch[d] ? sch[d][1] : '17:00')}"></div>`).join('')}</div></div>
+      <button class="btn block" id="oSave">${esc(t('save'))}</button>
+      ${isNew ? '' : `<button class="btn danger-ghost block" id="oDel" style="margin-top:10px">${U.ICONS.trash}${esc(t('o_del'))}</button>`}`, (el, close) => {
+      const latEl = $('#oLat', el), lngEl = $('#oLng', el), radEl = $('#oRad', el);
+      const setPos = (lat, lng, pan) => { latEl.value = Number(lat).toFixed(6); lngEl.value = Number(lng).toFixed(6); if (ctl) ctl.set(lat, lng, Number(radEl.value), pan); };
+      radEl.oninput = () => { $('#oRadV', el).textContent = U.n(radEl.value); if (ctl) ctl.radius(Number(radEl.value)); };
+      [latEl, lngEl].forEach((inp) => { inp.onchange = () => { const a = parseFloat(latEl.value), b = parseFloat(lngEl.value); if (isFinite(a) && isFinite(b)) setPos(a, b, true); }; });
+      initMap($('#oMap', el), x, (lat, lng) => setPos(lat, lng, false)).then((c) => { ctl = c; });
+      $$('.srow', el).forEach((r) => { const cb = $('input[type=checkbox]', r); cb.onchange = () => r.classList.toggle('off', !cb.checked); });
+      $('#oRead', el).onclick = async (ev) => {
+        const b = ev.currentTarget, url = $('#oLink', el).value.trim(); if (!url) return $('#oLink', el).focus();
+        U.busy(b, true);
+        try { const r = await call('admin_resolve_map', { p_url: url }); setPos(r.lat, r.lng, true); U.toast(`${r.lat}, ${r.lng}`, 'ok'); } catch (e) { fail(e); } finally { U.busy(b, false); }
+      };
+      $('#oHere', el).onclick = (ev) => {
+        const b = ev.currentTarget; U.busy(b, true);
+        navigator.geolocation.getCurrentPosition((p) => { U.busy(b, false); setPos(p.coords.latitude, p.coords.longitude, true); }, () => { U.busy(b, false); U.toast(t('e.location_required'), 'bad'); }, { enableHighAccuracy: true, timeout: 15000 });
+      };
+      $('#oSave', el).onclick = async (ev) => {
+        const schedule = {};
+        $$('.srow', el).forEach((r) => { const [cb, a, b] = $$('input', r); if (cb.checked) schedule[r.dataset.d] = [a.value, b.value]; });
+        const p = { id: isNew ? undefined : x.id, name: $('#oName', el).value.trim(), name_en: $('#oNameEn', el).value.trim(), address: $('#oAddr', el).value.trim(),
+          lat: parseFloat(latEl.value), lng: parseFloat(lngEl.value), radius: Number(radEl.value), schedule };
+        if (!isFinite(p.lat) || !isFinite(p.lng)) { p.lat = null; p.lng = null; }
+        const b = ev.currentTarget; U.busy(b, true);
+        try { await call('admin_save_office', { p }); await ensureList(true); state.ov = null; close(); U.toast(t('saved'), 'ok'); render(); }
+        catch (e) { U.busy(b, false); fail(e); }
+      };
+      const del = $('#oDel', el);
+      if (del) del.onclick = async () => {
+        if (!(await U.confirmSheet(t('o_del_q', { o: U.officeName(x) }), '', t('delete')))) return;
+        try { await call('admin_delete_office', { p_id: x.id }); await ensureList(true); state.ov = null; close(); U.toast(t('deleted'), 'ok'); render(); } catch (e) { fail(e); }
+      };
+    }, null, 'wide');
   }
 
   /* ───────── boot ───────── */
-  const A = window.UslAdmin = { state, call, fail, go, render, ensureList, dayDetail, employeeForm, avatar, head, skeleton, lightbox, $, $$, map: null, reports: null };
+  const A = window.UslAdmin = { state, call, fail, go, render, ensureList, dayDetail, employeeForm, avatar, head, skeleton, lightbox, $, $$, schedSummary, reports: null };
   document.documentElement.style.setProperty('--flip', document.documentElement.dir === 'rtl' ? 'scaleX(-1)' : 'none');
   window.addEventListener('usl:lang', () => document.documentElement.style.setProperty('--flip', document.documentElement.dir === 'rtl' ? 'scaleX(-1)' : 'none'));
   setTimeout(() => { if (state.token) showApp(); else showLogin(); }, 0);

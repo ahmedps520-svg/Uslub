@@ -28,6 +28,18 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 INSERT OR IGNORE INTO settings (id) VALUES (1);
 
+-- Office locations. Each one has its own pin, allowed radius and weekly schedule
+-- ({"0":["08:00","17:00"], …} keyed by weekday, 0 = Sunday; a missing day is a day off).
+CREATE TABLE IF NOT EXISTS offices (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL, name_en TEXT, address TEXT,
+  lat REAL NOT NULL, lng REAL NOT NULL,
+  radius INTEGER NOT NULL DEFAULT 250,
+  schedule TEXT,
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS employees (
   id TEXT PRIMARY KEY,
   code TEXT NOT NULL UNIQUE,
@@ -41,6 +53,8 @@ CREATE TABLE IF NOT EXISTS employees (
   pin_enc TEXT,                    -- AES-GCM copy (PIN_KEY secret) so HR can show it again
   shift_start TEXT NOT NULL DEFAULT '08:00',
   shift_end TEXT NOT NULL DEFAULT '17:00',
+  office_id TEXT,                  -- the office this employee checks in at (NULL = any office)
+  custom_hours INTEGER NOT NULL DEFAULT 0,  -- 1 = use shift_start/shift_end instead of the office times
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL
 );
@@ -58,6 +72,7 @@ CREATE TABLE IF NOT EXISTS attendance (
   in_distance INTEGER, out_distance INTEGER,
   edited INTEGER NOT NULL DEFAULT 0,       -- corrected by HR
   note TEXT,
+  office_id TEXT,
   UNIQUE (employee_id, work_date)
 );
 CREATE INDEX IF NOT EXISTS attendance_date_idx ON attendance (work_date);
@@ -71,7 +86,8 @@ CREATE TABLE IF NOT EXISTS punches (
   at TEXT NOT NULL,
   lat REAL, lng REAL, accuracy REAL, distance INTEGER,
   photo TEXT,
-  source TEXT NOT NULL DEFAULT 'app'       -- app | hr (manual correction)
+  source TEXT NOT NULL DEFAULT 'app',      -- app | hr (manual correction)
+  office_id TEXT
 );
 CREATE INDEX IF NOT EXISTS punches_emp_idx ON punches (employee_id, at);
 CREATE INDEX IF NOT EXISTS punches_at_idx ON punches (at);
@@ -84,7 +100,8 @@ CREATE TABLE IF NOT EXISTS geo_rejects (
   type TEXT,
   lat REAL, lng REAL, accuracy REAL, distance INTEGER,
   reason TEXT NOT NULL,                    -- out_of_range | location_weak
-  device TEXT
+  device TEXT,
+  office_id TEXT
 );
 CREATE INDEX IF NOT EXISTS geo_rejects_at_idx ON geo_rejects (at);
 
@@ -129,3 +146,5 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS login_attempts_idx ON login_attempts (ident, at);
+
+CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, at TEXT NOT NULL);

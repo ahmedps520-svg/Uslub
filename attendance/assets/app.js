@@ -24,15 +24,15 @@
     toast_in: ['تم تسجيل حضورك، يوماً موفقاً', 'You are checked in. Have a great day'],
     toast_in_late: ['تم تسجيل حضورك (متأخر)', 'You are checked in (late)'],
     toast_out: ['تم تسجيل انصرافك، شكراً لجهودك', 'You are checked out. Thank you'],
-    geo_in: ['داخل نطاق المكتب', 'Inside the office area'],
-    geo_out: ['خارج نطاق المكتب', 'Outside the office area'],
+    geo_in: ['داخل نطاق {o}', 'Inside the {o} area'],
+    geo_out: ['خارج نطاق {o}', 'Outside the {o} area'],
     geo_pending: ['جارٍ تحديد موقعك…', 'Finding your location…'],
     geo_denied: ['الموقع غير مسموح', 'Location access is off'],
     geo_error: ['تعذّر تحديد موقعك', 'Could not find your location'],
     geo_weak: ['إشارة الموقع ضعيفة', 'Weak location signal'],
     geo_unset: ['موقع المكتب لم يُحدد بعد', 'Office location not set yet'],
     geo_tap: ['اضغط للحل', 'Tap to fix'],
-    geo_dist: ['{d} من المكتب · الدقة ±{a} م', '{d} from the office · ±{a} m'],
+    geo_dist: ['{d} من {o} · الدقة ±{a} م', '{d} from {o} · ±{a} m'],
     geo_unset_s: ['سيُسجَّل موقعك مع البصمة', 'Your position is recorded with the check-in'],
     today_shift: ['دوام اليوم', "Today's hours"],
     not_yet: ['لم يُسجَّل بعد', 'Not yet'],
@@ -42,7 +42,7 @@
     weekend_today: ['اليوم إجازة أسبوعية', 'Today is a weekend day'],
     // out of range sheet
     oor_title: ['أنت خارج نطاق المكتب', 'You are outside the office area'],
-    oor_text: ['يمكن تسجيل الحضور والانصراف من داخل المكتب فقط. موقعك الحالي يبعد {d} عن المكتب، والنطاق المسموح {r} م.', 'Check-in and check-out work only inside the office. You are {d} from the office; the allowed area is {r} m.'],
+    oor_text: ['يمكن تسجيل الحضور والانصراف من داخل مكتبك فقط. موقعك الحالي يبعد {d} عن {o}، والنطاق المسموح {r} م.', 'Check-in and check-out work only inside your office. You are {d} from the {o}; the allowed area is {r} m.'],
     oor_logged: ['سُجّلت هذه المحاولة لدى الموارد البشرية.', 'This attempt was logged for HR.'],
     oor_tip: ['إذا كنت داخل المكتب فعلاً: فعّل «الموقع الدقيق»، واقترب من نافذة، ثم أعد المحاولة.', 'If you are in the office: turn on Precise Location, move near a window, and try again.'],
     weak_title: ['إشارة الموقع ضعيفة', 'Weak location signal'],
@@ -78,7 +78,8 @@
     // account
     me_info: ['بياناتي', 'My details'], me_code: ['الرقم الوظيفي', 'Employee no.'], me_dept: ['القسم', 'Department'], me_job: ['المسمى الوظيفي', 'Job title'],
     me_hours: ['ساعات الدوام', 'Working hours'], me_id: ['رقم الهوية', 'ID number'], me_prefs: ['التفضيلات', 'Preferences'],
-    me_office: ['نطاق المكتب', 'Office area'], me_office_v: ['{r} م حول المكتب', '{r} m around the office'],
+    me_office: ['المكتب', 'Office'], me_office_v: ['{o} · نطاق {r} م', '{o} · {r} m area'], me_any_office: ['أي مكتب من مكاتب الشركة', 'Any company office'],
+    me_week: ['جدول الأسبوع', 'Weekly schedule'], day_off: ['إجازة', 'Day off'],
     install_t: ['أضف التطبيق إلى الشاشة الرئيسية', 'Add the app to your home screen'],
     install_ios: ['في Safari اضغط زر المشاركة ⬆︎ ثم «إضافة إلى الشاشة الرئيسية».', 'In Safari tap Share ⬆︎, then “Add to Home Screen”.'],
     install_android: ['في Chrome اضغط القائمة ⋮ ثم «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».', 'In Chrome tap the ⋮ menu, then “Add to Home screen” or “Install app”.'],
@@ -243,26 +244,40 @@
     send(null);
   }
 
-  // Where am I relative to the office? Mirrors the server's rule (worker.js → fence).
+  // Which office am I at? The employee's own office, or the nearest when none is assigned.
+  // Mirrors the server's rule (worker.js → fence).
+  function nearestOffice() {
+    const me = state.me;
+    const cand = me.office ? [me.office] : (me.offices || []);
+    if (!cand.length || !state.pos) return cand.length ? { o: cand[0], d: null } : null;
+    const acc = state.pos.acc || 0;
+    let best = null;
+    for (const o of cand) {
+      const d = U.distanceM(o.lat, o.lng, state.pos.lat, state.pos.lng);
+      const inside = d <= o.radius + Math.min(acc, 75);
+      if (!best || (inside && !best.inside) || (inside === best.inside && d - o.radius < best.d - best.o.radius)) best = { o, d, inside };
+    }
+    return best;
+  }
   function geoInfo() {
-    const o = state.me && state.me.office;
     if (state.geo === 'unsupported') return { cls: 'bad', key: 'geo_error', ok: false, help: true };
     if (state.geo === 'denied') return { cls: 'bad', key: 'geo_denied', ok: false, help: true };
     if (!state.pos) return state.geo === 'error' ? { cls: 'bad', key: 'geo_error', ok: false, help: true } : { cls: 'warn', key: 'geo_pending', ok: false };
     const acc = Math.round(state.pos.acc || 0);
-    if (!o || o.lat == null) return { cls: 'warn', key: 'geo_unset', ok: true, sub: t('geo_unset_s') };
-    const d = U.distanceM(o.lat, o.lng, state.pos.lat, state.pos.lng);
-    const sub = t('geo_dist', { d: U.fmtDistance(d), a: U.n(acc) });
-    const inside = d <= o.radius + Math.min(acc, 75);
-    if (inside) return { cls: 'ok', key: 'geo_in', ok: true, sub, d, acc };
-    if (acc > 150 && d - acc <= o.radius) return { cls: 'warn', key: 'geo_weak', ok: false, sub, d, acc, weak: true };
-    return { cls: 'bad', key: 'geo_out', ok: false, sub, d, acc, out: true };
+    const n = nearestOffice();
+    if (!n) return { cls: 'warn', key: 'geo_unset', ok: true, sub: t('geo_unset_s') };
+    const o = n.o, d = n.d, name = U.officeName(o);
+    const sub = t('geo_dist', { d: U.fmtDistance(d), a: U.n(acc), o: name });
+    const vars = { o: name };
+    if (n.inside) return { cls: 'ok', key: 'geo_in', ok: true, sub, d, acc, o, vars };
+    if (acc > 150 && d - acc <= o.radius) return { cls: 'warn', key: 'geo_weak', ok: false, sub, d, acc, weak: true, o, vars };
+    return { cls: 'bad', key: 'geo_out', ok: false, sub, d, acc, out: true, o, vars };
   }
   function radarSvg(g) {
     // office zone in the centre; my dot placed by bearing, scaled so the zone fills half the radar
     let x = 23, y = 23;
-    const o = state.me.office;
-    if (state.pos && o && o.lat != null) {
+    const o = g && g.o;
+    if (state.pos && o) {
       const d = U.distanceM(o.lat, o.lng, state.pos.lat, state.pos.lng);
       const dy = (state.pos.lat - o.lat) * 111320, dx = (state.pos.lng - o.lng) * 111320 * Math.cos(o.lat * Math.PI / 180);
       const scale = 10 / (o.radius || 250);
@@ -279,12 +294,12 @@
     const g = geoInfo();
     const tappable = !g.ok && g.key !== 'geo_pending';
     el.className = `geo ${g.cls}${tappable ? ' tap' : ''}`;
-    el.innerHTML = `${radarSvg(g)}<div><div class="gt">${esc(t(g.key))}</div><div class="gs">${esc(g.sub || (g.help ? t('geo_tap') : ''))}</div></div>${tappable ? U.ICONS.chevron.replace('<svg', '<svg class="chev"') : ''}`;
-    el.onclick = tappable ? () => (g.help ? locationHelp() : g.out ? outOfRangeSheet({ distance: g.d, radius: state.me.office.radius }) : restartGeo()) : null;
+    el.innerHTML = `${radarSvg(g)}<div><div class="gt">${esc(t(g.key, g.vars))}</div><div class="gs">${esc(g.sub || (g.help ? t('geo_tap') : ''))}</div></div>${tappable ? U.ICONS.chevron.replace('<svg', '<svg class="chev"') : ''}`;
+    el.onclick = tappable ? () => (g.help ? locationHelp() : g.out ? outOfRangeSheet({ distance: g.d, radius: g.o.radius, office_name: g.o.name, office_name_en: g.o.name_en }) : restartGeo()) : null;
     const btn = $('#punchBtn');
     if (btn && !btn.classList.contains('loading') && !btn.classList.contains('success')) {
       btn.classList.toggle('locked', !g.ok);
-      $('.hint', btn).textContent = g.ok ? t('punch_hint') : g.out ? t('punch_locked') : t(g.key);
+      $('.hint', btn).textContent = g.ok ? t('punch_hint') : g.out ? t('punch_locked') : t(g.key, g.vars);
     }
   }
 
@@ -315,7 +330,7 @@
         <div style="width:54px;height:54px;border-radius:14px;background:var(--bad-soft);color:var(--bad);display:grid;place-items:center;flex:none">${U.ICONS.building.replace('<svg', '<svg style="width:26px;height:26px"')}</div>
         <div><div style="font-size:22px;font-weight:600" class="num">${esc(U.fmtDistance(d.distance))}</div><div class="muted small">${esc(t('acc_line', { a: U.n(d.accuracy != null ? d.accuracy : state.pos ? Math.round(state.pos.acc) : 0) }))}</div></div>
       </div>
-      <p style="margin-bottom:10px">${esc(weak ? U.errorText({ code: 'location_weak', data: d }) : t('oor_text', { d: U.fmtDistance(d.distance), r: U.n(d.radius) }))}</p>
+      <p style="margin-bottom:10px">${esc(weak ? U.errorText({ code: 'location_weak', data: d }) : t('oor_text', { d: U.fmtDistance(d.distance), r: U.n(d.radius), o: (I.lang === 'en' && d.office_name_en) || d.office_name || '' }))}</p>
       ${logged ? `<p class="muted small" style="margin-bottom:10px">${esc(t('oor_logged'))}</p>` : ''}
       <p class="muted small" style="margin-bottom:18px">${esc(t('oor_tip'))}</p>
       <button class="btn block" id="oorRetry">${esc(t('retry'))}</button>`, (el, close) => {
@@ -349,13 +364,15 @@
     try { await loadMe(); render(); } catch (e) { if (e.code === 'unauthorized') return signOut(true); U.toast(U.errorText(e), 'bad'); }
   }
 
+  // A day off by this employee's weekly schedule (office schedule, or company weekend).
+  const isOff = (date) => { const w = state.me.week; return w ? !w[U.weekdayOf(date)] : (state.me.weekend_days || []).includes(U.weekdayOf(date)); };
   const punchState = () => (state.me.today && state.me.today.last_in ? 'out' : 'in');
   const workedMs = (td, n) => (td ? Number(td.worked_minutes || 0) * 60000 + (td.last_in ? Math.max(0, n - new Date(td.last_in)) : 0) : 0);
   function dayClass(date, rec) {
     const me = state.me;
     if (rec && rec.check_in) return rec.status === 'late' ? 'late' : 'present';
     if ((me.excuses || []).some((x) => x.status === 'approved' && x.date_from <= date && x.date_to >= date)) return 'excused';
-    if ((me.weekend_days || []).includes(U.weekdayOf(date))) return 'off';
+    if (isOff(date)) return 'off';
     if (date >= me.today_date) return '';
     return date >= (me.employee.created_at || '').slice(0, 10) ? 'absent' : '';
   }
@@ -367,7 +384,8 @@
     const firstName = U.displayName(e).split(' ')[0];
     const lbl = ps === 'out' ? t('do_out') : td.check_in ? t('do_in_again') : t('do_in');
     const prints = me.today_punches || [];
-    const isWeekend = (me.weekend_days || []).includes(U.weekdayOf(me.today_date));
+    const isWeekend = isOff(me.today_date);
+    const todaySched = (me.week || {})[U.weekdayOf(me.today_date)];
     const status = td.check_in ? U.pill(td.status) : isWeekend ? U.pill('off') : `<span class="pill">${esc(t('not_yet'))}</span>`;
     const map = Object.fromEntries((me.history || []).map((h) => [h.work_date, h]));
     let week = '';
@@ -398,7 +416,7 @@
         </div>
       </section>
       <section class="card"><div class="shift-row"><div class="ico">${U.ICONS.clock}</div>
-        <div style="flex:1"><div class="bold">${esc(t('today_shift'))}</div><div class="muted small num" dir="ltr" style="text-align:start">${esc(e.shift_start)} – ${esc(e.shift_end)}</div></div>${status}</div></section>
+        <div style="flex:1"><div class="bold">${esc(t('today_shift'))}</div><div class="muted small num">${todaySched ? `<span dir="ltr">${esc(todaySched[0])} – ${esc(todaySched[1])}</span>` : esc(t('day_off'))}${me.office ? ' · ' + esc(U.officeName(me.office)) : ''}</div></div>${status}</div></section>
       ${prints.length ? `<div class="section-title"><h2>${esc(t('today_prints'))}</h2></div>
       <section class="card"><div class="timeline">${prints.map((p, i) => `<div class="tl ${p.type}" style="animation-delay:${i * 50}ms"><b>${esc(t(p.type === 'in' ? 'in_word' : 'out_word'))}</b>
         <span class="num">${U.fmtTime(p.at, me.timezone)}</span><span class="meta">${p.source === 'hr' ? esc(t('by_hr')) : p.distance != null ? esc(U.fmtDistance(p.distance)) : ''}</span></div>`).join('')}</div></section>` : ''}
@@ -582,7 +600,7 @@
     for (let k = 1; k <= r.days; k++) {
       const date = `${state.month}-${String(k).padStart(2, '0')}`;
       const rec = by[date];
-      let cls = date > me.today_date ? 'future' : rec && rec.check_in ? (rec.status === 'late' ? 'late' : 'present') : excusedOn(date) ? 'excused' : (me.weekend_days || []).includes(U.weekdayOf(date)) ? 'off' : date < me.today_date && date >= (me.employee.created_at || '').slice(0, 10) ? 'absent' : '';
+      let cls = date > me.today_date ? 'future' : rec && rec.check_in ? (rec.status === 'late' ? 'late' : 'present') : excusedOn(date) ? 'excused' : isOff(date) ? 'off' : date < me.today_date && date >= (me.employee.created_at || '').slice(0, 10) ? 'absent' : '';
       if (cls === 'excused') excused++;
       cells += `<button class="c ${cls} ${rec ? 'has' : ''} ${date === me.today_date ? 'today' : ''} num" data-date="${date}">${k}${rec && rec.edited ? '<i></i>' : ''}</button>`;
     }
@@ -699,8 +717,10 @@
         <div class="kv"><span class="k">${esc(t('me_code'))}</span><span class="v num">${esc(e.code)}</span></div>
         <div class="kv"><span class="k">${esc(t('me_id'))}</span><span class="v num ltr">${esc(e.national_id || '—')}</span></div>
         ${e.department ? `<div class="kv"><span class="k">${esc(t('me_dept'))}</span><span class="v">${esc(e.department)}</span></div>` : ''}
-        <div class="kv"><span class="k">${esc(t('me_hours'))}</span><span class="v num" dir="ltr">${esc(e.shift_start)} – ${esc(e.shift_end)}</span></div>
-        ${o && o.lat != null ? `<div class="kv"><span class="k">${esc(t('me_office'))}</span><span class="v">${esc(t('me_office_v', { r: U.n(o.radius) }))}</span></div>` : ''}
+        <div class="kv"><span class="k">${esc(t('me_office'))}</span><span class="v">${o ? esc(t('me_office_v', { o: U.officeName(o), r: U.n(o.radius) })) : esc(t('me_any_office'))}</span></div>
+      </section>
+      <section class="card"><div class="card-head"><h3 class="cap">${esc(t('me_week'))}</h3></div>
+        ${weekRows()}
       </section>
       <section class="card"><div class="card-head"><h3 class="cap">${esc(t('me_prefs'))}</h3></div>
         <div class="set-row"><span>${esc(t('language'))}</span>${I.switchHtml()}</div>
@@ -709,6 +729,12 @@
         <div class="muted tiny">${esc(t(ios ? 'install_ios' : 'install_android'))}</div></div>${installEvt ? `<button class="btn sm" id="installBtn">${esc(t('install_btn'))}</button>` : ''}</div></section>`}
       <button class="btn danger-ghost block" id="signOut" style="margin-top:18px">${U.ICONS.logout}${esc(t('sign_out'))}</button>
       <p class="center tiny faint" style="margin-top:18px">${esc(t('company_full'))}</p>`;
+  }
+  function weekRows() {
+    const w = state.me.week || {};
+    const order = I.lang === 'en' ? [0, 1, 2, 3, 4, 5, 6] : [6, 0, 1, 2, 3, 4, 5];
+    return order.map((d) => `<div class="kv"><span class="k">${esc(new Date(Date.UTC(2026, 0, 4 + d, 12)).toLocaleDateString(I.locale, { weekday: 'long', timeZone: 'UTC' }))}</span>
+      <span class="v num">${w[d] ? `<span dir="ltr">${esc(w[d][0])} – ${esc(w[d][1])}</span>` : `<span class="faint">${esc(t('day_off'))}</span>`}</span></div>`).join('');
   }
   function mountMe() {
     $('#signOut').onclick = async () => { if (await U.confirmSheet(t('signout_q'), '', t('sign_out'))) signOut(); };

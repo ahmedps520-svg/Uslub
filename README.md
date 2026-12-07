@@ -157,3 +157,8 @@ The company's attendance and HR system lives beside this site:
 - Employees: `/attendance/`. Check in and out with a selfie, accepted only inside the office area.
 - HR dashboard: `/attendance/admin.html`
 - Server: `worker/` (Cloudflare Worker + D1). Tests: `tests/`. Details: [attendance/README.md](attendance/README.md).
+
+## Uslub ecosystem
+- `hub/`: ecosystem hub, linking everything ([/hub/](https://ahmedps520-svg.github.io/Uslub/hub/))
+- `attendance/` + `worker/`: attendance app and HR dashboard (see `attendance/README.md`)
+- `brain/`: Uslub Brain, Claude's persistent memory for the CEO (remote MCP server + dashboard; see `brain/README.md`)

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-t="h_title">منظومة أسلوب العمران</title>
+  <meta name="description" content="Uslub Al-Umran digital ecosystem: website, attendance app, HR dashboard and Uslub Brain.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f6f5f1">
+  <link rel="icon" href="../attendance/assets/brand/mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../attendance/assets/brand/icon-180.png">
+  <script>try{var t=localStorage.getItem('usl.theme');if(t)document.documentElement.setAttribute('data-theme',t);if(localStorage.getItem('usl.lang')==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../attendance/assets/style.css">
+  <link rel="stylesheet" href="hub.css">
+</head>
+<body>
+  <header class="topbar"><div class="wrap">
+    <a href="../" id="mk" aria-label="Uslub Al-Umran"></a>
+    <div><b data-t="company">أسلوب العمران</b><small data-t="h_sub">المنظومة الرقمية</small></div>
+    <span class="spacer"></span><span id="themeSeg"></span>
+    <div class="lang-switch" role="group" aria-label="Language"><button type="button" data-lang="ar" lang="ar">ع</button><button type="button" data-lang="en" lang="en">EN</button></div>
+  </div></header>
+
+  <section class="hero">
+    <div class="bp" aria-hidden="true"><svg viewBox="0 0 720 360" fill="none" stroke="currentColor" stroke-width="1.2">
+      <path class="draw" d="M20 330 H700"/><path class="draw" d="M60 330 V170 H250 V330 M250 330 V110 H420 V330 M420 330 V200 H600 V330"/>
+      <path class="draw" d="M90 200 H220 M90 230 H220 M90 260 H220 M90 290 H220 M280 140 H390 M280 170 H390 M280 200 H390 M280 230 H390 M280 260 H390 M280 290 H390 M450 230 H570 M450 260 H570 M450 290 H570" stroke-dasharray="3 5"/>
+      <circle class="draw" cx="335" cy="70" r="26"/><path class="draw" d="M335 30 V110 M295 70 H375" stroke-dasharray="2 4"/>
+      <path class="draw" d="M60 350 V342 M600 350 V342 M60 346 H600"/><path class="draw" d="M640 330 V60 M632 60 H648 M632 330 H648"/></svg></div>
+    <div class="wrap">
+      <span class="eyebrow">Uslub Al-Umran · Digital ecosystem</span>
+      <h1 data-t="h_h">منظومة واحدة، <em>بدقّة هندسية.</em></h1>
+      <p data-t="h_lead">نقطة الدخول إلى أنظمة أسلوب العمران: الموقع الرسمي، تطبيق الحضور للموظفين، لوحة الموارد البشرية، وعقل أسلوب — الذاكرة الدائمة التي يبدأ بها Claude كل محادثة.</p>
+      <div class="rule2"></div>
+    </div>
+  </section>
+
+  <section class="sec"><div class="wrap">
+    <div class="sec-head rv"><div><span class="eyebrow">Systems · 04</span><h2 data-t="h_sys">الأنظمة</h2></div><p data-t="h_sys_p">كل نظام بتصميم واحد ولغة واحدة: عربي أولاً مع الإنجليزية، فاتح وداكن، ويعمل بامتياز على الجوال.</p></div>
+    <div class="sys" id="sys"></div>
+  </div></section>
+
+  <section class="sec"><div class="wrap">
+    <div class="sec-head rv"><div><span class="eyebrow">How it fits together</span><h2 data-t="h_fit">كيف تترابط</h2></div><p data-t="h_fit_p">ثلاثة مسارات مستقلة، كل منها بقاعدة بيانات خاصة على حساب Cloudflare الخاص بالشركة.</p></div>
+    <div class="lanes rv" id="lanes"></div>
+  </div></section>
+
+  <section class="sec"><div class="wrap">
+    <div class="sec-head rv"><div><span class="eyebrow">Company</span><h2 data-t="h_co">الشركة</h2></div></div>
+    <div class="facts rv" id="facts"></div>
+  </div></section>
+
+  <footer class="foot2"><div class="wrap"><span data-t="h_copy">© شركة أسلوب العمران للاستشارات الهندسية</span>
+    <span class="ltr">CR 7003874224 · VAT 311990365400003 · SCE 5110005140</span></div></footer>
+
+  <script src="../attendance/assets/i18n.js"></script>
+  <script src="../attendance/assets/core.js"></script>
+  <script>
+  (function () {
+    const t = I18N.t, esc = U.esc;
+    const BRAIN_API = 'https://uslub-brain.uslub.workers.dev', ATT_API = 'https://uslub-api.uslub.workers.dev';
+    I18N.add({
+      h_title: ['منظومة أسلوب العمران', 'Uslub Al-Umran · Ecosystem'], h_sub: ['المنظومة الرقمية', 'Digital ecosystem'],
+      h_h: ['منظومة واحدة، بدقّة هندسية.', 'One ecosystem, engineered with precision.'],
+      h_lead: ['نقطة الدخول إلى أنظمة أسلوب العمران: الموقع الرسمي، تطبيق الحضور للموظفين، لوحة الموارد البشرية، وعقل أسلوب — الذاكرة الدائمة التي يبدأ بها Claude كل محادثة.',
+        'The entry point to every Uslub Al-Umran system: the public website, the employee attendance app, the HR dashboard, and Uslub Brain, the permanent memory Claude starts every chat with.'],
+      h_sys: ['الأنظمة', 'Systems'], h_sys_p: ['كل نظام بتصميم واحد ولغة واحدة: عربي أولاً مع الإنجليزية، فاتح وداكن، ويعمل بامتياز على الجوال.', 'One design language across every system: Arabic first with English, light and dark, and excellent on phones.'],
+      h_fit: ['كيف تترابط', 'How it fits together'], h_fit_p: ['ثلاثة مسارات مستقلة، كل منها بقاعدة بيانات خاصة على حساب Cloudflare الخاص بالشركة.', 'Three independent tracks, each with its own database on the company’s own Cloudflare account.'],
+      h_co: ['الشركة', 'Company'], h_copy: ['© شركة أسلوب العمران للاستشارات الهندسية', '© Uslub Al-Umran Engineering Consultancy'],
+      open: ['فتح', 'Open'], live_on: ['يعمل', 'Online'], live_off: ['غير متاح الآن', 'Unreachable'], live_wait: ['يتحقق…', 'Checking…'],
+      for_public: ['للعملاء والعموم', 'Clients & public'], for_staff: ['للموظفين', 'Employees'], for_hr: ['للموارد البشرية', 'HR'], for_ceo: ['للرئيس التنفيذي و Claude', 'CEO & Claude'],
+      s1_t: ['الموقع الرسمي', 'Company website'], s1_p: ['واجهة الشركة: الخدمات، المنهجية، الاعتمادات، الفروع والتواصل — مع المساعدة الذكية «المهندسة شذى».', 'The company’s public face: services, approach, licences, offices and contact, with the “Engineer Shatha” AI assistant.'],
+      s1_l: ['سبع خدمات هندسية ومسار المشروع|فرعا جدة ومكة|عربي وإنجليزي', 'Seven engineering services and the project route|Jeddah and Makkah offices|Arabic and English'],
+      s2_t: ['تطبيق الحضور', 'Attendance app'], s2_p: ['تسجيل الحضور والانصراف بصورة سيلفي وموقع داخل نطاق المكتب، مع السجل الشهري والأعذار الطبية.', 'Check in and out with a selfie and GPS inside the office area, plus the monthly log and sick-leave excuses.'],
+      s2_l: ['يُثبّت على الجوال كتطبيق (PWA)|سياج جغرافي لكل فرع|رفع الأعذار كملف PDF', 'Installs on the phone (PWA)|Geofence per office|Excuses uploaded as one PDF'],
+      s3_t: ['لوحة الموارد البشرية', 'HR dashboard'], s3_p: ['متابعة الحضور اليومي، الموظفون، التقارير وملف الرواتب، اعتماد الأعذار، والإعدادات لكل فرع.', 'Daily attendance, employees, reports and the payroll file, excuse approvals, and settings per office.'],
+      s3_l: ['تقارير Excel وطباعة|سجل الصور والمحاولات المرفوضة|ملخص يومي بالبريد', 'Excel and print reports|Photo log and refused attempts|Daily email summary'],
+      s4_t: ['عقل أسلوب', 'Uslub Brain'], s4_p: ['الذاكرة الدائمة لـ Claude: كل محادثة جديدة تبدأ وهو يعرف الرئيس التنفيذي والشركة والتواقيع وجهات الاتصال — ويحفظ الجديد بأوامر مثل «احفظ» و«ثبّت».',
+        'Claude’s permanent memory: every new chat starts knowing the CEO, the company, signatures and contacts, and saves new things with commands like “remember” and “pin”.'],
+      s4_l: ['موصل MCP لـ claude.ai والكمبيوتر والجوال|لوحة لعرض الذاكرة وتعديلها|خاص ومحمي — لا شيء منه على الموقع العام', 'MCP connector for claude.ai, desktop and mobile|Dashboard to view and edit the memory|Private and protected: nothing on the public site'],
+      s4_guide: ['طريقة الربط', 'How to connect'],
+      l1: ['العملاء', 'Clients'], l1s: ['التعريف والتواصل', 'Discover & contact'], l2: ['الحضور', 'Attendance'], l2s: ['الموظفون والموارد البشرية', 'Employees & HR'], l3: ['الذاكرة', 'Memory'], l3s: ['الرئيس التنفيذي و Claude', 'CEO & Claude'],
+      n_visitor: ['زائر', 'Visitor'], n_site: ['الموقع الرسمي', 'Website'], n_shatha: ['المهندسة شذى', 'Engineer Shatha'], n_wa: ['واتساب / اتصال', 'WhatsApp / call'],
+      n_emp: ['جوال الموظف', 'Employee phone'], n_api: ['خادم الحضور · D1', 'Attendance API · D1'], n_hr: ['لوحة الموارد البشرية', 'HR dashboard'],
+      n_claude: ['Claude (ويب · كمبيوتر · جوال)', 'Claude (web · desktop · mobile)'], n_brain: ['عقل أسلوب · MCP · D1', 'Uslub Brain · MCP · D1'], n_bdash: ['لوحة العقل', 'Brain dashboard'],
+      f_jed: ['فرع جدة', 'Jeddah office'], f_jed_a: ['حي الروضة، شارع الأمير سعود الفيصل، 4451', 'Al-Rawdah, Prince Saud Al-Faisal St, 4451'], f_jed_h: ['الأحد – الخميس 11:00 – 17:30', 'Sun – Thu 11:00 – 17:30'],
+      f_mak: ['فرع مكة المكرمة', 'Makkah office'], f_mak_a: ['حي العوالي، تقاطع شارع إبراهيم الجفالي مع شارع الشيخ محمد بن مانع', 'Al-Awali, corner of Ibrahim Al-Juffali St and Sheikh Mohammed bin Manea St'],
+      f_mak_h: ['السبت – الأربعاء 8:30 – 18:00 · الخميس 8:00 – 14:00', 'Sat – Wed 8:30 – 18:00 · Thu 8:00 – 14:00'], f_on: ['تواصل', 'Online'],
+    });
+    const ART = {
+      site: '<svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="10" y="18" width="76" height="56" rx="4"/><path d="M10 30H86M20 42H52M20 50H46M20 58H40"/><rect x="58" y="40" width="20" height="24"/><path d="M38 86H58M48 74V86"/></svg>',
+      app: '<svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="30" y="8" width="36" height="80" rx="7"/><circle cx="48" cy="40" r="12"/><path d="M48 22V28M48 52V58M30 40H36M60 40H66" stroke-dasharray="2 3"/><path d="M42 40l4 4 8-8"/><path d="M42 78H54"/></svg>',
+      hr: '<svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="8" y="14" width="80" height="62" rx="4"/><path d="M8 28H88M24 66V50M36 66V42M48 66V54M60 66V38M72 66V46"/><path d="M18 21H30"/></svg>',
+      brain: '<svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="48" cy="48" r="34"/><circle cx="48" cy="48" r="20" stroke-dasharray="3 4"/><circle cx="48" cy="48" r="5"/><path d="M48 8V22M48 74V88M8 48H22M74 48H88M20 20l10 10M66 66l10 10M76 20 66 30M30 66 20 76"/></svg>',
+    };
+    const btn = (href, label, cls) => `<a class="btn ${cls || 'sm'}" href="${href}">${esc(label)}</a>`;
+    const live = (id) => `<span class="live" id="${id}"><i></i><span>${esc(t('live_wait'))}</span></span>`;
+    function draw() {
+      document.getElementById('mk').innerHTML = U.MARK;
+      document.getElementById('themeSeg').innerHTML = U.theme.seg();
+      const cards = [
+        { code: 'W·01', k: 's1', who: 'for_public', art: 'site', url: '../', acts: btn('../', t('open')), shown: 'ahmedps520-svg.github.io/Uslub/' },
+        { code: 'A·02', k: 's2', who: 'for_staff', art: 'app', url: '../attendance/', acts: btn('../attendance/', t('open')), live: 'lvAtt', shown: '/Uslub/attendance/' },
+        { code: 'H·03', k: 's3', who: 'for_hr', art: 'hr', url: '../attendance/admin.html', acts: btn('../attendance/admin.html', t('open')), live: 'lvAtt2', shown: '/Uslub/attendance/admin.html' },
+        { code: 'B·04', k: 's4', who: 'for_ceo', art: 'brain', url: '../brain/', acts: btn('../brain/', t('open'), 'gold sm') + btn('../brain/connect.html', t('s4_guide'), 'ghost sm'), live: 'lvBrain', shown: '/Uslub/brain/', feature: true },
+      ];
+      document.getElementById('sys').innerHTML = cards.map((c) => `<article class="sc rv ${c.feature ? 'feature' : ''}"><span class="art" aria-hidden="true">${ART[c.art]}</span>
+        <span class="code">${c.code}</span><h3>${esc(t(c.k + '_t'))}</h3><div class="who"><span class="pill gold plain">${esc(t(c.who))}</span>${c.live ? live(c.live) : ''}</div>
+        <p>${esc(t(c.k + '_p'))}</p><ul>${t(c.k + '_l').split('|').map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+        <div class="acts">${c.acts}</div><span class="url">${esc(c.shown)}</span></article>`).join('');
+      const n = (k, cls) => `<span class="node ${cls || ''}">${esc(t(k))}</span>`, w = (both) => `<span class="wire ${both ? 'both' : ''}"></span>`;
+      document.getElementById('lanes').innerHTML = [
+        ['l1', 'l1s', n('n_visitor') + w() + n('n_site', 'd') + w(true) + n('n_shatha', 'g') + w() + n('n_wa')],
+        ['l2', 'l2s', n('n_emp') + w() + n('n_api', 'd') + w(true) + n('n_hr', 'g')],
+        ['l3', 'l3s', n('n_claude') + w(true) + n('n_brain', 'd') + w(true) + n('n_bdash', 'g')],
+      ].map(([a, b, f]) => `<div class="lane"><div class="lt">${esc(t(a))}<small>${esc(t(b))}</small></div><div class="flow">${f}</div></div>`).join('');
+      document.getElementById('facts').innerHTML = `
+        <div class="fact"><span class="eyebrow">Jeddah</span><b>${esc(t('f_jed'))}</b><p>${esc(t('f_jed_a'))}</p><p class="muted small">${esc(t('f_jed_h'))}</p>
+          <a class="ln" href="tel:+966599997373">059 999 7373</a><a class="ln" href="tel:+966556559209">055 655 9209</a></div>
+        <div class="fact"><span class="eyebrow">Makkah</span><b>${esc(t('f_mak'))}</b><p>${esc(t('f_mak_a'))}</p><p class="muted small">${esc(t('f_mak_h'))}</p>
+          <a class="ln" href="tel:+966125506117">012 550 6117</a><a class="ln" href="tel:+966125506118">012 550 6118</a></div>
+        <div class="fact"><span class="eyebrow">Online</span><b>${esc(t('f_on'))}</b><a class="ln" href="mailto:info@uslub-sa.com">info@uslub-sa.com</a>
+          <a class="ln" href="https://www.instagram.com/uslub.alomran/" target="_blank" rel="noopener">@uslub.alomran</a><span class="ln muted small">uslub-sa.com</span></div>`;
+      I18N.apply();
+      reveal();
+      ping();
+    }
+    function reveal() {
+      const els = document.querySelectorAll('.rv:not(.in)');
+      if (!('IntersectionObserver' in window)) return els.forEach((e) => e.classList.add('in'));
+      const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+      els.forEach((e) => io.observe(e));
+    }
+    const up = {};
+    async function check(url) {
+      if (url in up) return up[url];
+      up[url] = fetch(url + '/health', { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false);
+      return up[url];
+    }
+    function setLive(id, ok) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.className = 'live ' + (ok ? 'on' : 'off');
+      el.querySelector('span').textContent = t(ok ? 'live_on' : 'live_off');
+    }
+    function ping() {
+      check(ATT_API).then((ok) => { setLive('lvAtt', ok); setLive('lvAtt2', ok); });
+      check(BRAIN_API).then((ok) => setLive('lvBrain', ok));
+    }
+    draw();
+    window.addEventListener('usl:lang', draw);
+  })();
+  </script>
+</body>
+</html>

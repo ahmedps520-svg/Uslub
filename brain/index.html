@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-t="b_title">أسلوب العمران · العقل</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f6f5f1">
+  <link rel="icon" href="../attendance/assets/brand/mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../attendance/assets/brand/icon-180.png">
+  <script>try{var t=localStorage.getItem('usl.theme');if(t)document.documentElement.setAttribute('data-theme',t);if(localStorage.getItem('usl.lang')==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../attendance/assets/style.css">
+  <link rel="stylesheet" href="../attendance/assets/admin.css">
+  <link rel="stylesheet" href="assets/brain.css">
+</head>
+<body>
+  <!-- Sign in / first set-up -->
+  <section id="bLogin" class="a-auth hidden">
+    <div class="art">
+      <div class="lines" aria-hidden="true"><svg viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="1">
+        <circle cx="300" cy="330" r="150"/><circle cx="300" cy="330" r="96" stroke-dasharray="4 5"/><circle cx="300" cy="330" r="40"/>
+        <path d="M300 120 V540 M90 330 H510" stroke-dasharray="3 6"/><path d="M194 224 L406 436 M406 224 L194 436" stroke-dasharray="2 7"/>
+        <rect x="120" y="610" width="360" height="90"/><path d="M120 655 H480 M240 610 V700 M360 610 V700"/><path d="M120 730 V742 M480 730 V742 M120 736 H480"/></svg></div>
+      <span id="artMark"></span>
+      <span class="eyebrow" style="margin-top:28px">Uslub Brain</span>
+      <h2 data-t="b_art_h">ذاكرة دائمة، <em>تبدأ بها كل محادثة.</em></h2>
+      <p data-t="b_art_p">كل ما يعرفه Claude عنك وعن الشركة في مكان واحد: الملف الشخصي، التواقيع، جهات الاتصال، الملاحظات والمهام.</p>
+    </div>
+    <div class="form-side">
+      <div class="top"><span class="eyebrow">Uslub Al-Umran</span>
+        <div class="lang-switch" role="group" aria-label="Language"><button type="button" data-lang="ar" lang="ar">ع</button><button type="button" data-lang="en" lang="en">EN</button></div></div>
+      <form class="form-box" id="bLoginForm" novalidate>
+        <span id="formMark"></span>
+        <span class="eyebrow">Brain Dashboard</span>
+        <h1 style="margin-top:8px" data-t="b_login_h">لوحة العقل</h1>
+        <p class="lead" data-t="b_login_lead">سجّل الدخول لعرض ذاكرتك وتعديلها</p>
+        <div id="setupFields" class="hidden">
+          <div class="note"><span id="setupIco"></span><span data-t="b_setup_note">أول دخول (أو نسيت كلمة المرور): الصق رابط الموصل السري الذي استلمته، ثم اختر كلمة مرور جديدة.</span></div>
+          <label class="field"><span data-t="b_key">رابط الموصل السري</span><input class="input ltr" id="bKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://uslub-brain…/mcp/…"></label>
+        </div>
+        <label class="field"><span id="passLabel" data-t="b_pass">كلمة المرور</span><input class="input ltr" id="bPass" type="password" autocomplete="current-password" required></label>
+        <button class="btn block" id="bLoginBtn" type="submit" data-t="sign_in">تسجيل الدخول</button>
+        <div class="row" style="justify-content:space-between;margin-top:16px">
+          <button type="button" class="link-btn small" id="bMode" data-t="b_first_time">أول دخول أو نسيت كلمة المرور؟</button>
+          <a class="small" href="../hub/" data-t="b_hub">منظومة أسلوب</a>
+        </div>
+      </form>
+      <p class="tiny faint center" data-t="company_full">شركة أسلوب العمران للاستشارات الهندسية</p>
+    </div>
+  </section>
+
+  <!-- Dashboard -->
+  <div id="bApp" class="layout hidden">
+    <aside class="side">
+      <div class="brand"><span id="sideMark"></span><div><b data-t="company">أسلوب العمران</b><small data-t="b_brain">العقل · ذاكرة Claude</small></div></div>
+      <nav class="nav" id="nav"></nav>
+      <div class="foot">
+        <div class="row"><span class="small muted" data-t="language">اللغة</span><div class="lang-switch" role="group" aria-label="Language"><button type="button" data-lang="ar" lang="ar">ع</button><button type="button" data-lang="en" lang="en">EN</button></div></div>
+        <a class="btn ghost sm block" href="../hub/" data-t="b_hub">منظومة أسلوب</a>
+      </div>
+    </aside>
+    <div style="min-width:0">
+      <header class="mtop"><span id="topMark"></span><b data-t="b_brain_short">العقل</b><span class="spacer"></span>
+        <div class="lang-switch" role="group" aria-label="Language"><button type="button" data-lang="ar" lang="ar">ع</button><button type="button" data-lang="en" lang="en">EN</button></div></header>
+      <main class="main"><div class="page" id="page"></div></main>
+    </div>
+    <nav class="mnav" id="mnav"></nav>
+  </div>
+
+  <script src="../attendance/assets/i18n.js"></script>
+  <script src="../attendance/assets/core.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/guide.js"></script>
+  <script src="assets/brain.js"></script>
+</body>
+</html>

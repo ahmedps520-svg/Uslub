@@ -1,0 +1,129 @@
+name: iPhone app
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'full = build+upload+TestFlight · distribute = publish an uploaded build · status = list builds on App Store Connect'
+        type: choice
+        options: [full, distribute, status]
+        default: full
+      build:
+        description: 'Build number (for mode=distribute)'
+        required: false
+  push:
+    branches: [ main ]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  schedule:
+    - cron: '17 3 1 * *'   # monthly fresh build — TestFlight builds expire after 90 days
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uslub-ios-app
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      REVIEW_DEMO_ID: ${{ secrets.REVIEW_DEMO_ID }}
+      REVIEW_DEMO_PIN: ${{ secrets.REVIEW_DEMO_PIN }}
+      MODE: ${{ inputs.mode || 'full' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: App Store Connect only (status / distribute an uploaded build)
+        if: env.MODE != 'full'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'pyjwt[crypto]' requests
+          if [ "$MODE" = status ]; then "$RUNNER_TEMP/venv/bin/python" .github/scripts/asc.py status
+          else "$RUNNER_TEMP/venv/bin/python" .github/scripts/asc.py distribute "${{ inputs.build }}"; fi
+
+      - name: Use the newest Xcode (Apple requires the iOS 26 SDK or later)
+        if: env.MODE == 'full'
+        run: |
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK: $SDK"
+          if [ "${SDK%%.*}" -lt 26 ]; then echo "::error::This runner's newest Xcode has iOS SDK $SDK; Apple requires 26 or later."; exit 1; fi
+
+      - name: Generate Xcode project
+        if: env.MODE == 'full'
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Compile check (no signing needed)
+        if: env.MODE == 'full'
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild -project Uslub.xcodeproj -scheme Uslub -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -n 40
+
+      - name: Are the Apple secrets set?
+        id: apple
+        if: env.MODE == 'full'
+        run: |
+          if [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_P8" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "### iPhone app compiled ✓" >> "$GITHUB_STEP_SUMMARY"
+            echo "Add the App Store Connect secrets (see ios/README.md) to sign, upload and publish on TestFlight." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Prepare App Store Connect (bundle ID, app record)
+        if: steps.apple.outputs.ready == 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'pyjwt[crypto]' requests
+          "$RUNNER_TEMP/venv/bin/python" .github/scripts/asc.py prepare
+
+      - name: Archive, sign and upload to App Store Connect
+        if: steps.apple.outputs.ready == 'true'
+        run: |
+          set -o pipefail
+          BUILD=$(( GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT ))
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          KEY="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project ios/Uslub.xcodeproj -scheme Uslub -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Uslub.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD" \
+            "${AUTH[@]}" archive | tail -n 40
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Uslub.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            "${AUTH[@]}" | tail -n 40
+          rm -f "$KEY"
+
+      - name: Publish on TestFlight (public link + beta review)
+        if: steps.apple.outputs.ready == 'true'
+        run: '"$RUNNER_TEMP/venv/bin/python" .github/scripts/asc.py distribute "$BUILD"'

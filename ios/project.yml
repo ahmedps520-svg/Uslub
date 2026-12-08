@@ -1,0 +1,51 @@
+name: Uslub
+options:
+  bundleIdPrefix: com.uslubsa
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: ar
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Uslub:
+    type: application
+    platform: iOS
+    sources:
+      - Uslub
+    scheme: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.uslubsa.attendance
+        PRODUCT_NAME: Uslub
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_BITCODE: NO
+    info:
+      path: Uslub/Info.plist
+      properties:
+        CFBundleDisplayName: أسلوب العمران
+        CFBundleName: Uslub
+        CFBundleIconName: AppIcon
+        CFBundleDevelopmentRegion: ar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [ar, en]
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: Paper
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSLocationWhenInUseUsageDescription: "يستخدم التطبيق موقعك لحظة تسجيل الحضور والانصراف فقط، للتأكد من وجودك داخل مقر العمل."
+        NSLocationTemporaryUsageDescriptionDictionary:
+          CheckIn: "يحتاج تسجيل الحضور موقعك الدقيق للتأكد من وجودك داخل نطاق المكتب."
+        NSCameraUsageDescription: "تُستخدم الكاميرا لالتقاط صورة سيلفي عند تسجيل الحضور، ولتصوير التقارير الطبية."
+        NSPhotoLibraryUsageDescription: "لاختيار صورة مستند (مثل التقرير الطبي) من ألبوم الصور."
+        NSFaceIDUsageDescription: "لتسجيل الدخول بسرعة باستخدام Face ID بدلاً من كتابة رقم الهوية والرمز السري."

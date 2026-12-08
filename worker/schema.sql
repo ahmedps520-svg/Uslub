@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS employees (
   shift_end TEXT NOT NULL DEFAULT '17:00',
   office_id TEXT,                  -- the office this employee checks in at (NULL = any office)
   custom_hours INTEGER NOT NULL DEFAULT 0,  -- 1 = use shift_start/shift_end instead of the office times
+  geofence_exempt INTEGER NOT NULL DEFAULT 0, -- 1 = may check in from anywhere (field visits, App Store review account)
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL
 );

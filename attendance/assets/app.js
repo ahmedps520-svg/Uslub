@@ -26,6 +26,11 @@
     rq_by_hr: ['أُضيفت من الموارد البشرية', 'Added by HR'], rq_holidays: ['الإجازات الرسمية القادمة', 'Upcoming holidays'],
     lv_annual: ['إجازة سنوية', 'Annual leave'], lv_emergency: ['إجازة اضطرارية', 'Emergency leave'], lv_unpaid: ['إجازة بدون راتب', 'Unpaid leave'], lv_other: ['أخرى', 'Other'],
     'e.leave_overlap': ['لديك طلب إجازة آخر في نفس الأيام', 'You already have leave on those days'],
+    bio_login: ['الدخول بـ {b}', 'Sign in with {b}'], bio_changed: ['تغيّر رمزك السري. سجّل الدخول بالرمز الجديد لتفعيل {b} مجدداً.', 'Your PIN changed. Sign in with the new PIN to turn {b} on again.'],
+    bio_row: ['تسجيل الدخول بـ {b}', 'Sign in with {b}'], bio_on: ['مفعّل', 'On'], bio_turn_on: ['تفعيل', 'Turn on'], bio_turn_off: ['إيقاف', 'Turn off'],
+    bio_pin_t: ['أدخل رمزك السري', 'Enter your PIN'], bio_pin_d: ['لتفعيل الدخول بـ {b} على هذا الهاتف.', 'To turn on {b} sign-in on this phone.'], bio_enabled: ['تم تفعيل {b}', '{b} is on'],
+    rem_title: ['هل نسيت تسجيل الانصراف؟', 'Forgot to check out?'], rem_body: ['انتهى دوامك الساعة {t}. افتح التطبيق لتسجيل الانصراف.', 'Your shift ended at {t}. Open the app to check out.'],
+    'ls.app_settings': ['افتح الإعدادات ← التطبيقات ← «أسلوب العمران» ← الموقع ← «أثناء استخدام التطبيق»، وفعّل «الموقع الدقيق».', 'Open Settings → Apps → “Uslub” → Location → “While Using the App”, and turn on “Precise Location”.'],
     greet: ['{g}، {name}', '{g}, {name}'], acc_line: ['دقة الموقع ±{a} م', 'Location accuracy ±{a} m'], take_photo: ['التقاط الصورة', 'Take photo'],
     morning: ['صباح الخير', 'Good morning'], evening: ['مساء الخير', 'Good evening'],
     do_in: ['تسجيل الحضور', 'Check in'], do_out: ['تسجيل الانصراف', 'Check out'], do_in_again: ['عودة للمكتب', 'Back in office'],
@@ -42,6 +47,7 @@
     geo_error: ['تعذّر تحديد موقعك', 'Could not find your location'],
     geo_weak: ['إشارة الموقع ضعيفة', 'Weak location signal'],
     geo_unset: ['موقع المكتب لم يُحدد بعد', 'Office location not set yet'],
+    geo_anywhere: ['مسموح لك بالتسجيل من أي مكان', 'You may check in from anywhere'],
     geo_tap: ['اضغط للحل', 'Tap to fix'],
     geo_dist: ['{d} من {o} · الدقة ±{a} م', '{d} from {o} · ±{a} m'],
     geo_unset_s: ['سيُسجَّل موقعك مع البصمة', 'Your position is recorded with the check-in'],
@@ -125,6 +131,7 @@
     'android-chrome': ['ls.android_bar', 'ls.android_chrome', 'ls.android_chrome2', 'ls.reload'],
     'android-samsung': ['ls.android_bar', 'ls.samsung', 'ls.reload'],
     other: ['ls.other', 'ls.reload'],
+    'ios-app': ['ls.ios_svc', 'ls.app_settings', 'ls.retry'],
   };
   const LOC_OFF = { ios: ['ls.ios_svc', 'ls.off_toggle', 'ls.off_window', 'ls.retry'], android: ['ls.android_bar', 'ls.off_accuracy', 'ls.off_window', 'ls.retry'], other: ['ls.other', 'ls.off_window', 'ls.retry'] };
 
@@ -138,24 +145,64 @@
 
   /* ───────── boot & sign-in ───────── */
   async function boot() {
-    if (!state.token) return showLogin();
+    if (!state.token) return showLogin(true);
     try { await loadMe(); showApp(); } catch (e) {
       if (e.code === 'unauthorized') return signOut(true);
       showLogin(); U.toast(U.errorText(e), 'bad');
     }
   }
+  // iPhone app: a local "forgot to check out?" reminder 30 minutes after today's shift ends.
+  function localEpoch(date, hm, tz) {
+    const guess = Date.parse(`${date}T${hm}:00Z`);
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(guess));
+    const g = (k) => (p.find((x) => x.type === k) || {}).value;
+    const shown = Date.parse(`${g('year')}-${g('month')}-${g('day')}T${g('hour') === '24' ? '00' : g('hour')}:${g('minute')}:00Z`);
+    return guess - (shown - guess);
+  }
+  function scheduleReminder() {
+    const me = state.me, td = me.today;
+    if (!U.native || !td || !td.last_in) return;
+    const opts = me.shifts || [];
+    const end = td.shift_end || (opts[chosenShift()] || {}).end;
+    if (!end) return;
+    U.native.call('remind.checkout', { at: localEpoch(me.today_date, end, me.timezone) + 30 * 60000,
+      title: t('rem_title'), body: t('rem_body', { t: U.fmtTime(new Date(localEpoch(me.today_date, end, me.timezone)).toISOString(), me.timezone) }) });
+  }
   async function loadMe() {
     const me = await U.rpc('emp_me', { p_token: state.token });
     state.me = me;
     state.offset = new Date(me.server_now).getTime() - Date.now();
+    if (U.native) { if (me.today && me.today.last_in) scheduleReminder(); else U.native.call('remind.cancel'); }
     return me;
   }
-  function showLogin() {
+  function showLogin(auto) {
     $('#app').classList.add('hidden'); $('#tabbar').classList.add('hidden');
     $('#login').classList.remove('hidden');
     const saved = U.store.get('usl.emp.id');
     if (saved) $('#loginId').value = saved;
-    setTimeout(() => (saved ? $('#pin') : $('#loginId')).focus(), 300);
+    bioButton(auto);
+    if (!U.native) setTimeout(() => (saved ? $('#pin') : $('#loginId')).focus(), 300);
+  }
+  // Face ID / Touch ID (iPhone app only): a button on the sign-in screen, offered after a normal sign-in.
+  let bio = null;
+  const bioName = () => (bio && bio.type === 'touchID' ? 'Touch ID' : 'Face ID');
+  async function bioButton(auto) {
+    const old = $('#bioBtn'); if (old) old.remove();
+    if (!U.native) return;
+    bio = await U.native.call('bio.status');
+    if (!bio || !bio.available || !bio.saved) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'bioBtn'; b.className = 'btn ghost block'; b.style.marginTop = '10px';
+    b.innerHTML = `${U.ICONS.shield}${esc(t('bio_login', { b: bioName() }))}`;
+    b.onclick = bioLogin;
+    $('#loginBtn').after(b);
+    if (auto) setTimeout(bioLogin, 350);
+  }
+  async function bioLogin() {
+    const r = await U.native.call('bio.login');
+    if (!r || !r.ok) return;
+    $('#loginId').value = r.id; $('#pin').value = r.pin;
+    doLogin(r.id, r.pin, true);
   }
   function showApp() {
     $('#login').classList.add('hidden');
@@ -168,9 +215,11 @@
     p.type = show ? 'text' : 'password';
     $('#pinEye').innerHTML = show ? U.ICONS.eyeOff : U.ICONS.eye;
   };
-  $('#loginForm').addEventListener('submit', async (ev) => {
+  $('#loginForm').addEventListener('submit', (ev) => {
     ev.preventDefault();
-    const id = U.toDigits($('#loginId').value), pin = U.toDigits($('#pin').value);
+    doLogin(U.toDigits($('#loginId').value), U.toDigits($('#pin').value), false);
+  });
+  async function doLogin(id, pin, viaBio) {
     const form = $('#loginForm');
     const shake = () => { form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake'); U.vibrate([30, 40, 30]); };
     if (id.length < 9) { shake(); U.toast(t('e.bad_national_id'), 'bad'); return $('#loginId').focus(); }
@@ -184,12 +233,15 @@
       U.store.set('usl.emp.id', id);
       await loadMe();
       $('#pin').value = '';
+      state.tab = 'home';
       showApp();
+      if (U.native && !viaBio) U.native.call('bio.offer', { id, pin });
     } catch (e) {
       shake();
+      if (viaBio && e.code === 'invalid_login') { U.native.call('bio.clear'); $('#pin').value = ''; bioButton(); return U.toast(t('bio_changed', { b: bioName() }), 'bad'); }
       U.toast(e.code === 'invalid_login' ? t('login_bad') : U.errorText(e), 'bad');
     } finally { U.busy(btn, false); }
-  });
+  }
   function signOut(expired) {
     if (state.token && !expired) U.rpc('emp_logout', { p_token: state.token }).catch(() => {});
     U.store.del(TOKEN_KEY);
@@ -233,6 +285,7 @@
 
   function device() {
     const ua = navigator.userAgent || '';
+    if (U.native) return 'ios-app';
     const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
     if (ios) {
       if (/FBAN|FBAV|Instagram|Snapchat|Line\/|TikTok|WhatsApp/i.test(ua)) return 'ios-inapp';
@@ -280,6 +333,7 @@
     const o = n.o, d = n.d, name = U.officeName(o);
     const sub = t('geo_dist', { d: U.fmtDistance(d), a: U.n(acc), o: name });
     const vars = { o: name };
+    if (state.me.employee.geofence_exempt && !n.inside) return { cls: 'ok', key: 'geo_anywhere', ok: true, sub, d, acc, o, vars };
     if (n.inside) return { cls: 'ok', key: 'geo_in', ok: true, sub, d, acc, o, vars };
     if (acc > 150 && d - acc <= o.radius) return { cls: 'warn', key: 'geo_weak', ok: false, sub, d, acc, weak: true, o, vars };
     return { cls: 'bad', key: 'geo_out', ok: false, sub, d, acc, out: true, o, vars };
@@ -542,6 +596,7 @@
       const rp = document.createElement('span'); rp.className = 'ripple'; btn.parentElement.appendChild(rp); setTimeout(() => rp.remove(), 1100);
       U.vibrate([20, 60, 40]);
       U.toast(ps === 'in' ? t(r.status === 'late' && !state.me.today ? 'toast_in_late' : 'toast_in') : t('toast_out'), 'ok');
+      if (U.native && ps === 'out') U.native.call('remind.cancel');
       setTimeout(async () => { try { await loadMe(); } catch (e) {} if (state.tab === 'home') render(); }, 1700);
     } catch (e) {
       btn.classList.remove('loading');
@@ -827,7 +882,8 @@
       <section class="card"><div class="card-head"><h3 class="cap">${esc(t('me_prefs'))}</h3></div>
         <div class="set-row"><span>${esc(t('language'))}</span>${I.switchHtml()}</div>
         <div class="set-row"><span>${esc(t('theme'))}</span>${U.theme.seg()}</div></section>
-      ${standalone ? '' : `<section class="card"><div class="install-tip"><div class="ico">${U.ICONS.share}</div><div style="flex:1"><div class="bold small">${esc(t('install_t'))}</div>
+      <section class="card hidden" id="bioCard"></section>
+      ${standalone || U.native ? '' : `<section class="card"><div class="install-tip"><div class="ico">${U.ICONS.share}</div><div style="flex:1"><div class="bold small">${esc(t('install_t'))}</div>
         <div class="muted tiny">${esc(t(ios ? 'install_ios' : 'install_android'))}</div></div>${installEvt ? `<button class="btn sm" id="installBtn">${esc(t('install_btn'))}</button>` : ''}</div></section>`}
       <button class="btn danger-ghost block" id="signOut" style="margin-top:18px">${U.ICONS.logout}${esc(t('sign_out'))}</button>
       <p class="center tiny faint" style="margin-top:18px">${esc(t('company_full'))}</p>`;
@@ -838,7 +894,35 @@
     return order.map((d) => `<div class="kv"><span class="k">${esc(new Date(Date.UTC(2026, 0, 4 + d, 12)).toLocaleDateString(I.locale, { weekday: 'long', timeZone: 'UTC' }))}</span>
       <span class="v num">${w[d] ? `<span dir="ltr">${esc(w[d][0])} – ${esc(w[d][1])}</span>` : `<span class="faint">${esc(t('day_off'))}</span>`}</span></div>`).join('');
   }
+  async function drawBioCard() {
+    const el = $('#bioCard');
+    if (!el || !U.native) return;
+    bio = await U.native.call('bio.status');
+    if (!bio || !bio.available) return;
+    el.classList.remove('hidden');
+    el.innerHTML = `<div class="set-row" style="border:0;padding:0"><div class="row" style="gap:10px"><span style="width:20px;height:20px;color:var(--gold-ink)">${U.ICONS.shield}</span>
+      <span>${esc(t('bio_row', { b: bioName() }))}</span></div>${bio.saved ? `<div class="row" style="gap:8px"><span class="pill ok">${esc(t('bio_on'))}</span><button class="link-btn small" id="bioOff">${esc(t('bio_turn_off'))}</button></div>`
+      : `<button class="btn sm" id="bioOn">${esc(t('bio_turn_on'))}</button>`}</div>`;
+    const off = $('#bioOff', el);
+    if (off) off.onclick = async () => { await U.native.call('bio.clear'); drawBioCard(); };
+    const on = $('#bioOn', el);
+    if (on) on.onclick = () => U.sheet(`<h3>${esc(t('bio_pin_t'))}</h3><p class="muted small" style="margin:6px 0 14px">${esc(t('bio_pin_d', { b: bioName() }))}</p>
+      <input class="input pin-input num" id="bioPin" type="password" inputmode="numeric" maxlength="8" autofocus>
+      <button class="btn block" id="bioSave" style="margin-top:14px">${esc(t('bio_turn_on'))}</button>`, (sh, close) => {
+      $('#bioSave', sh).onclick = async (ev) => {
+        const pin = U.toDigits($('#bioPin', sh).value), id = state.me.employee.national_id || U.store.get('usl.emp.id');
+        const b = ev.currentTarget; U.busy(b, true);
+        try {
+          const r = await U.rpc('emp_login', { p_id: id, p_pin: pin });   // checks the PIN
+          U.rpc('emp_logout', { p_token: r.token }).catch(() => {});
+          await U.native.call('bio.save', { id, pin });
+          close(); U.toast(t('bio_enabled', { b: bioName() }), 'ok'); drawBioCard();
+        } catch (e) { U.busy(b, false); U.toast(e.code === 'invalid_login' ? t('login_bad') : U.errorText(e), 'bad'); }
+      };
+    });
+  }
   function mountMe() {
+    drawBioCard();
     $('#signOut').onclick = async () => { if (await U.confirmSheet(t('signout_q'), '', t('sign_out'))) signOut(); };
     const ib = $('#installBtn');
     if (ib) ib.onclick = async () => { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; render(); };

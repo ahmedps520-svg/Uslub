@@ -222,7 +222,27 @@
     };
     requestAnimationFrame(step);
   }
-  const vibrate = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+  // Inside the iPhone app (ios/), window.UslNative gives native haptics, Face ID, reminders and location.
+  const N = window.UslNative || null;
+  const vibrate = (p) => {
+    if (N) { N.haptic(Array.isArray(p) ? (p[0] >= 30 ? 'error' : 'success') : p <= 10 ? 'select' : 'light'); return; }
+    try { navigator.vibrate && navigator.vibrate(p); } catch (e) {}
+  };
+  // Keep the app's status bar and background in step with the page's theme and language.
+  function syncNative() {
+    if (!N) return;
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#f6f5f1';
+    const v = parseInt(bg.replace('#', ''), 16);
+    const dark = isFinite(v) && (((v >> 16) & 255) * 0.299 + ((v >> 8) & 255) * 0.587 + (v & 255) * 0.114) < 128;
+    N.call('theme', { bg, dark });
+    N.call('lang', { lang: I.lang });
+  }
+  if (N) {
+    window.addEventListener('usl:lang', syncNative);
+    window.addEventListener('usl:theme', syncNative);
+    try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncNative); } catch (e) {}
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncNative); else syncNative();
+  }
   async function copyText(s) {
     try { await navigator.clipboard.writeText(s); toast(t('copied'), 'ok'); } catch (e) { toast(s); }
   }
@@ -285,6 +305,6 @@
     get lang() { return I.lang; }, get locale() { return I.locale; },
     fmtTime, fmtDate, fmtHijri, fmtMinutes, fmtClock, fmtDistance, n, todayISO, addDays, weekdayOf, localMinutes, hmToMin,
     initials, displayName, officeName, schedFor, esc, pill, distanceM, norm, match, toDigits,
-    toast, sheet, confirmSheet, busy, countUp, vibrate, copyText, MARK, ICONS,
+    toast, sheet, confirmSheet, busy, countUp, vibrate, copyText, MARK, ICONS, native: N,
   };
 })();

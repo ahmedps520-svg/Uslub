@@ -510,6 +510,7 @@ function empOut(e) {
     id: e.id, code: e.code, name: e.name, name_en: e.name_en || null, national_id: e.national_id || null, phone: e.phone || null,
     email: e.email || null, job_title: e.job_title || null, department: e.department || null,
     shift_start: e.shift_start, shift_end: e.shift_end, office_id: e.office_id || null, custom_hours: !!Number(e.custom_hours),
+    geofence_exempt: !!Number(e.geofence_exempt),
     active: !!Number(e.active), created_at: e.created_at,
   };
 }
@@ -570,6 +571,7 @@ async function employeeRow(db, p, cur, all, s, offs) {
     if (oid && !(offs || []).some((o) => o.id === oid)) throw new Fail('bad_office');
     row.office_id = oid;
   }
+  if (!cur || has('geofence_exempt')) row.geofence_exempt = p.geofence_exempt === true || p.geofence_exempt === 1 || p.geofence_exempt === '1' ? 1 : 0;
   if (!cur || has('custom_hours')) row.custom_hours = p.custom_hours === true || p.custom_hours === 1 || p.custom_hours === '1' ? 1 : 0;
   if (!cur || has('active')) row.active = p.active === false || p.active === 'false' || p.active === 0 ? 0 : 1;
   const pin = has('pin') ? digits(p.pin) : '';
@@ -632,7 +634,9 @@ const actions = {
     const lat = num(a.p_lat), lng = num(a.p_lng), acc = num(a.p_accuracy);
     if (lat === null || lng === null || !isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Fail('location_required');
     const accuracy = acc !== null && isFinite(acc) ? Math.round(acc) : null;
-    const f = fence(offs, e, lat, lng, accuracy);
+    let f = fence(offs, e, lat, lng, accuracy);
+    // Employees HR allows to work away from the office: accepted anywhere, distance still recorded.
+    if (!f.ok && Number(e.geofence_exempt)) f = { ok: true, distance: f.distance, office: null, exempt: true };
     if (!f.ok) {
       await db.insert('geo_rejects', { id: uuid(), employee_id: e.id, at: nowIso(), type, lat, lng, accuracy, distance: f.distance, reason: f.reason, device: str(a.__meta.ua, 300), office_id: f.office.id });
       throw new Fail(f.reason, 403, { distance: f.distance, accuracy: f.accuracy, radius: f.radius, office_name: f.office_name, office_name_en: f.office_name_en });

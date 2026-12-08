@@ -197,6 +197,14 @@ await t('holidays: everyone or one office, shown in overview and the app', async
   assert.equal(me.holidays.length, 1);
   await call('admin_delete_holiday', { p_token: admin, p_id: h.items[0].id });
 });
+await t('check in from anywhere when HR allows it', async () => {
+  const k = await call('admin_save_employee', { p_token: admin, p: { name: 'حساب المراجعة', national_id: '1555555555', pin: '5555', geofence_exempt: true } });
+  assert.equal(k.geofence_exempt, true);
+  const tok = (await call('emp_login', { p_id: '1555555555', p_pin: '5555' })).token;
+  const r = await call('emp_punch', { p_token: tok, p_type: 'in', p_lat: 40.71, p_lng: -74.0, p_accuracy: 10, p_photo: jpeg });   // New York
+  assert.equal(r.ok, true); assert.ok(r.distance > 1000000);
+  await call('admin_delete_employee', { p_token: admin, p_id: k.id });
+});
 await t('pin reset signs the employee out', async () => {
   const r = await call('admin_reset_pin', { p_token: admin, p_id: empId });
   assert.match(r.pin, /^\d{4}$/);

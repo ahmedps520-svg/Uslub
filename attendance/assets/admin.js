@@ -75,6 +75,8 @@
     o_del: ['حذف المكتب', 'Delete office'], o_del_q: ['حذف {o}؟ يصبح موظفوه بلا مكتب معيّن.', 'Delete {o}? Its employees become unassigned.'],
     o_no: ['لم تُضف أي مكاتب بعد', 'No offices yet'], o_open_google: ['فتح في خرائط Google', 'Open in Google Maps'],
     map_std: ['خريطة', 'Map'], map_sat: ['قمر صناعي', 'Satellite'], f_office: ['المكتب', 'Office'], any_office: ['أي مكتب', 'Any office'],
+    f_anywhere: ['يُسمح له بتسجيل الحضور من أي مكان', 'May check in from anywhere'],
+    f_anywhere_hint: ['للزيارات الميدانية أو حساب مراجعة App Store. يُسجَّل الموقع والمسافة كالمعتاد.', 'For field visits or the App Store review account. Location and distance are still recorded.'],
     f_custom: ['أوقات دوام خاصة لهذا الموظف', 'Custom hours for this employee'], f_custom_hint: ['بدونها يتبع الموظف جدول مكتبه.', 'Otherwise the employee follows the office schedule.'],
     all_offices: ['كل المكاتب', 'All offices'], in_now_n: ['{n} في المكتب الآن', '{n} in office now'], col_office: ['المكتب', 'Office'],
     s_defaults: ['الدوام الافتراضي', 'Default hours'], s_defaults_d: ['للموظفين غير المعيّنين لمكتب، ودقائق السماح قبل احتساب التأخير لجميع الموظفين.', 'For employees without an office, plus the grace minutes before lateness for everyone.'],
@@ -505,7 +507,9 @@
         <label class="field"><span>${esc(t('f_end'))}</span><input class="input num" type="time" id="fEnd" value="${esc(e.shift_end)}"></label></div>
       <label class="field"><span>${esc(t('f_pin'))}${isNew ? ' *' : ''}</span><input class="input ltr num pin-cell" id="fPin" inputmode="numeric" maxlength="8" value="${isNew ? randomPin() : esc(e.pin || '')}">
         <small class="field-hint">${esc(t('f_pin_hint'))}</small></label>
-      <label class="check" style="margin-bottom:18px"><input type="checkbox" id="fActive" ${e.active ? 'checked' : ''}>${esc(t('f_active'))}</label>
+      <label class="check" style="margin-bottom:6px"><input type="checkbox" id="fActive" ${e.active ? 'checked' : ''}>${esc(t('f_active'))}</label>
+      <label class="check" style="margin-bottom:4px"><input type="checkbox" id="fAnywhere" ${e.geofence_exempt ? 'checked' : ''}>${esc(t('f_anywhere'))}</label>
+      <small class="field-hint" style="margin:0 0 18px 28px">${esc(t('f_anywhere_hint'))}</small>
       <button class="btn block" id="fSave">${esc(t('save'))}</button>
       ${isNew ? '' : `<div class="row wrap" style="margin-top:12px">
         <button class="btn ghost sm" id="fShare">${U.ICONS.share}${esc(t('share_login'))}</button>
@@ -524,7 +528,7 @@
         const b = ev.currentTarget;
         const p = { name: $('#fName', el).value.trim(), name_en: $('#fNameEn', el).value.trim(), national_id: U.toDigits($('#fNid', el).value), phone: $('#fPhone', el).value.trim(),
           job_title: $('#fJob', el).value.trim(), department: $('#fDept', el).value.trim(), email: $('#fEmail', el).value.trim(), shift_start: $('#fStart', el).value, shift_end: $('#fEnd', el).value,
-          active: $('#fActive', el).checked, office_id: $('#fOffice', el).value || null, custom_hours: $('#fCustom', el).checked };
+          active: $('#fActive', el).checked, geofence_exempt: $('#fAnywhere', el).checked, office_id: $('#fOffice', el).value || null, custom_hours: $('#fCustom', el).checked };
         if ($('#fCode', el).value.trim()) p.code = $('#fCode', el).value.trim();
         const pin = U.toDigits($('#fPin', el).value);
         if (isNew || pin !== String(e.pin || '')) p.pin = pin;

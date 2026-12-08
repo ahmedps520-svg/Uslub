@@ -1,0 +1,6 @@
+"CFBundleDisplayName" = "Uslub";
+"NSLocationWhenInUseUsageDescription" = "Your location is used only at the moment you check in or out, to confirm you are at the office.";
+"CheckIn" = "Checking in needs your precise location to confirm you are inside the office area.";
+"NSCameraUsageDescription" = "The camera takes your check-in selfie and photographs medical reports.";
+"NSPhotoLibraryUsageDescription" = "To pick a document photo (such as a medical report) from your library.";
+"NSFaceIDUsageDescription" = "Sign in quickly with Face ID instead of typing your ID number and PIN.";

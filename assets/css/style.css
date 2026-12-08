@@ -166,6 +166,37 @@ html:not(.motion) .veil, .no-js .veil { display: none; }
 @keyframes vmFade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes vmRule { to { transform: scaleX(1); } }
 
+/* ---------- LANGUAGE SWITCH: a blueprint sheet sweeps across (built and timed in main.js) ---------- */
+.lx { position: fixed; inset: 0; z-index: 250; overflow: hidden; text-align: left; }
+.lx__band, .lx__sheet, .lx__in { position: absolute; inset: 0; will-change: transform; }
+.lx__band { background: var(--bronze); }
+.lx__sheet { overflow: hidden; background: var(--night); }
+.lx__in {   /* same sheet as the hero blueprint, gridded from the centre */
+  background-image:
+    linear-gradient(rgba(205, 170, 120, .1) 1px, transparent 1px), linear-gradient(90deg, rgba(205, 170, 120, .1) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+  background-size: 60px 60px, 60px 60px, 12px 12px, 12px 12px;
+  background-position: center;
+}
+.lx .lx__svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: #E4DED4; }   /* .lx outranks the generic .dw rules below */
+.lx .dw .thin { stroke: #A9A398; }
+.lx .dw .w2 { stroke-width: 1.3; }
+.lx .dw .gd, .lx .lx__ring { stroke: var(--bronze-lite); }
+.lx .dw text { fill: var(--bronze-lite); font-size: 10px; letter-spacing: .2em; }
+.lx .lx__fill { fill: var(--bronze-lite); stroke: none; }
+.lx__top { position: absolute; left: calc(var(--m) + 14px); top: calc(var(--m) + 12px); max-width: calc(100% - var(--m) * 2 - 28px); font: 500 .56rem/1.5 'Jost', sans-serif; letter-spacing: .32em; text-transform: uppercase; color: var(--bronze-lite); }
+.lx__mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; text-align: center; white-space: nowrap; }
+.lx__cap { margin-bottom: 14px; padding-left: .42em; font: 500 .62rem/1.4 'Jost', sans-serif; letter-spacing: .42em; text-transform: uppercase; color: var(--bronze-lite); }
+.lx__cap[lang="ar"] { padding: 0; font: 400 1.05rem/1.4 'Zain', sans-serif; letter-spacing: 0; }
+.lx__word { padding: .04em .3em .1em; background: var(--night); color: #F4EFE7; font: 300 clamp(2.9rem, min(13vw, 17vh), 8rem)/1.05 'Jost', sans-serif; letter-spacing: -.01em; }
+.lx__word[lang="ar"] { font-family: 'Zain', sans-serif; font-weight: 400; line-height: 1.3; letter-spacing: 0; }
+.lx__sub { margin-top: 34px; padding-left: .34em; font: 500 .56rem/1.4 'Jost', sans-serif; letter-spacing: .34em; text-transform: uppercase; color: #9C968C; }
+.lx__tb { position: absolute; right: calc(var(--m) + 12px); bottom: calc(var(--m) + 12px); display: grid; grid-template-columns: auto auto; margin: 0; background: var(--night); border: 1px solid rgba(205, 170, 120, .38); font: 500 .54rem/1 'Jost', sans-serif; letter-spacing: .22em; text-transform: uppercase; }
+.lx__tb dt, .lx__tb dd { margin: 0; padding: 7px 10px; border-top: 1px solid rgba(205, 170, 120, .2); }
+.lx__tb dt { color: #8F8A82; border-right: 1px solid rgba(205, 170, 120, .2); }
+.lx__tb dd { color: #E4DED4; }
+.lx__tb dt:first-of-type, .lx__tb dd:first-of-type { border-top: 0; }
+
 /* ---------- rail (the bronze band from their cover) + crop marks ---------- */
 .rail { position: fixed; top: 0; bottom: 0; right: 0; width: 5px; z-index: 70; background: rgba(176, 138, 85, .16); pointer-events: none; }
 .rail i { display: block; height: 100%; background: var(--bronze); transform-origin: top; transform: scaleY(var(--p, 0)); }

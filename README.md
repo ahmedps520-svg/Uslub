@@ -34,6 +34,11 @@ npx --yes serve -l 5440 uslub
 | Tagline | "لنصنع تصميمًا يحافظ على هوية المكان، بلغةٍ تناسب الحاضر" | Instagram bio |
 
 Arabic is the default and ships in the markup. The EN toggle is remembered in `localStorage` as `uslub-lang`.
+Switching language plays a full-screen **drawing-sheet transition** (~1.9 s): a night blueprint sheet, led by a bronze band,
+sweeps across the way the new language reads (left to right into English, right to left into Arabic) and plots itself
+(sheet border, centre lines, compass circles, a protractor ring, a radius dimension, the language name dimensioned, a title
+block with the date); the page changes only while the sheet fully covers it, then the sheet clears the same way.
+Taps during the transition are ignored. Built in `switchLang` in main.js section 1, styled under `.lx` in style.css.
 The open/closed badge on each office card is worked out live in Riyadh time from the hours above.
 
 ## What's on the page
@@ -101,7 +106,7 @@ Emulated iPhones (WebKit) showed no overflow before or after; check it on a real
   (section, footer wordmark), plus title-block details (crop marks, sheet numbers, a bronze scroll rail like the
   cover's bronze edge, a drafting crosshair over the hero on desktop). Interactive pieces stay in that language:
   blueprint vs elevation, a life-cycle route drawn like a section line, a coordinate plot for the offices.
-- `prefers-reduced-motion`: no veil, no movement, every drawing shown complete, the ticker stands still and the blueprint
+- `prefers-reduced-motion`: no veil, the language switches instantly with no sheet, no movement, every drawing shown complete, the ticker stands still and the blueprint
   slider rests at 42% (it still drags).
 
 ## Things to confirm with Uslub Al-Umran

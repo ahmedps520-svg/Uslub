@@ -49,7 +49,123 @@
     if (persist) { try { localStorage.setItem('uslub-lang', lang); } catch (e) {} }
     langHooks.forEach(function (f) { f(); });
   }
-  $('#langBtn').addEventListener('click', function () { applyLang(isAr() ? 'en' : 'ar', true); });
+  $('#langBtn').addEventListener('click', switchLang);
+
+  /* switching language re-issues the drawing set: a blueprint sheet sweeps across the way the new
+     language reads, plots itself, the page changes underneath it, then the sheet clears the same way */
+  var lxBusy = false;
+  function svgEl(tag, at) {
+    var e = doc.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (var k in at) e.setAttribute(k, at[k]);
+    return e;
+  }
+  function switchLang() {
+    var to = isAr() ? 'en' : 'ar';
+    if (!motion || !Element.prototype.animate) { applyLang(to, true); return; }
+    if (lxBusy) return; lxBusy = true;
+    var en = to === 'en', d = en ? 1 : -1;
+    var W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2, small = W < 600, m = small ? 10 : 14;
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; }, now = new Date();
+    var box = doc.createElement('div');
+    box.className = 'lx'; box.setAttribute('aria-hidden', 'true'); box.dir = 'ltr';
+    box.style.setProperty('--m', m + 'px');
+    box.innerHTML =
+      '<i class="lx__band"></i><div class="lx__sheet"><div class="lx__in">' +
+        '<p class="lx__top">Uslub Al-Umran · Engineering Consultancy</p>' +
+        '<div class="lx__mid">' +
+          (en ? '<p class="lx__cap">Issued in English</p><p class="lx__word" lang="en">English</p>'
+              : '<p class="lx__cap" lang="ar" dir="rtl">إصدار باللغة العربية</p><p class="lx__word" lang="ar" dir="rtl">العربية</p>') +
+          '<p class="lx__sub">Sheet L-01 · Scale 1:1</p>' +
+        '</div>' +
+        '<dl class="lx__tb"><dt>Project</dt><dd>Uslub Al-Umran</dd><dt>Drawing</dt><dd>Language set</dd>' +
+          '<dt>Rev.</dt><dd>' + to.toUpperCase() + '</dd><dt>Date</dt><dd>' + pad(now.getDate()) + '.' + pad(now.getMonth() + 1) + '.' + now.getFullYear() + '</dd></dl>' +
+      '</div></div>';
+    doc.body.appendChild(box);
+    var band = $('.lx__band', box), sheet = $('.lx__sheet', box), inner = $('.lx__in', box), word = $('.lx__word', box);
+
+    // the drawing, in screen pixels so circles stay round; each line carries its own timing
+    var svg = svgEl('svg', { 'class': 'dw lx__svg', 'data-draw': 'time', viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none' });
+    inner.insertBefore(svg, inner.firstChild);
+    function ln(path, len, dl, dur, cls) {
+      var p = svgEl('path', { d: path, 'class': 'ln' + (cls ? ' ' + cls : '') });
+      p.style.setProperty('--len', Math.ceil(len) + 2);
+      p.style.setProperty('--dl', dl + 's'); p.style.setProperty('--dur', dur + 's');
+      svg.appendChild(p);
+    }
+    function late(el, cls, dl) { el.setAttribute('class', cls); el.style.setProperty('--dl', dl + 's'); svg.appendChild(el); return el; }
+    var r = Math.min(W, H) * (small ? .36 : .33), x0 = en ? m : W - m, x1 = W - x0;
+    // sheet border, starting from the corner the new language reads from
+    ln('M' + x0 + ',' + m + 'H' + x1 + 'V' + (H - m) + 'H' + x0 + 'Z', 2 * (W + H - 4 * m), .15, .9);
+    // centre lines, from the centre outwards
+    ln('M' + cx + ',' + cy + 'H' + x0, cx - m, .25, .6, 'thin');
+    ln('M' + cx + ',' + cy + 'H' + x1, cx - m, .25, .6, 'thin');
+    ln('M' + cx + ',' + cy + 'V' + m, cy - m, .3, .55, 'thin');
+    ln('M' + cx + ',' + cy + 'V' + (H - m), cy - m, .3, .55, 'thin');
+    // compass circles, swung the way the language reads
+    var arc = function (R, sw) { return 'M' + (cx - d * R) + ',' + cy + 'A' + R + ' ' + R + ' 0 1 ' + sw + ' ' + (cx + d * R) + ',' + cy + 'A' + R + ' ' + R + ' 0 1 ' + sw + ' ' + (cx - d * R) + ',' + cy; };
+    ln(arc(r, en ? 1 : 0), 2 * Math.PI * r, .3, .8, 'w2');
+    ln(arc(r * .62, en ? 1 : 0), 2 * Math.PI * r * .62, .42, .7, 'thin faint');
+    late(svgEl('circle', { cx: cx, cy: cy, r: r * 1.2 }), 'gd', .45);
+    // protractor ring: a tick every 5°, a long one every 30°, turning slowly into place
+    var ticks = '';
+    for (var a = 0; a < 360; a += 5) {
+      var t = a * Math.PI / 180, k = a % 30 ? 6 : 13, R0 = r * 1.07, c = Math.cos(t), s = Math.sin(t);
+      ticks += 'M' + (cx + R0 * c).toFixed(1) + ',' + (cy + R0 * s).toFixed(1) + 'L' + (cx + (R0 + k) * c).toFixed(1) + ',' + (cy + (R0 + k) * s).toFixed(1);
+    }
+    var ring = late(svgEl('path', { d: ticks }), 'tx lx__ring', .35);
+    ring.style.transformOrigin = cx + 'px ' + cy + 'px';
+    // rays from the sheet corners to the outer ring
+    [[m, m], [W - m, m], [W - m, H - m], [m, H - m]].forEach(function (p) {
+      var dx = p[0] - cx, dy = p[1] - cy, L = Math.sqrt(dx * dx + dy * dy), f = r * 1.2 / L;
+      ln('M' + p[0] + ',' + p[1] + 'L' + (cx + dx * f).toFixed(1) + ',' + (cy + dy * f).toFixed(1), L - r * 1.2, .5, .45, 'thin faint');
+    });
+    // radius dimension: leader from the centre, arrowhead on the circle, value outside it
+    var th = (en ? -38 : 218) * Math.PI / 180, ux = Math.cos(th), uy = Math.sin(th);
+    var tx = cx + r * ux, ty = cy + r * uy, ex = cx + (r + 34) * ux, ey = cy + (r + 34) * uy;
+    ln('M' + cx + ',' + cy + 'L' + ex.toFixed(1) + ',' + ey.toFixed(1) + 'h' + 46 * d, r + 80, .62, .4, 'thin');
+    late(svgEl('path', { d: 'M' + tx.toFixed(1) + ',' + ty.toFixed(1) + 'L' + (tx - 11 * ux - 3.4 * uy).toFixed(1) + ',' + (ty - 11 * uy + 3.4 * ux).toFixed(1) + 'L' + (tx - 11 * ux + 3.4 * uy).toFixed(1) + ',' + (ty - 11 * uy - 3.4 * ux).toFixed(1) + 'Z' }), 'fl lx__fill', .85);
+    late(svgEl('text', { x: (ex + 46 * d).toFixed(1), y: (ey - 7).toFixed(1), 'text-anchor': en ? 'end' : 'start' }), 'tx', .8).textContent = 'R ' + Math.round(r);
+    // dimension line under the language name, measured off the type itself
+    var ib = inner.getBoundingClientRect(), wb = word.getBoundingClientRect();
+    var wl = wb.left - ib.left, wr = wb.right - ib.left, wy = wb.bottom - ib.top, dy2 = wy + 17, da = en ? wl : wr, db = en ? wr : wl;
+    ln('M' + wl + ',' + (wy + 4) + 'V' + (dy2 + 7) + 'M' + wr + ',' + (wy + 4) + 'V' + (dy2 + 7), 2 * (dy2 + 3 - wy), .7, .25, 'thin');
+    ln('M' + da + ',' + dy2 + 'H' + db, wr - wl, .78, .4, 'thin');
+    ln('M' + (wl - 4) + ',' + (dy2 + 4) + 'l8,-8M' + (wr - 4) + ',' + (dy2 + 4) + 'l8,-8', 23, 1, .2, 'w2');
+
+    void svg.getBoundingClientRect();
+    svg.classList.add('is-drawn');
+
+    // the sweep: a bronze band leads, the sheet follows; its content holds still while the edge passes
+    var IO = 'cubic-bezier(.65, 0, .35, 1)', OUT = 'cubic-bezier(.2, .75, .1, 1)';
+    var X = function (k) { return { transform: 'translateX(' + k * 100 + '%)' }; };
+    var t0 = performance.now();
+    band.animate([X(-d), X(0)], { duration: 560, easing: IO, fill: 'forwards' });
+    var enter = sheet.animate([X(-d), X(0)], { duration: 560, delay: 60, easing: IO, fill: 'both' });
+    inner.animate([X(d), X(0)], { duration: 560, delay: 60, easing: IO, fill: 'both' });
+    var hide = d > 0 ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)';
+    word.animate([{ clipPath: hide, transform: 'translateX(' + -18 * d + 'px)' }, { clipPath: 'inset(0 0 0 0)', transform: 'none' }],
+                 { duration: 680, delay: 380, easing: OUT, fill: 'both' });
+    [['.lx__cap', 460], ['.lx__top', 520], ['.lx__tb', 620], ['.lx__sub', 820]].forEach(function (p) {
+      $(p[0], box).animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+                           { duration: 600, delay: p[1], easing: OUT, fill: 'both' });
+    });
+    ring.animate([{ transform: 'rotate(' + -14 * d + 'deg)' }, { transform: 'none' }], { duration: 1300, delay: 300, easing: OUT, fill: 'both' });
+
+    var swapped = false;
+    function swap() {
+      if (swapped) return; swapped = true;
+      applyLang(to, true);   // re-lays the whole page, hidden under the sheet
+      setTimeout(leave, Math.max(120, 1220 - (performance.now() - t0)));
+    }
+    enter.finished.then(swap, swap);
+    setTimeout(swap, 1000);   // failsafe if the animation is cancelled or the tab sleeps
+    function leave() {
+      sheet.animate([X(0), X(d)], { duration: 600, easing: IO, fill: 'forwards' });
+      inner.animate([X(0), X(-d)], { duration: 600, easing: IO, fill: 'forwards' });
+      band.animate([X(0), X(d)], { duration: 600, delay: 70, easing: IO, fill: 'both' });
+      setTimeout(function () { box.remove(); lxBusy = false; }, 720);
+    }
+  }
 
   /* ---------- 2. WORD SPLIT (by word only — Arabic letters stay joined) ---------- */
   function wrapWords(el) {

@@ -193,3 +193,10 @@ html[dir="rtl"] .month-nav .icon-btn svg { transform: scaleX(-1); }
 @media (min-width: 640px) {
   .shell { padding-top: 12px; }
 }
+
+/* flexible shift picker, holidays & leave */
+.shift-seg { display: flex; width: 100%; }
+.shift-seg button { flex: 1; padding: 10px 8px; font-size: 14px; font-weight: 600; }
+.week .b.leave, .cal .c.leave { background: var(--info-soft); color: var(--info); font-weight: 600; }
+.week .b.holiday, .cal .c.holiday { background: var(--gold-soft); color: var(--gold-ink); font-weight: 600; }
+.kind-pick label { min-width: 0; }

@@ -130,7 +130,7 @@
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-  const PILL = { present: 'ok', late: 'warn', absent: 'bad', excused: 'info', off: '', in: 'ok', left: '', not_yet: '', open: 'warn', pending: 'warn', approved: 'ok', rejected: 'bad' };
+  const PILL = { present: 'ok', late: 'warn', absent: 'bad', excused: 'info', leave: 'info', holiday: 'gold', off: '', in: 'ok', left: '', not_yet: '', open: 'warn', pending: 'warn', approved: 'ok', rejected: 'bad' };
   const pill = (key, cls) => `<span class="pill ${cls != null ? cls : PILL[key] || ''}">${esc(t(/^(pending|approved|rejected)$/.test(key) ? 'ex_' + key : 'st_' + key))}</span>`;
 
   function distanceM(lat1, lng1, lat2, lng2) {

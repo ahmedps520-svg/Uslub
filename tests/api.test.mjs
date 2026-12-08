@@ -152,6 +152,51 @@ await t('excuse: upload, review, appears in report', async () => {
   const mine = await call('emp_excuses', { p_token: emp });
   assert.equal(mine[0].status, 'approved');
 });
+await t('flexible shifts: pick 10–6 or 11–7, lateness against the pick', async () => {
+  await call('admin_save_office', { p_token: admin, p: { id: JED, name: 'مكتب جدة', name_en: 'Jeddah office', lat: OFFICE.lat, lng: OFFICE.lng, radius: 250, schedule: ALLWEEK, shifts: [['10:00', '18:00'], ['11:00', '19:00'], ['bad', 'x']] } });
+  const l = await call('admin_list', { p_token: admin });
+  assert.deepEqual(l.offices.find((o) => o.id === JED).shifts, [['10:00', '18:00'], ['11:00', '19:00']]);
+  const me = await call('emp_me', { p_token: emp });
+  assert.equal(me.shifts.length, 2);
+  // HR enters a 10:40 arrival: late for 10:00 (grace 15), on time for 11:00
+  await call('admin_fix_day', { p_token: admin, p_employee: empId, p_date: '2026-11-09', p_in: '10:40', p_out: '18:00', p_shift: 0 });
+  await call('admin_fix_day', { p_token: admin, p_employee: empId, p_date: '2026-11-10', p_in: '10:40', p_out: '19:00', p_shift: 1 });
+  const rep = await call('admin_report', { p_token: admin, p_from: '2026-11-09', p_to: '2026-11-10' });
+  const d9 = rep.days.find((d) => d.work_date === '2026-11-09'), d10 = rep.days.find((d) => d.work_date === '2026-11-10');
+  assert.equal(d9.status, 'late'); assert.equal(d9.shift_start, '10:00');
+  assert.equal(d10.status, 'present'); assert.equal(d10.shift_start, '11:00');
+});
+await t('leave: request, overlap, reject needs a reason, approve, HR-entered, cancel', async () => {
+  const r = await call('emp_request_leave', { p_token: emp, p_kind: 'annual', p_from: '2026-12-20', p_to: '2026-12-22', p_reason: 'سفر' });
+  assert.equal(r.status, 'pending');
+  await fails(call('emp_request_leave', { p_token: emp, p_from: '2026-12-22', p_to: '2026-12-23' }), 'leave_overlap');
+  const list = await call('admin_leaves', { p_token: admin, p_status: 'pending' });
+  assert.equal(list.pending, 1);
+  await fails(call('admin_review_leave', { p_token: admin, p_id: r.id, p_status: 'rejected' }), 'reason_required');
+  await call('admin_review_leave', { p_token: admin, p_id: r.id, p_status: 'approved', p_note: 'موافق' });
+  const hr = await call('admin_create_leave', { p_token: admin, p_employee: empId, p_kind: 'emergency', p_from: '2026-11-11', p_to: '2026-11-11', p_reason: 'طلب شفهي' });
+  assert.equal(hr.status, 'approved'); assert.equal(hr.created_by, 'hr');
+  const mine = await call('emp_leaves', { p_token: emp });
+  assert.equal(mine.length, 2);
+  const p2 = await call('emp_request_leave', { p_token: emp, p_from: '2027-01-05', p_to: '2027-01-05' });
+  await call('emp_cancel_leave', { p_token: emp, p_id: p2.id });
+  await fails(call('emp_cancel_leave', { p_token: emp, p_id: r.id }), 'not_found');   // approved: cannot cancel
+  const rep = await call('admin_report', { p_token: admin, p_from: '2026-11-01', p_to: '2026-12-31' });
+  assert.equal(rep.leaves.length, 2);
+});
+await t('holidays: everyone or one office, shown in overview and the app', async () => {
+  const day = (await call('admin_overview', { p_token: admin })).today;
+  await call('admin_save_holiday', { p_token: admin, p: { name: 'إجازة مطوّلة', name_en: 'Long weekend', date_from: day, date_to: day } });
+  await call('admin_save_holiday', { p_token: admin, p: { name: 'مكة فقط', date_from: '2026-12-01', date_to: '2026-12-02', office_id: 'nope' } }).catch((e) => assert.equal(e.code, 'bad_office'));
+  const h = await call('admin_holidays', { p_token: admin });
+  assert.equal(h.items.length, 1);
+  const o = await call('admin_overview', { p_token: admin });
+  const other = o.rows.find((x) => x.id !== empId);
+  assert.equal(other.state, 'holiday');
+  const me = await call('emp_me', { p_token: emp });
+  assert.equal(me.holidays.length, 1);
+  await call('admin_delete_holiday', { p_token: admin, p_id: h.items[0].id });
+});
 await t('pin reset signs the employee out', async () => {
   const r = await call('admin_reset_pin', { p_token: admin, p_id: empId });
   assert.match(r.pin, /^\d{4}$/);

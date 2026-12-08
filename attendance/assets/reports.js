@@ -7,9 +7,9 @@
   I.add({
     rp_title: ['التقارير', 'Reports'], rp_sub: ['ملخص الحضور والتأخير والغياب لأي فترة، جاهز للرواتب', 'Attendance, lateness and absence for any period, payroll-ready'],
     p_this: ['هذا الشهر', 'This month'], p_last: ['الشهر الماضي', 'Last month'], p_3m: ['آخر 3 أشهر', 'Last 3 months'], p_year: ['هذه السنة', 'This year'], p_custom: ['فترة مخصصة', 'Custom'],
-    rk_rate: ['نسبة الحضور', 'Attendance rate'], rk_late: ['ساعات التأخير', 'Late hours'], rk_absent: ['أيام الغياب', 'Absent days'], rk_excused: ['أيام بعذر', 'Excused days'], rk_hours: ['ساعات العمل', 'Hours worked'],
+    rk_rate: ['نسبة الحضور', 'Attendance rate'], rk_late: ['ساعات التأخير', 'Late hours'], rk_absent: ['أيام الغياب', 'Absent days'], rk_excused: ['أيام إجازة / عذر', 'Leave / excused days'], rk_hours: ['ساعات العمل', 'Hours worked'],
     c_workdays: ['أيام العمل', 'Workdays'], c_present: ['حضور', 'Present'], c_late: ['تأخير', 'Late'], c_late_t: ['مدة التأخير', 'Late time'], c_early: ['خروج مبكر', 'Left early'],
-    c_absent: ['غياب', 'Absent'], c_excused: ['بعذر', 'Excused'], c_open: ['بلا انصراف', 'No check-out'], c_hours: ['الساعات', 'Hours'], c_over: ['إضافي', 'Overtime'],
+    c_absent: ['غياب', 'Absent'], c_excused: ['بعذر', 'Excused'], c_leave: ['إجازة', 'Leave'], h_shift: ['الدوام', 'Shift'], h_leave_days: ['أيام الإجازة', 'Leave days'], c_open: ['بلا انصراف', 'No check-out'], c_hours: ['الساعات', 'Hours'], c_over: ['إضافي', 'Overtime'],
     x_report: ['تقرير Excel', 'Excel report'], x_payroll: ['ملف الرواتب', 'Payroll file'], x_print: ['طباعة', 'Print'],
     sh_summary: ['الملخص', 'Summary'], sh_daily: ['التفاصيل اليومية', 'Daily detail'], sh_punches: ['كل البصمات', 'All check-ins'], sh_payroll: ['الرواتب', 'Payroll'],
     h_code: ['الرقم الوظيفي', 'Emp. no.'], h_name: ['الاسم', 'Name'], h_id: ['رقم الهوية', 'ID number'], h_dept: ['القسم', 'Department'], h_job: ['المسمى', 'Job title'],
@@ -60,16 +60,23 @@
     const days = [];
     for (let d = data.from; d <= data.to && d <= s.today; d = U.addDays(d, 1)) days.push(d);
     const offs = data.offices || [];
+    const hols = data.holidays || [], leaves = data.leaves || [];
     return emps.map((e) => {
       const hired = (e.created_at || '').slice(0, 10);
       const off = offs.find((o) => o.id === e.office_id) || null;
-      const st = { e, workdays: 0, present: 0, late: 0, lateMin: 0, early: 0, earlyMin: 0, absent: 0, excused: 0, open: 0, worked: 0, over: 0, rows: [] };
+      const st = { e, workdays: 0, present: 0, late: 0, lateMin: 0, early: 0, earlyMin: 0, absent: 0, excused: 0, leave: 0, holiday: 0, open: 0, worked: 0, over: 0, rows: [] };
       for (const d of days) {
         const r = att.get(e.id + '|' + d);
-        const sched = U.schedFor(e, off, { weekend_days: s.weekend }, d);
-        const weekend = !sched;
+        const base = U.schedFor(e, off, { weekend_days: s.weekend }, d);
+        const hol = hols.find((h) => h.date_from <= d && h.date_to >= d && (!h.office_id || h.office_id === e.office_id));
+        const lv = leaves.find((l) => l.employee_id === e.id && l.date_from <= d && l.date_to >= d);
+        // the shift actually picked that day (flexible shifts), else the default
+        const sched = r && r.shift_start ? { start: r.shift_start, end: r.shift_end } : base;
+        const lastStartMin = Math.max(U.hmToMin(base ? base.start : '00:00'), ...((off && !e.custom_hours && off.shifts) || []).map((x) => U.hmToMin(x[0])));
+        const weekend = !base || !!hol;
         const excused = exc.some((x) => x.employee_id === e.id && x.date_from <= d && x.date_to >= d);
-        const row = { date: d, status: '', in: r && r.check_in, out: r && !r.last_in ? r.check_out : null, worked: 0, lateMin: 0, earlyMin: 0, note: r ? r.note || (r.edited ? t('edited_by_hr') : '') : '' };
+        const row = { date: d, status: '', in: r && r.check_in, out: r && !r.last_in ? r.check_out : null, worked: 0, lateMin: 0, earlyMin: 0,
+          shift: r && r.shift_start ? `${r.shift_start}–${r.shift_end}` : '', note: r ? r.note || (r.edited ? t('edited_by_hr') : '') : hol ? (I.lang === 'en' && hol.name_en ? hol.name_en : hol.name) : lv ? t('lv_' + lv.kind) : '' };
         if (r && r.check_in) {
           if (!weekend) st.workdays++;
           st.present++;
@@ -83,14 +90,17 @@
           }
           st.worked += row.worked;
           st.over += sched ? Math.max(0, row.worked - spanMin(sched)) : row.worked; // work on a day off counts as overtime
-        } else if (weekend) row.status = 'off';
+        } else if (hol && base) { row.status = 'holiday'; st.holiday++; }
+        else if (weekend) row.status = 'off';
         else if (d < hired) row.status = '';
+        else if (lv) { row.status = 'leave'; st.leave++; st.workdays++; }
         else if (excused) { row.status = 'excused'; st.excused++; st.workdays++; }
-        else if (d === s.today && nowMin < U.hmToMin(sched.end)) row.status = 'not_yet';
+        else if (d === s.today && nowMin < lastStartMin + Number(s.grace || 0)) row.status = 'not_yet';
         else { row.status = 'absent'; st.absent++; st.workdays++; }
         if (row.status) st.rows.push(row);
       }
-      st.rate = st.workdays ? Math.round(((st.present - 0) / st.workdays) * 100) : 0;
+      const expected = st.workdays - st.leave - st.excused;   // leave and approved excuses are not held against attendance
+      st.rate = expected > 0 ? Math.min(100, Math.round((Math.min(st.present, expected) / expected) * 100)) : 0;
       return st;
     });
   }
@@ -139,32 +149,32 @@
     const stats = compute(cur.data, people()).sort((a, b) => empName(a.e).localeCompare(empName(b.e), I.lang));
     cur.stats = stats;
     const sum = (k) => stats.reduce((x, s) => x + s[k], 0);
-    const wd = sum('workdays'), pr = stats.reduce((x, s) => x + Math.min(s.present, s.workdays), 0);
+    const wd = stats.reduce((x, s) => x + s.workdays - s.leave - s.excused, 0), pr = stats.reduce((x, s) => x + Math.min(s.present, s.workdays - s.leave - s.excused), 0);
     const tile = (k, v, cls) => `<div class="kpi ${cls}" style="cursor:default"><div class="k"><i></i>${esc(t(k))}</div><div class="v num">${v}</div></div>`;
     $('#pBody').innerHTML = `<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
         ${tile('rk_rate', (wd ? Math.round((pr / wd) * 100) : 0) + '<small>%</small>', 'ok')}${tile('rk_hours', esc(hhmm(sum('worked'))), '')}
-        ${tile('rk_late', esc(hhmm(sum('lateMin'))), 'warn')}${tile('rk_absent', U.n(sum('absent')), 'bad')}${tile('rk_excused', U.n(sum('excused')), 'info')}</div>
+        ${tile('rk_late', esc(hhmm(sum('lateMin'))), 'warn')}${tile('rk_absent', U.n(sum('absent')), 'bad')}${tile('rk_excused', U.n(sum('excused') + sum('leave')), 'info')}</div>
       <section class="card" style="margin-top:14px">${stats.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${esc(t('col_emp'))}</th>
-        ${['c_workdays', 'c_present', 'c_late', 'c_late_t', 'c_early', 'c_absent', 'c_excused', 'c_open', 'c_hours', 'c_over'].map((k) => `<th class="r">${esc(t(k))}</th>`).join('')}</tr></thead>
+        ${['c_workdays', 'c_present', 'c_late', 'c_late_t', 'c_early', 'c_absent', 'c_leave', 'c_excused', 'c_open', 'c_hours', 'c_over'].map((k) => `<th class="r">${esc(t(k))}</th>`).join('')}</tr></thead>
         <tbody>${stats.map((s) => `<tr class="tap" data-h="${s.e.id}"><td><div class="name">${A.avatar(s.e)}<div><b>${esc(empName(s.e))}</b><small>${esc([offName(s.e.office_id), s.e.department].filter(Boolean).join(' · '))}</small></div></div></td>
           <td class="r num">${U.n(s.workdays)}</td><td class="r num">${U.n(s.present)}</td><td class="r num" style="${s.late ? 'color:var(--warn);font-weight:600' : ''}">${U.n(s.late)}</td>
-          <td class="r num">${esc(hhmm(s.lateMin))}</td><td class="r num">${U.n(s.early)}</td><td class="r num" style="${s.absent ? 'color:var(--bad);font-weight:600' : ''}">${U.n(s.absent)}</td>
+          <td class="r num">${esc(hhmm(s.lateMin))}</td><td class="r num">${U.n(s.early)}</td><td class="r num" style="${s.absent ? 'color:var(--bad);font-weight:600' : ''}">${U.n(s.absent)}</td><td class="r num">${U.n(s.leave)}</td>
           <td class="r num">${U.n(s.excused)}</td><td class="r num" style="${s.open ? 'color:var(--warn)' : ''}">${U.n(s.open)}</td><td class="r num"><b>${esc(hhmm(s.worked))}</b></td><td class="r num">${esc(hhmm(s.over))}</td></tr>`).join('')}</tbody></table></div>`
         : `<div class="empty">${esc(t('no_data'))}</div>`}</section>`;
     $$('#pBody [data-h]').forEach((r) => { r.onclick = () => historySheet(S().list.employees.find((e) => e.id === r.dataset.h), cur.from, cur.to); });
   }
 
   /* ── Excel ── */
-  const ST = (s) => (s ? t(s === 'open' ? 'st_open' : s === 'not_yet' ? 'st_not_yet' : 'st_' + s) : '');
+  const ST = (s) => (s ? t('st_' + s) : '');
   function dailySheet(stats) {
     const rows = [];
-    stats.forEach((s) => s.rows.forEach((r) => rows.push([s.e.code, empName(s.e), offName(s.e.office_id), r.date, dayName(r.date), ST(r.status), clock(r.in), clock(r.out), r.in ? hhmm(r.worked) : '', r.lateMin || '', r.earlyMin || '', r.note || ''])));
+    stats.forEach((s) => s.rows.forEach((r) => rows.push([s.e.code, empName(s.e), offName(s.e.office_id), r.date, dayName(r.date), ST(r.status), r.shift, clock(r.in), clock(r.out), r.in ? hhmm(r.worked) : '', r.lateMin || '', r.earlyMin || '', r.note || ''])));
     rows.sort((a, b) => (a[3] === b[3] ? String(a[1]).localeCompare(String(b[1]), I.lang) : a[3] < b[3] ? -1 : 1));
-    return { name: t('sh_daily'), headers: ['h_code', 'h_name', 'col_office', 'h_date', 'h_day', 'h_status', 'h_in', 'h_out', 'h_worked', 'h_late_min', 'h_early_min', 'h_note'].map(t), rows };
+    return { name: t('sh_daily'), headers: ['h_code', 'h_name', 'col_office', 'h_date', 'h_day', 'h_status', 'h_shift', 'h_in', 'h_out', 'h_worked', 'h_late_min', 'h_early_min', 'h_note'].map(t), rows };
   }
   function summarySheet(stats) {
-    return { name: t('sh_summary'), headers: ['h_code', 'h_name', 'col_office', 'h_dept', 'c_workdays', 'c_present', 'c_late', 'c_late_t', 'c_early', 'c_absent', 'c_excused', 'c_open', 'c_hours', 'c_over', 'h_rate'].map(t),
-      rows: stats.map((s) => [s.e.code, empName(s.e), offName(s.e.office_id), s.e.department || '', s.workdays, s.present, s.late, hhmm(s.lateMin), s.early, s.absent, s.excused, s.open, hhmm(s.worked), hhmm(s.over), s.rate]) };
+    return { name: t('sh_summary'), headers: ['h_code', 'h_name', 'col_office', 'h_dept', 'c_workdays', 'c_present', 'c_late', 'c_late_t', 'c_early', 'c_absent', 'c_leave', 'c_excused', 'c_open', 'c_hours', 'c_over', 'h_rate'].map(t),
+      rows: stats.map((s) => [s.e.code, empName(s.e), offName(s.e.office_id), s.e.department || '', s.workdays, s.present, s.late, hhmm(s.lateMin), s.early, s.absent, s.leave, s.excused, s.open, hhmm(s.worked), hhmm(s.over), s.rate]) };
   }
   const fname = (k) => `${t('company')} - ${t(k)} ${cur.from}_${cur.to}.xlsx`.replace(/[\\/:*?"<>|]/g, '-');
   async function exportReport(btn) {
@@ -180,8 +190,8 @@
   }
   function exportPayroll(btn) {
     if (!cur.stats) return;
-    const sh = { name: t('sh_payroll'), headers: ['h_code', 'h_name', 'h_id', 'col_office', 'h_dept', 'h_job', 'c_workdays', 'c_present', 'h_absent_days', 'h_excused_days', 'h_late_h', 'h_early_h', 'h_hours_dec', 'h_over_h'].map(t),
-      rows: cur.stats.map((s) => [s.e.code, empName(s.e), s.e.national_id || '', offName(s.e.office_id), s.e.department || '', s.e.job_title || '', s.workdays, s.present, s.absent, s.excused, dec(s.lateMin), dec(s.earlyMin), dec(s.worked), dec(s.over)]) };
+    const sh = { name: t('sh_payroll'), headers: ['h_code', 'h_name', 'h_id', 'col_office', 'h_dept', 'h_job', 'c_workdays', 'c_present', 'h_absent_days', 'h_leave_days', 'h_excused_days', 'h_late_h', 'h_early_h', 'h_hours_dec', 'h_over_h'].map(t),
+      rows: cur.stats.map((s) => [s.e.code, empName(s.e), s.e.national_id || '', offName(s.e.office_id), s.e.department || '', s.e.job_title || '', s.workdays, s.present, s.absent, s.leave, s.excused, dec(s.lateMin), dec(s.earlyMin), dec(s.worked), dec(s.over)]) };
     xdl(fname('x_payroll'), [sh]);
     U.busy(btn, false);
   }
@@ -194,7 +204,7 @@
   function printReport() {
     if (!cur.stats) return;
     const s = settings();
-    const rows = cur.stats.map((x) => `<tr><td>${esc(x.e.code)}</td><td class="n">${esc(empName(x.e))}</td><td>${esc(offName(x.e.office_id))}</td><td>${x.workdays}</td><td>${x.present}</td><td>${x.late}</td><td>${hhmm(x.lateMin)}</td><td>${x.absent}</td><td>${x.excused}</td><td>${x.open}</td><td><b>${hhmm(x.worked)}</b></td></tr>`).join('');
+    const rows = cur.stats.map((x) => `<tr><td>${esc(x.e.code)}</td><td class="n">${esc(empName(x.e))}</td><td>${esc(offName(x.e.office_id))}</td><td>${x.workdays}</td><td>${x.present}</td><td>${x.late}</td><td>${hhmm(x.lateMin)}</td><td>${x.absent}</td><td>${x.leave}</td><td>${x.excused}</td><td>${x.open}</td><td><b>${hhmm(x.worked)}</b></td></tr>`).join('');
     const w = window.open('', '_blank');
     if (!w) return;
     const dir = I.lang === 'en' ? 'ltr' : 'rtl';
@@ -209,7 +219,7 @@
       footer{margin-top:24px;font-size:10px;color:#888;display:flex;justify-content:space-between}</style></head><body>
       <header><div><div class="eb">Attendance report</div><h1>${esc(t('print_title'))}</h1><div>${esc(t('print_period'))}: <b dir="ltr">${cur.from} → ${cur.to}</b></div></div><img src="${new URL('assets/brand/logo-full.png', location.href).href}" alt=""></header>
       <table><thead><tr><th>${esc(t('h_code'))}</th><th>${esc(t('h_name'))}</th><th>${esc(t('col_office'))}</th><th>${esc(t('c_workdays'))}</th><th>${esc(t('c_present'))}</th><th>${esc(t('c_late'))}</th><th>${esc(t('c_late_t'))}</th>
-      <th>${esc(t('c_absent'))}</th><th>${esc(t('c_excused'))}</th><th>${esc(t('c_open'))}</th><th>${esc(t('c_hours'))}</th></tr></thead><tbody>${rows}</tbody></table>
+      <th>${esc(t('c_absent'))}</th><th>${esc(t('c_leave'))}</th><th>${esc(t('c_excused'))}</th><th>${esc(t('c_open'))}</th><th>${esc(t('c_hours'))}</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="sig"><div>${esc(t('sig_hr'))}</div><div>${esc(t('sig_gm'))}</div></div>
       <footer><span>${esc(I.lang === 'en' ? s.company_en : s.company_ar)}</span><span>${esc(t('print_by'))} ${esc(new Date().toLocaleString(I.locale, { timeZone: tz() }))}</span></footer>
       <script>window.onload=function(){setTimeout(function(){window.print()},500)}<\/script></body></html>`);
@@ -231,10 +241,10 @@
         try { data = await A.call('admin_report', { p_from: range[0], p_to: range[1], p_employee: e.id }); } catch (err) { $('#hBody', el).innerHTML = `<div class="empty">${esc(U.errorText(err))}</div>`; return; }
         const st = compute(data, [e])[0];
         $('#hBody', el).innerHTML = `<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));margin-bottom:12px">
-          ${[['c_present', U.n(st.present), 'ok'], ['c_late', U.n(st.late), 'warn'], ['c_absent', U.n(st.absent), 'bad'], ['c_excused', U.n(st.excused), 'info'], ['c_hours', esc(hhmm(st.worked)), '']]
+          ${[['c_present', U.n(st.present), 'ok'], ['c_late', U.n(st.late), 'warn'], ['c_absent', U.n(st.absent), 'bad'], ['c_leave', U.n(st.leave), 'info'], ['c_hours', esc(hhmm(st.worked)), '']]
             .map(([k, v, c]) => `<div class="kpi ${c}" style="cursor:default;padding:12px"><div class="k"><i></i>${esc(t(k))}</div><div class="v num" style="font-size:22px">${v}</div></div>`).join('')}</div>
           <div class="list">${st.rows.slice().reverse().map((r) => `<div class="li ${r.in ? 'tap' : ''}" data-d="${r.date}"><div class="main"><div class="t">${esc(U.fmtDate(r.date, { year: 'numeric' }))}</div>
-            <div class="s num">${r.in ? `${U.fmtTime(r.in, tz())} → ${r.out ? U.fmtTime(r.out, tz()) : '—'} · ${esc(U.fmtMinutes(r.worked))}${r.lateMin ? ' · +' + esc(U.fmtMinutes(r.lateMin)) : ''}` : ''}${r.note ? ' · ' + esc(r.note) : ''}</div></div>
+            <div class="s num">${r.in ? `${U.fmtTime(r.in, tz())} → ${r.out ? U.fmtTime(r.out, tz()) : '—'} · ${esc(U.fmtMinutes(r.worked))}${r.lateMin ? ' · +' + esc(U.fmtMinutes(r.lateMin)) : ''}${r.shift ? ` · <span dir="ltr">${esc(r.shift)}</span>` : ''}` : ''}${r.note ? ' · ' + esc(r.note) : ''}</div></div>
             ${U.pill(r.status === 'open' ? 'open' : r.status)}</div>`).join('') || `<div class="empty">${esc(t('no_data'))}</div>`}</div>
           <button class="btn ghost block" id="hX" style="margin-top:14px">${U.ICONS.download}${esc(t('hist_export'))}</button>`;
         $$('#hBody [data-d]', el).forEach((r) => { r.onclick = () => A.dayDetail(e.id, r.dataset.d, load); });

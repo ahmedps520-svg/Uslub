@@ -13,13 +13,13 @@
     a_login_h: ['لوحة الموارد البشرية', 'HR dashboard'], a_login_lead: ['سجّل الدخول لإدارة الحضور والموظفين', 'Sign in to manage attendance and staff'],
     a_user: ['اسم المستخدم', 'Username'], a_pass: ['كلمة المرور', 'Password'], a_forgot: ['نسيت كلمة المرور؟', 'Forgot password?'], a_emp_app: ['تطبيق الموظفين', 'Employee app'],
     nav_today: ['اليوم', 'Today'], nav_employees: ['الموظفون', 'Employees'], nav_records: ['السجلات', 'Records'], nav_reports: ['التقارير', 'Reports'],
-    nav_excuses: ['الأعذار', 'Excuses'], nav_settings: ['الإعدادات', 'Settings'],
+    nav_excuses: ['الإجازات', 'Leave'], nav_settings: ['الإعدادات', 'Settings'],
     // today
     today_title: ['حضور اليوم', "Today's attendance"], day_title: ['الحضور', 'Attendance'],
     k_in: ['في المكتب الآن', 'In office now'], k_present: ['سجّلوا حضورهم', 'Checked in'], k_late: ['متأخرون', 'Late'], k_absent: ['لم يسجلوا', 'Not checked in'],
-    k_excused: ['بعذر', 'Excused'], k_rejects: ['محاولات خارج النطاق', 'Out-of-range attempts'], of_n: ['من {n}', 'of {n}'],
+    k_excused: ['إجازة / عذر', 'Leave / excused'], k_rejects: ['محاولات خارج النطاق', 'Out-of-range attempts'], of_n: ['من {n}', 'of {n}'],
     f_all: ['الكل', 'All'], f_in: ['في المكتب', 'In office'], f_left: ['انصرفوا', 'Left'], f_late: ['متأخرون', 'Late'], f_absent: ['غائبون', 'Absent'],
-    f_excused: ['بعذر', 'Excused'], f_not_yet: ['لم يبدأ دوامهم', 'Not started'], f_rejects: ['محاولات مرفوضة', 'Refused attempts'],
+    f_excused: ['إجازة / عذر', 'Leave / excused'], f_not_yet: ['لم يبدأ دوامهم', 'Not started'], f_rejects: ['محاولات مرفوضة', 'Refused attempts'],
     search_emp: ['ابحث بالاسم أو الهوية أو القسم', 'Search by name, ID or department'],
     col_emp: ['الموظف', 'Employee'], col_state: ['الحالة', 'Status'], col_in: ['الحضور', 'In'], col_out: ['الانصراف', 'Out'], col_worked: ['المدة', 'Worked'], col_dist: ['المسافة', 'Distance'],
     chart_title: ['آخر 14 يوماً', 'Last 14 days'], chart_on: ['في الوقت', 'On time'], chart_late: ['متأخر', 'Late'],
@@ -108,6 +108,21 @@
     fg_done: ['تم تعيين كلمة المرور. سجّل الدخول الآن.', 'Password set. Sign in now.'], fg_set: ['تعيين كلمة المرور', 'Set password'],
     wd0: ['الأحد', 'Sun'], wd1: ['الاثنين', 'Mon'], wd2: ['الثلاثاء', 'Tue'], wd3: ['الأربعاء', 'Wed'], wd4: ['الخميس', 'Thu'], wd5: ['الجمعة', 'Fri'], wd6: ['السبت', 'Sat'],
     signout_q: ['تسجيل الخروج من لوحة الموارد البشرية؟', 'Sign out of the HR dashboard?'],
+    lv_title: ['الإجازات والأعذار', 'Leave & excuses'], lv_sub: ['طلبات الإجازة، الأعذار الطبية، والإجازات الرسمية والمطوّلة', 'Leave requests, sick notes, and public holidays & long weekends'],
+    lt_requests: ['طلبات الإجازة', 'Leave requests'], lt_notes: ['الأعذار الطبية', 'Sick notes'], lt_holidays: ['الإجازات الرسمية والمطوّلة', 'Holidays & long weekends'],
+    f_upcoming: ['القادمة', 'Upcoming'], lv_add: ['إضافة إجازة لموظف', 'Add leave for an employee'], lv_add_d: ['مثلاً عندما يطلب الموظف إجازة شفهياً. تُعتمد مباشرة.', 'For example when an employee asks in person. It is approved right away.'],
+    lv_emp: ['الموظف', 'Employee'], lv_kind: ['نوع الإجازة', 'Leave type'], lv_reason: ['السبب', 'Reason'], lv_none: ['لا توجد طلبات هنا', 'No requests here'],
+    lv_by_hr: ['أضافتها الموارد البشرية', 'Added by HR'], lv_requested: ['طُلبت {d}', 'Requested {d}'], lv_reject_reason: ['سبب الرفض (يظهر للموظف) *', 'Reason (shown to the employee) *'],
+    lv_approve_note: ['ملاحظة للموظف (اختياري)', 'Note to the employee (optional)'], lv_del_q: ['حذف هذه الإجازة؟', 'Delete this leave?'], lv_saved: ['تمت إضافة الإجازة', 'Leave added'],
+    'e.reason_required': ['اكتب سبب الرفض', 'Write the reason'], 'e.leave_overlap': ['يوجد طلب إجازة آخر في نفس الأيام', 'There is already leave on those days'],
+    lv_annual: ['إجازة سنوية', 'Annual leave'], lv_emergency: ['إجازة اضطرارية', 'Emergency leave'], lv_unpaid: ['إجازة بدون راتب', 'Unpaid leave'], lv_other: ['أخرى', 'Other'],
+    hd_add: ['إضافة إجازة رسمية / مطوّلة', 'Add holiday / long weekend'], hd_edit: ['تعديل الإجازة', 'Edit holiday'], hd_name: ['الاسم (عربي)', 'Name (Arabic)'], hd_name_en: ['الاسم (إنجليزي)', 'Name (English)'],
+    hd_office: ['تشمل', 'Applies to'], hd_all: ['جميع المكاتب', 'All offices'], hd_none: ['لا توجد إجازات رسمية مضافة', 'No holidays added'], hd_past: ['السابقة', 'Past'],
+    hd_d: ['أيام إجازة لكل الموظفين أو لمكتب واحد، مثل اليوم الوطني أو إجازة مطوّلة بعد العيد. لا تُحتسب غياباً.', 'Days off for everyone or one office, like National Day or a long weekend after Eid. They never count as absence.'],
+    hd_del_q: ['حذف هذه الإجازة الرسمية؟', 'Delete this holiday?'], hd_days: ['{n} يوم', '{n} day(s)'],
+    o_shifts: ['الدوام المرن (يختار الموظف يومياً)', 'Flexible shifts (employee picks daily)'],
+    o_shifts_d: ['أضف أكثر من خيار (مثل 10–6 أو 11–7) ليختار الموظف دوامه كل يوم من التطبيق، ويُحتسب التأخير حسب اختياره. اتركها فارغة لدوام واحد حسب الجدول.', 'Add several options (e.g. 10–6 or 11–7): employees pick each day in the app and lateness follows their pick. Leave empty for one fixed shift from the schedule.'],
+    o_add_shift: ['إضافة خيار', 'Add option'], shift_word: ['الدوام', 'Shift'], shift_opts: ['خيارات: {s}', 'Options: {s}'],
   });
 
   const NAV = [['today', 'grid'], ['employees', 'users'], ['records', 'camera'], ['reports', 'chart'], ['excuses', 'doc'], ['settings', 'gear']];
@@ -254,7 +269,10 @@
     return state.list;
   }
   async function refreshPending() {
-    try { const r = await call('admin_excuses', { p_status: 'pending', p_limit: 1 }); state.pending = r.pending; drawNav(); } catch (e) {}
+    try {
+      const [x, l] = await Promise.all([call('admin_excuses', { p_status: 'pending', p_limit: 1 }), call('admin_leaves', { p_status: 'pending' })]);
+      state.pendingNotes = x.pending; state.pendingLeave = l.pending; state.pending = x.pending + l.pending; drawNav();
+    } catch (e) {}
   }
   const head = (eyebrow, title, sub, actions) => `<div class="page-head"><div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="actions">${actions || ''}</div></div>`;
   const avatar = (r, photo) => `<div class="avatar">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(this.dataset.i))" data-i="${esc(U.initials(U.displayName(r)))}">` : esc(U.initials(U.displayName(r)))}</div>`;
@@ -310,7 +328,7 @@
     if (state.office && !offs.some((x) => x.id === state.office) && state.office !== '_none') state.office = '';
     const rows = o.rows.filter((r) => !state.office || r.office_id === state.office || (state.office === '_none' && !r.office_id));
     const c = (f) => rows.filter(f).length;
-    const k = { in: c((r) => r.state === 'in'), present: c((r) => r.check_in), late: c((r) => r.status === 'late'), absent: c((r) => r.state === 'absent'), excused: c((r) => r.state === 'excused'), rejects: rows.reduce((n, r) => n + (r.rejects || 0), 0) };
+    const k = { in: c((r) => r.state === 'in'), present: c((r) => r.check_in), late: c((r) => r.status === 'late'), absent: c((r) => r.state === 'absent'), excused: c((r) => r.state === 'excused' || r.state === 'leave' || r.state === 'holiday'), rejects: rows.reduce((n, r) => n + (r.rejects || 0), 0) };
     const total = rows.length;
     const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
     const kpi = (key, cls, n, showOf) => `<button class="kpi ${cls} ${state.filter === key ? 'on' : ''}" data-f="${key}"><div class="k"><i></i>${esc(t('k_' + key))}</div>
@@ -354,7 +372,7 @@
   }
   const FILTERS = {
     all: () => true, in: (r) => r.state === 'in', present: (r) => !!r.check_in, left: (r) => r.state === 'left', late: (r) => r.status === 'late',
-    absent: (r) => r.state === 'absent', excused: (r) => r.state === 'excused', not_yet: (r) => r.state === 'not_yet', rejects: (r) => r.rejects > 0,
+    absent: (r) => r.state === 'absent', excused: (r) => ['excused', 'leave', 'holiday'].includes(r.state), not_yet: (r) => r.state === 'not_yet', rejects: (r) => r.rejects > 0,
   };
   function drawTodayList() {
     const o = state.ov, tz = o.timezone;
@@ -364,7 +382,7 @@
       .filter(([f, n]) => f === 'all' || n || state.filter === f);
     $('#tChips').innerHTML = chips.map(([f, n]) => `<button class="chip ${state.filter === f ? 'on' : ''}" data-c="${f}">${esc(t(f === 'present' ? 'k_present' : 'f_' + f))} <b class="num">${n}</b></button>`).join('');
     $$('#tChips .chip').forEach((b) => { b.onclick = () => { state.filter = b.dataset.c; $$('.kpi').forEach((k) => k.classList.toggle('on', k.dataset.f === state.filter)); drawTodayList(); }; });
-    const ORDER = { in: 0, left: 1, not_yet: 2, absent: 3, excused: 4, off: 5 };
+    const ORDER = { in: 0, left: 1, not_yet: 2, absent: 3, leave: 4, excused: 5, holiday: 6, off: 7 };
     const rows = base.filter(FILTERS[state.filter] || FILTERS.all).sort((a, b) => (ORDER[a.state] - ORDER[b.state]) || String(a.check_in || '').localeCompare(String(b.check_in || '')) || U.displayName(a).localeCompare(U.displayName(b), I.lang));
     if (!o.rows.length) {
       $('#tList').innerHTML = `<div class="empty">${U.ICONS.users}<h4>${esc(t('no_emps'))}</h4><button class="btn gold sm" id="addFirst" style="margin-top:12px">${U.ICONS.plus}${esc(t('add_first'))}</button></div>`;
@@ -381,7 +399,7 @@
       <div class="tbl-wrap only-desk"><table class="tbl"><thead><tr><th>${esc(t('col_emp'))}</th><th>${esc(t('col_state'))}</th><th>${esc(t('col_in'))}</th><th>${esc(t('col_out'))}</th><th>${esc(t('col_worked'))}</th><th class="r">${esc(t('col_dist'))}</th></tr></thead>
       <tbody>${rows.map((r) => `<tr class="tap" data-emp="${r.id}"><td><div class="name">${avatar(r, r.in_photo_url)}<div><b>${esc(U.displayName(r))}</b><small>${esc(r.department || r.job_title || '')}</small></div></div></td>
         <td>${stPill(r)}${r.rejects ? ` <span class="pill gold plain" title="${esc(t('rejects_n', { n: r.rejects }))}">${U.n(r.rejects)}×</span>` : ''}${r.edited ? ' <span class="pill info plain">HR</span>' : ''}</td>
-        <td class="num">${U.fmtTime(r.check_in, tz)}</td><td class="num">${r.last_in ? '—' : U.fmtTime(r.check_out, tz)}</td>
+        <td class="num">${U.fmtTime(r.check_in, tz)}${r.shift_start && (r.shifts || []).length > 1 ? `<small class="muted" style="display:block" dir="ltr">${esc(r.shift_start)}–${esc(r.shift_end)}</small>` : ''}</td><td class="num">${r.last_in ? '—' : U.fmtTime(r.check_out, tz)}</td>
         <td class="num">${r.check_in ? esc(U.fmtMinutes(worked(r))) : '—'}</td><td class="num r">${r.in_distance != null ? esc(U.fmtDistance(r.in_distance)) : '—'}</td></tr>`).join('')}</tbody></table></div>
       <div class="pcards only-phone">${rows.map((r) => `<div class="pcard" data-emp="${r.id}">${avatar(r, r.in_photo_url)}<div class="main2"><b>${esc(U.displayName(r))}</b>
         <small class="num">${r.check_in ? `${U.fmtTime(r.check_in, tz)} → ${r.last_in ? '…' : U.fmtTime(r.check_out, tz)} · ${esc(U.fmtMinutes(worked(r)))}` : esc(r.department || '')}</small></div>
@@ -396,7 +414,8 @@
     const tz = state.tz, a = d.attendance;
     const hm = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz }) : '');
     U.sheet(`<div class="sheet-head">${avatar(d.employee)}<div style="flex:1;min-width:0"><span class="eyebrow">${esc(date)}</span><h3 style="margin-top:4px">${esc(U.displayName(d.employee))}</h3>
-        <div class="muted small">${esc(U.fmtDate(date, { year: 'numeric' }))} · ${d.sched ? `${esc(t('col_hours'))} <span class="num" dir="ltr">${esc(d.sched.start)}–${esc(d.sched.end)}</span>` : esc(t('st_off'))}</div></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+        <div class="muted small">${esc(U.fmtDate(date, { year: 'numeric' }))} · ${a && a.shift_start ? `${esc(t('shift_word'))} <span class="num" dir="ltr">${esc(a.shift_start)}–${esc(a.shift_end)}</span>`
+          : d.shifts && d.shifts.length ? `${esc(t('col_hours'))} <span class="num" dir="ltr">${d.shifts.map((x) => esc(x.start) + '–' + esc(x.end)).join(' / ')}</span>` : esc(t('st_off'))}</div></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
       <div class="stats3" style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:6px;margin-bottom:6px">
         <div><div class="tiny muted">${esc(t('col_in'))}</div><b class="num">${a ? U.fmtTime(a.check_in, tz) : '—'}</b></div>
         <div><div class="tiny muted">${esc(t('col_out'))}</div><b class="num">${a && !a.last_in ? U.fmtTime(a.check_out, tz) : '—'}</b></div>
@@ -415,6 +434,7 @@
       <div class="card flat" style="background:var(--surface-2)"><h3 style="font-size:15px">${esc(t('dd_fix'))}</h3><p class="muted small" style="margin:4px 0 14px">${esc(t('dd_fix_sub'))}</p>
         <div class="grid-2" style="margin-bottom:12px"><label class="field"><span>${esc(t('dd_in'))}</span><input class="input num" type="time" id="fxIn" value="${a ? hm(a.check_in) : esc((d.sched || d.employee).start || d.employee.shift_start)}"></label>
           <label class="field"><span>${esc(t('dd_out'))}</span><input class="input num" type="time" id="fxOut" value="${a && !a.last_in ? hm(a.check_out) : (a ? '' : esc((d.sched || {}).end || d.employee.shift_end))}"></label></div>
+        ${d.shifts && d.shifts.length > 1 ? `<label class="field"><span>${esc(t('shift_word'))}</span><select class="input" id="fxShift">${d.shifts.map((x, i) => `<option value="${i}" ${a && a.shift_start === x.start ? 'selected' : ''}>${esc(x.start)} – ${esc(x.end)}</option>`).join('')}</select></label>` : ''}
         <label class="field"><span>${esc(t('dd_note'))}</span><input class="input" id="fxNote" maxlength="200" value="${esc((a && a.note) || '')}"></label>
         <div class="row wrap"><button class="btn" id="fxSave">${esc(t('dd_save'))}</button>${a ? `<button class="btn danger-ghost" id="fxDel">${U.ICONS.trash}${esc(t('dd_delete'))}</button>` : ''}</div></div>`,
     (el, close) => {
@@ -422,7 +442,7 @@
       const after = () => { state.ov = null; close(); if (onChange) onChange(); else if (state.view === 'today') renderToday($('#view')); };
       $('#fxSave', el).onclick = async (ev) => {
         const b = ev.currentTarget; U.busy(b, true);
-        try { await call('admin_fix_day', { p_employee: empId, p_date: date, p_in: $('#fxIn', el).value, p_out: $('#fxOut', el).value || null, p_note: $('#fxNote', el).value.trim() || null }); U.toast(t('dd_saved'), 'ok'); after(); }
+        try { await call('admin_fix_day', { p_employee: empId, p_date: date, p_in: $('#fxIn', el).value, p_out: $('#fxOut', el).value || null, p_note: $('#fxNote', el).value.trim() || null, p_shift: $('#fxShift', el) ? Number($('#fxShift', el).value) : 0 }); U.toast(t('dd_saved'), 'ok'); after(); }
         catch (e) { U.busy(b, false); fail(e); }
       };
       const del = $('#fxDel', el);
@@ -490,10 +510,11 @@
       ${isNew ? '' : `<div class="row wrap" style="margin-top:12px">
         <button class="btn ghost sm" id="fShare">${U.ICONS.share}${esc(t('share_login'))}</button>
         <button class="btn ghost sm" id="fHist">${U.ICONS.calendar}${esc(t('view_history'))}</button>
+        <button class="btn ghost sm" id="fLeave">${U.ICONS.calendar}${esc(t('lv_add'))}</button>
         <span class="spacer"></span><button class="btn danger-ghost sm" id="fDel">${U.ICONS.trash}${esc(t('del_emp'))}</button></div>`}`, (el, close) => {
       const syncHours = () => {
         const off = state.list.offices.find((x) => x.id === $('#fOffice', el).value);
-        $('#fOfficeSched', el).innerHTML = off ? schedSummary(off.schedule) : '';
+        $('#fOfficeSched', el).innerHTML = off ? schedSummary(off.schedule) + ((off.shifts || []).length > 1 ? `<div class="small" style="color:var(--gold-ink)">${esc(t('shift_opts', { s: off.shifts.map((v) => v.join('–')).join(' / ') }))}</div>` : '') : '';
         const custom = !off || $('#fCustom', el).checked;
         $('#fCustom', el).closest('label').classList.toggle('hidden', !off);
         $('#fHours', el).classList.toggle('hidden', !custom);
@@ -520,6 +541,7 @@
       if (isNew) return;
       $('#fShare', el).onclick = () => shareLogin(e, e.pin);
       $('#fHist', el).onclick = () => { close(); A.reports.historySheet(e); };
+      $('#fLeave', el).onclick = () => { close(); leaveForm(e.id); };
       $('#fDel', el).onclick = async () => {
         if (!(await U.confirmSheet(t('del_emp_q', { name: U.displayName(e) }), '', t('delete')))) return;
         try { await call('admin_delete_employee', { p_id: e.id }); await ensureList(true); state.ov = null; close(); U.toast(t('deleted'), 'ok'); render(); } catch (err) { fail(err); }
@@ -580,21 +602,145 @@
     const m = $('#rMore'); if (m) m.onclick = () => { U.busy(m, true); loadRecords(true); };
   }
 
-  /* ───────── EXCUSES ───────── */
+  /* ───────── LEAVE & EXCUSES ───────── */
+  const LEAVE_KINDS = ['annual', 'emergency', 'unpaid', 'other'];
   function renderExcuses(v) {
+    if (!state.lvTab) state.lvTab = 'requests';
+    const tab = state.lvTab;
+    const badge = (n) => (n ? ` <b class="num" style="color:var(--warn)">${n}</b>` : '');
+    v.innerHTML = head('Leave', t('lv_title'), esc(t('lv_sub')),
+      tab === 'requests' ? `<button class="btn gold sm" id="lvAdd">${U.ICONS.plus}${esc(t('lv_add'))}</button>` : tab === 'holidays' ? `<button class="btn gold sm" id="hdAdd">${U.ICONS.plus}${esc(t('hd_add'))}</button>` : '')
+      + `<div class="seg lv-tabs" style="margin-bottom:14px">${[['requests', t('lt_requests') + badge(state.pendingLeave)], ['notes', t('lt_notes') + badge(state.pendingNotes)], ['holidays', t('lt_holidays')]]
+        .map(([k, label]) => `<button class="${tab === k ? 'on' : ''}" data-lt="${k}">${label.replace(/^([^<]*)/, (m) => esc(m))}</button>`).join('')}</div><div id="lvBody"></div>`;
+    $$('[data-lt]').forEach((b) => { b.onclick = () => { state.lvTab = b.dataset.lt; renderExcuses(v); }; });
+    const body = $('#lvBody');
+    if (tab === 'requests') { $('#lvAdd').onclick = () => leaveForm(); renderLeaveReqs(body); }
+    else if (tab === 'holidays') { $('#hdAdd').onclick = () => holidayForm(null); renderHolidays(body); }
+    else renderNotes(body);
+  }
+  function renderNotes(body) {
     const x = state.ex;
-    v.innerHTML = head('Excuses', t('ex_title'), esc(t('ex_sub')), '')
-      + `<div class="chips" style="margin-bottom:14px">${['pending', 'approved', 'rejected', 'all'].map((s) => `<button class="chip ${x.status === s ? 'on' : ''}" data-s="${s}">${esc(t(s === 'all' ? 'f_all' : 'f_' + s))}${s === 'pending' && state.pending ? ` <b class="num">${state.pending}</b>` : ''}</button>`).join('')}</div>
+    body.innerHTML = `<div class="chips" style="margin-bottom:14px">${['pending', 'approved', 'rejected', 'all'].map((s) => `<button class="chip ${x.status === s ? 'on' : ''}" data-s="${s}">${esc(t(s === 'all' ? 'f_all' : 'f_' + s))}${s === 'pending' && state.pendingNotes ? ` <b class="num">${state.pendingNotes}</b>` : ''}</button>`).join('')}</div>
       <section class="card" id="xList">${skeleton()}</section>`;
-    $$('.chip[data-s]').forEach((b) => { b.onclick = () => { x.status = b.dataset.s; renderExcuses(v); }; });
+    $$('.chip[data-s]', body).forEach((b) => { b.onclick = () => { x.status = b.dataset.s; renderNotes(body); }; });
     loadExcuses();
+  }
+  const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400e3) + 1;
+  const range = (a, b) => `${esc(U.fmtDate(a, { year: 'numeric' }))}${b !== a ? ' → ' + esc(U.fmtDate(b, { year: 'numeric' })) : ''}`;
+  async function renderLeaveReqs(body) {
+    if (!state.lvStatus) state.lvStatus = 'pending';
+    const st = state.lvStatus;
+    body.innerHTML = `<div class="chips" style="margin-bottom:14px">${['pending', 'upcoming', 'approved', 'rejected', 'all'].map((k) => `<button class="chip ${st === k ? 'on' : ''}" data-ls="${k}">${esc(t(k === 'all' ? 'f_all' : 'f_' + k))}${k === 'pending' && state.pendingLeave ? ` <b class="num">${state.pendingLeave}</b>` : ''}</button>`).join('')}</div>
+      <section class="card" id="lvList">${skeleton()}</section>`;
+    $$('[data-ls]', body).forEach((b) => { b.onclick = () => { state.lvStatus = b.dataset.ls; renderLeaveReqs(body); }; });
+    let r;
+    try { r = await call('admin_leaves', st === 'upcoming' ? { p_status: 'approved', p_scope: 'upcoming' } : { p_status: st === 'all' ? null : st }); }
+    catch (e) { $('#lvList').innerHTML = `<div class="empty">${esc(U.errorText(e))}</div>`; return; }
+    if (state.pendingLeave !== r.pending) { state.pendingLeave = r.pending; state.pending = (state.pendingNotes || 0) + r.pending; drawNav(); }
+    const el = $('#lvList'); if (!el) return;
+    if (!r.items.length) { el.innerHTML = `<div class="empty">${U.ICONS.calendar}<h4>${esc(t('lv_none'))}</h4></div>`; return; }
+    el.innerHTML = r.items.map((it) => `<div class="xcard"><div class="ico">${U.ICONS.calendar}</div><div class="bd">
+      <div class="row wrap" style="gap:8px"><b>${esc(U.displayName(it))}</b>${U.pill(it.status)}<span class="pill plain">${esc(t('lv_' + it.kind))}</span>${it.created_by === 'hr' ? `<span class="pill info plain">${esc(t('lv_by_hr'))}</span>` : ''}</div>
+      <div class="small num" style="margin-top:4px">${range(it.date_from, it.date_to)} · ${esc(t('ex_days', { n: U.n(daysBetween(it.date_from, it.date_to)) }))}</div>
+      <div class="tiny muted">${esc(t('lv_requested', { d: U.fmtDate(it.created_at, { weekday: undefined, hour: 'numeric', minute: '2-digit' }, state.tz) }))}</div>
+      ${it.reason ? `<div class="small" style="margin-top:6px">“${esc(it.reason)}”</div>` : ''}${it.review_note ? `<div class="small" style="margin-top:6px;color:var(--gold-ink)">${esc(it.review_note)}</div>` : ''}
+      <div class="acts">${it.status !== 'approved' ? `<button class="btn sm" data-la="approved" data-id="${it.id}">${U.ICONS.check}${esc(t('approve'))}</button>` : ''}
+        ${it.status !== 'rejected' ? `<button class="btn danger-ghost sm" data-la="rejected" data-id="${it.id}">${esc(t('reject'))}</button>` : ''}
+        ${it.status !== 'pending' && it.created_by !== 'hr' ? `<button class="btn ghost sm" data-la="pending" data-id="${it.id}">${esc(t('to_pending'))}</button>` : ''}
+        <button class="icon-btn" data-ldel="${it.id}" aria-label="${esc(t('delete'))}" style="margin-inline-start:auto">${U.ICONS.trash}</button></div></div></div>`).join('');
+    $$('[data-la]', el).forEach((b) => { b.onclick = async () => {
+      const status = b.dataset.la;
+      let note = null;
+      if (status !== 'pending') {
+        note = await askText(t(status === 'rejected' ? 'reject' : 'approve'), t(status === 'rejected' ? 'lv_reject_reason' : 'lv_approve_note'), status === 'rejected');
+        if (note === null) return;
+      }
+      U.busy(b, true);
+      try { await call('admin_review_leave', { p_id: b.dataset.id, p_status: status, p_note: note }); state.ov = null; renderLeaveReqs(body); } catch (e) { U.busy(b, false); fail(e); }
+    }; });
+    $$('[data-ldel]', el).forEach((b) => { b.onclick = async () => {
+      if (!(await U.confirmSheet(t('lv_del_q'), '', t('delete')))) return;
+      try { await call('admin_delete_leave', { p_id: b.dataset.ldel }); state.ov = null; renderLeaveReqs(body); } catch (e) { fail(e); }
+    }; });
+  }
+  // A short text prompt; resolves the text ('' allowed unless required) or null when cancelled.
+  function askText(title, label, required) {
+    return new Promise((res) => {
+      let done = false;
+      U.sheet(`<h3>${esc(title)}</h3><label class="field" style="margin-top:14px"><span>${esc(label)}</span><textarea class="input" id="atx" maxlength="300" autofocus></textarea></label>
+        <div class="grid-2"><button class="btn ghost" data-close>${esc(t('cancel'))}</button><button class="btn ${required ? 'danger' : ''}" id="atxOk">${esc(t('confirm'))}</button></div>`,
+      (s2, close) => { $('#atxOk', s2).onclick = () => {
+        const v2 = $('#atx', s2).value.trim();
+        if (required && !v2) { U.toast(t('e.reason_required'), 'bad'); return $('#atx', s2).focus(); }
+        done = true; close(); res(v2);
+      }; }, () => { if (!done) res(null); });
+    });
+  }
+  function leaveForm(empId) {
+    const today = U.todayISO(state.tz);
+    const emps = state.list.employees.filter((e) => e.active).sort((a, b) => U.displayName(a).localeCompare(U.displayName(b), I.lang));
+    U.sheet(`<div class="sheet-head"><div style="flex:1"><span class="eyebrow">Leave</span><h3 style="margin-top:4px">${esc(t('lv_add'))}</h3><p class="muted small" style="margin-top:4px">${esc(t('lv_add_d'))}</p></div>
+      <button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      <label class="field"><span>${esc(t('lv_emp'))} *</span><select class="input" id="lfEmp"><option value=""></option>${emps.map((e) => `<option value="${e.id}" ${empId === e.id ? 'selected' : ''}>${esc(U.displayName(e))}</option>`).join('')}</select></label>
+      <label class="field"><span>${esc(t('lv_kind'))}</span><select class="input" id="lfKind">${LEAVE_KINDS.map((k) => `<option value="${k}">${esc(t('lv_' + k))}</option>`).join('')}</select></label>
+      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('rec_from'))}</span><input class="input num" type="date" id="lfFrom" value="${today}"></label>
+        <label class="field"><span>${esc(t('rec_to'))}</span><input class="input num" type="date" id="lfTo" value="${today}"></label></div>
+      <label class="field"><span>${esc(t('lv_reason'))}</span><input class="input" id="lfReason" maxlength="300"></label>
+      <button class="btn block" id="lfSave">${esc(t('save'))}</button>`, (el, close) => {
+      $('#lfFrom', el).onchange = () => { if ($('#lfTo', el).value < $('#lfFrom', el).value) $('#lfTo', el).value = $('#lfFrom', el).value; };
+      $('#lfSave', el).onclick = async (ev) => {
+        if (!$('#lfEmp', el).value) return U.toast(t('e.missing_fields'), 'bad');
+        const b = ev.currentTarget; U.busy(b, true);
+        try {
+          await call('admin_create_leave', { p_employee: $('#lfEmp', el).value, p_kind: $('#lfKind', el).value, p_from: $('#lfFrom', el).value, p_to: $('#lfTo', el).value, p_reason: $('#lfReason', el).value.trim() || null });
+          close(); U.toast(t('lv_saved'), 'ok'); state.ov = null; state.lvStatus = 'upcoming'; if (state.view === 'excuses') render();
+        } catch (e) { U.busy(b, false); fail(e); }
+      };
+    });
+  }
+  async function renderHolidays(body) {
+    body.innerHTML = `<p class="muted small" style="margin:-4px 0 14px">${esc(t('hd_d'))}</p><section class="card" id="hdList">${skeleton()}</section>`;
+    let r;
+    try { r = await call('admin_holidays'); } catch (e) { $('#hdList').innerHTML = `<div class="empty">${esc(U.errorText(e))}</div>`; return; }
+    const el = $('#hdList'); if (!el) return;
+    state.holidays = r.items;
+    const today = U.todayISO(state.tz);
+    const up = r.items.filter((h) => h.date_to >= today).sort((a, b) => (a.date_from < b.date_from ? -1 : 1)), past = r.items.filter((h) => h.date_to < today);
+    const row = (h) => `<div class="li"><div class="main"><div class="t">${esc(I.lang === 'en' && h.name_en ? h.name_en : h.name)}</div>
+      <div class="s num">${range(h.date_from, h.date_to)} · ${esc(t('hd_days', { n: U.n(daysBetween(h.date_from, h.date_to)) }))} · ${esc(h.office_id ? U.officeName(state.list.offices.find((o) => o.id === h.office_id)) : t('hd_all'))}</div></div>
+      <button class="btn ghost sm" data-hedit="${h.id}">${U.ICONS.edit}${esc(t('edit'))}</button></div>`;
+    el.innerHTML = r.items.length ? `<div class="list">${up.map(row).join('')}</div>${past.length ? `<h3 class="cap" style="margin:18px 0 4px">${esc(t('hd_past'))}</h3><div class="list" style="opacity:.75">${past.map(row).join('')}</div>` : ''}`
+      : `<div class="empty">${U.ICONS.calendar}<h4>${esc(t('hd_none'))}</h4></div>`;
+    $$('[data-hedit]', el).forEach((b) => { b.onclick = () => holidayForm(r.items.find((h) => h.id === b.dataset.hedit)); });
+  }
+  function holidayForm(h) {
+    const today = U.todayISO(state.tz), isNew = !h;
+    const x = h || { name: '', name_en: '', date_from: today, date_to: today, office_id: null };
+    U.sheet(`<div class="sheet-head"><div style="flex:1"><span class="eyebrow">Holiday</span><h3 style="margin-top:4px">${esc(t(isNew ? 'hd_add' : 'hd_edit'))}</h3></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('hd_name'))} *</span><input class="input" id="hdN" dir="rtl" value="${esc(x.name)}" placeholder="إجازة اليوم الوطني"></label>
+        <label class="field"><span>${esc(t('hd_name_en'))}</span><input class="input" id="hdNe" dir="ltr" value="${esc(x.name_en || '')}" placeholder="National Day"></label></div>
+      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('rec_from'))}</span><input class="input num" type="date" id="hdF" value="${x.date_from}"></label>
+        <label class="field"><span>${esc(t('rec_to'))}</span><input class="input num" type="date" id="hdT" value="${x.date_to}"></label></div>
+      <label class="field"><span>${esc(t('hd_office'))}</span><select class="input" id="hdO"><option value="">${esc(t('hd_all'))}</option>${state.list.offices.map((o) => `<option value="${o.id}" ${x.office_id === o.id ? 'selected' : ''}>${esc(U.officeName(o))}</option>`).join('')}</select></label>
+      <button class="btn block" id="hdSave">${esc(t('save'))}</button>
+      ${isNew ? '' : `<button class="btn danger-ghost block" id="hdDel" style="margin-top:10px">${U.ICONS.trash}${esc(t('delete'))}</button>`}`, (el, close) => {
+      $('#hdF', el).onchange = () => { if ($('#hdT', el).value < $('#hdF', el).value) $('#hdT', el).value = $('#hdF', el).value; };
+      const after = () => { close(); state.ov = null; if (state.view === 'excuses') render(); };
+      $('#hdSave', el).onclick = async (ev) => {
+        const b = ev.currentTarget; U.busy(b, true);
+        try { await call('admin_save_holiday', { p: { id: isNew ? undefined : x.id, name: $('#hdN', el).value.trim(), name_en: $('#hdNe', el).value.trim(), date_from: $('#hdF', el).value, date_to: $('#hdT', el).value, office_id: $('#hdO', el).value || null } }); U.toast(t('saved'), 'ok'); after(); }
+        catch (e) { U.busy(b, false); fail(e); }
+      };
+      const d = $('#hdDel', el);
+      if (d) d.onclick = async () => { if (!(await U.confirmSheet(t('hd_del_q'), '', t('delete')))) return; try { await call('admin_delete_holiday', { p_id: x.id }); after(); } catch (e) { fail(e); } };
+    });
   }
   async function loadExcuses(more) {
     const x = state.ex;
     try {
       const r = await call('admin_excuses', { p_status: x.status === 'all' ? null : x.status, p_before: more ? x.next : null });
       x.items = (more ? x.items : []).concat(r.items); x.next = r.next_before;
-      if (state.pending !== r.pending) { state.pending = r.pending; drawNav(); }
+      if (state.pendingNotes !== r.pending) { state.pendingNotes = r.pending; state.pending = r.pending + (state.pendingLeave || 0); drawNav(); }
     } catch (e) { $('#xList').innerHTML = `<div class="empty">${esc(U.errorText(e))}</div>`; return; }
     if (state.view !== 'excuses') return;
     const el = $('#xList');
@@ -647,7 +793,7 @@
           <div class="obd"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><b>${esc(U.officeName(x))}</b><div class="muted small">${esc(x.address || '')}</div></div>
             <button class="btn ghost sm" data-eoffice="${x.id}">${U.ICONS.edit}${esc(t('edit'))}</button></div>
             <div class="row wrap" style="gap:6px;margin-top:10px"><span class="pill gold plain">${esc(t('office_radius', { r: U.n(x.radius) }))}</span><span class="pill plain">${esc(t('o_emps', { n: U.n(x.employees || 0) }))}</span></div>
-            <div class="osched">${schedSummary(x.schedule)}</div></div></div>`).join('') : `<div class="empty">${U.ICONS.building}<h4>${esc(t('o_no'))}</h4></div>`}</div></section>
+            <div class="osched">${schedSummary(x.schedule)}${(x.shifts || []).length > 1 ? `<div class="small" style="margin-top:4px;color:var(--gold-ink)">${esc(t('shift_opts', { s: x.shifts.map((v) => v.join('–')).join(' / ') }))}</div>` : ''}</div></div></div>`).join('') : `<div class="empty">${U.ICONS.building}<h4>${esc(t('o_no'))}</h4></div>`}</div></section>
 
       <section class="card"><div class="card-head"><div class="ico">${U.ICONS.clock}</div><h3>${esc(t('s_defaults'))}</h3></div><p class="desc">${esc(t('s_defaults_d'))}</p>
         <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_start'))}</span><input class="input num" type="time" id="sStart" value="${esc(s.default_start)}"></label>
@@ -863,6 +1009,8 @@
       <div class="field"><span>${esc(t('o_sched'))}</span><small class="field-hint" style="margin:-4px 0 10px">${esc(t('o_sched_d'))}</small>
         <div class="sched">${WD_ORDER().map((d) => `<div class="srow ${sch[d] ? '' : 'off'}" data-d="${d}"><label class="check"><input type="checkbox" ${sch[d] ? 'checked' : ''}>${esc(t('wd' + d))}</label>
           <input class="input num" type="time" value="${esc(sch[d] ? sch[d][0] : '08:00')}"><span class="faint">–</span><input class="input num" type="time" value="${esc(sch[d] ? sch[d][1] : '17:00')}"></div>`).join('')}</div></div>
+      <div class="field"><span>${esc(t('o_shifts'))}</span><small class="field-hint" style="margin:-4px 0 10px">${esc(t('o_shifts_d'))}</small>
+        <div id="oShifts" class="sched"></div><button type="button" class="btn ghost sm" id="oAddShift" style="margin-top:8px">${U.ICONS.plus}${esc(t('o_add_shift'))}</button></div>
       <button class="btn block" id="oSave">${esc(t('save'))}</button>
       ${isNew ? '' : `<button class="btn danger-ghost block" id="oDel" style="margin-top:10px">${U.ICONS.trash}${esc(t('o_del'))}</button>`}`, (el, close) => {
       const latEl = $('#oLat', el), lngEl = $('#oLng', el), radEl = $('#oRad', el);
@@ -870,7 +1018,17 @@
       radEl.oninput = () => { $('#oRadV', el).textContent = U.n(radEl.value); if (ctl) ctl.radius(Number(radEl.value)); };
       [latEl, lngEl].forEach((inp) => { inp.onchange = () => { const a = parseFloat(latEl.value), b = parseFloat(lngEl.value); if (isFinite(a) && isFinite(b)) setPos(a, b, true); }; });
       initMap($('#oMap', el), x, (lat, lng) => setPos(lat, lng, false)).then((c) => { ctl = c; });
-      $$('.srow', el).forEach((r) => { const cb = $('input[type=checkbox]', r); cb.onchange = () => r.classList.toggle('off', !cb.checked); });
+      $$('.srow', el).forEach((r) => { const cb = $('input[type=checkbox]', r); if (cb) cb.onchange = () => r.classList.toggle('off', !cb.checked); });
+      const shiftList = (x.shifts || []).map((v) => v.slice());
+      const drawShifts = () => {
+        $('#oShifts', el).innerHTML = shiftList.map((v, i) => `<div class="frow" data-i="${i}"><input class="input num" type="time" value="${esc(v[0])}"><span class="faint">–</span><input class="input num" type="time" value="${esc(v[1])}">
+          <button type="button" class="icon-btn" data-rm="${i}" aria-label="${esc(t('delete'))}">${U.ICONS.x}</button></div>`).join('');
+        $$('.frow', el).forEach((r) => { const [a2, b2] = $$('input', r); const i = Number(r.dataset.i); a2.onchange = () => { shiftList[i][0] = a2.value; }; b2.onchange = () => { shiftList[i][1] = b2.value; }; });
+        $$('[data-rm]', $('#oShifts', el)).forEach((b) => { b.onclick = () => { shiftList.splice(Number(b.dataset.rm), 1); drawShifts(); }; });
+        $('#oAddShift', el).classList.toggle('hidden', shiftList.length >= 4);
+      };
+      $('#oAddShift', el).onclick = () => { const last = shiftList[shiftList.length - 1]; shiftList.push(last ? [last[0], last[1]] : ['08:00', '17:00']); drawShifts(); };
+      drawShifts();
       $('#oRead', el).onclick = async (ev) => {
         const b = ev.currentTarget, url = $('#oLink', el).value.trim(); if (!url) return $('#oLink', el).focus();
         U.busy(b, true);
@@ -883,8 +1041,9 @@
       $('#oSave', el).onclick = async (ev) => {
         const schedule = {};
         $$('.srow', el).forEach((r) => { const [cb, a, b] = $$('input', r); if (cb.checked) schedule[r.dataset.d] = [a.value, b.value]; });
+        const shifts = shiftList.filter((v) => v[0] && v[1]);
         const p = { id: isNew ? undefined : x.id, name: $('#oName', el).value.trim(), name_en: $('#oNameEn', el).value.trim(), address: $('#oAddr', el).value.trim(),
-          lat: parseFloat(latEl.value), lng: parseFloat(lngEl.value), radius: Number(radEl.value), schedule };
+          lat: parseFloat(latEl.value), lng: parseFloat(lngEl.value), radius: Number(radEl.value), schedule, shifts };
         if (!isFinite(p.lat) || !isFinite(p.lng)) { p.lat = null; p.lng = null; }
         const b = ev.currentTarget; U.busy(b, true);
         try { await call('admin_save_office', { p }); await ensureList(true); state.ov = null; close(); U.toast(t('saved'), 'ok'); render(); }
@@ -899,7 +1058,7 @@
   }
 
   /* ───────── boot ───────── */
-  const A = window.UslAdmin = { state, call, fail, go, render, ensureList, dayDetail, employeeForm, avatar, head, skeleton, lightbox, $, $$, schedSummary, reports: null };
+  const A = window.UslAdmin = { state, call, fail, go, render, ensureList, dayDetail, employeeForm, avatar, head, skeleton, lightbox, $, $$, schedSummary, leaveForm, reports: null };
   document.documentElement.style.setProperty('--flip', document.documentElement.dir === 'rtl' ? 'scaleX(-1)' : 'none');
   window.addEventListener('usl:lang', () => document.documentElement.style.setProperty('--flip', document.documentElement.dir === 'rtl' ? 'scaleX(-1)' : 'none'));
   setTimeout(() => { if (state.token) showApp(); else showLogin(); }, 0);

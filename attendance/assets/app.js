@@ -14,7 +14,18 @@
     login_bad: ['رقم الهوية أو الرمز السري غير صحيح', 'Incorrect ID number or PIN'],
     show_pin: ['إظهار الرمز', 'Show PIN'],
     hr_link: ['الموارد البشرية', 'HR dashboard'],
-    tab_home: ['الرئيسية', 'Home'], tab_log: ['سجلي', 'My log'], tab_excuses: ['الأعذار', 'Excuses'], tab_me: ['حسابي', 'Account'],
+    tab_home: ['الرئيسية', 'Home'], tab_log: ['سجلي', 'My log'], tab_excuses: ['الطلبات', 'Requests'], tab_me: ['حسابي', 'Account'],
+    shift_pick: ['اختر دوام اليوم', "Pick today's shift"], shift_late_after: ['يُحتسب التأخير بعد {t}', 'Late after {t}'],
+    shift_late_by: ['متأخر {m} عن دوام {t}', 'Late by {m} for the {t} shift'], shift_on_time: ['في الوقت لدوام {t}', 'On time for the {t} shift'],
+    shift_changed: ['تم تغيير دوام اليوم', "Today's shift changed"], shift_leave_at: ['الانصراف {t}', 'Leave at {t}'],
+    holiday_today: ['اليوم إجازة: {n}', 'Today is a holiday: {n}'], leave_today: ['أنت في إجازة اليوم', 'You are on leave today'],
+    rq_leave: ['طلبات الإجازة', 'Leave requests'], rq_new_leave: ['طلب إجازة', 'Request leave'], rq_sick: ['الأعذار الطبية', 'Sick notes'],
+    rq_leave_intro: ['اطلب إجازة لأيام محددة، وسيصلك رد الموارد البشرية هنا.', 'Ask for days off; HR’s answer appears here.'],
+    rq_kind: ['نوع الإجازة', 'Leave type'], rq_reason: ['السبب', 'Reason'], rq_send: ['إرسال الطلب', 'Send request'], rq_sent: ['تم إرسال طلب الإجازة', 'Leave request sent'],
+    rq_cancel: ['إلغاء الطلب', 'Cancel request'], rq_cancel_q: ['إلغاء طلب الإجازة؟', 'Cancel this leave request?'], rq_none: ['لا توجد طلبات إجازة', 'No leave requests'],
+    rq_by_hr: ['أُضيفت من الموارد البشرية', 'Added by HR'], rq_holidays: ['الإجازات الرسمية القادمة', 'Upcoming holidays'],
+    lv_annual: ['إجازة سنوية', 'Annual leave'], lv_emergency: ['إجازة اضطرارية', 'Emergency leave'], lv_unpaid: ['إجازة بدون راتب', 'Unpaid leave'], lv_other: ['أخرى', 'Other'],
+    'e.leave_overlap': ['لديك طلب إجازة آخر في نفس الأيام', 'You already have leave on those days'],
     greet: ['{g}، {name}', '{g}, {name}'], acc_line: ['دقة الموقع ±{a} م', 'Location accuracy ±{a} m'], take_photo: ['التقاط الصورة', 'Take photo'],
     morning: ['صباح الخير', 'Good morning'], evening: ['مساء الخير', 'Good evening'],
     do_in: ['تسجيل الحضور', 'Check in'], do_out: ['تسجيل الانصراف', 'Check out'], do_in_again: ['عودة للمكتب', 'Back in office'],
@@ -117,7 +128,7 @@
   };
   const LOC_OFF = { ios: ['ls.ios_svc', 'ls.off_toggle', 'ls.off_window', 'ls.retry'], android: ['ls.android_bar', 'ls.off_accuracy', 'ls.off_window', 'ls.retry'], other: ['ls.other', 'ls.off_window', 'ls.retry'] };
 
-  const state = { token: U.store.get(TOKEN_KEY), me: null, tab: 'home', offset: 0, pos: null, geo: 'pending', timers: [], month: null, monthData: null, excuses: null };
+  const state = { token: U.store.get(TOKEN_KEY), me: null, tab: 'home', offset: 0, pos: null, geo: 'pending', timers: [], month: null, monthData: null, excuses: null, leaves: null };
 
   document.querySelectorAll('[data-icon]').forEach((el) => { el.outerHTML = U.ICONS[el.dataset.icon]; });
   $('#loginMark').outerHTML = U.MARK;
@@ -182,7 +193,7 @@
   function signOut(expired) {
     if (state.token && !expired) U.rpc('emp_logout', { p_token: state.token }).catch(() => {});
     U.store.del(TOKEN_KEY);
-    state.token = null; state.me = null; state.monthData = null; state.excuses = null;
+    state.token = null; state.me = null; state.monthData = null; state.excuses = null; state.leaves = null;
     clearTimers();
     showLogin();
     if (expired) U.toast(t('e.unauthorized'));
@@ -368,9 +379,13 @@
   const isOff = (date) => { const w = state.me.week; return w ? !w[U.weekdayOf(date)] : (state.me.weekend_days || []).includes(U.weekdayOf(date)); };
   const punchState = () => (state.me.today && state.me.today.last_in ? 'out' : 'in');
   const workedMs = (td, n) => (td ? Number(td.worked_minutes || 0) * 60000 + (td.last_in ? Math.max(0, n - new Date(td.last_in)) : 0) : 0);
+  const holidayOn = (date, list) => (list || state.me.holidays || []).find((h) => h.date_from <= date && h.date_to >= date) || null;
+  const leaveOn = (date, list) => (list || state.me.leaves || []).find((l) => l.status === 'approved' && l.date_from <= date && l.date_to >= date) || null;
   function dayClass(date, rec) {
     const me = state.me;
     if (rec && rec.check_in) return rec.status === 'late' ? 'late' : 'present';
+    if (holidayOn(date)) return 'holiday';
+    if (leaveOn(date)) return 'leave';
     if ((me.excuses || []).some((x) => x.status === 'approved' && x.date_from <= date && x.date_to >= date)) return 'excused';
     if (isOff(date)) return 'off';
     if (date >= me.today_date) return '';
@@ -385,8 +400,8 @@
     const lbl = ps === 'out' ? t('do_out') : td.check_in ? t('do_in_again') : t('do_in');
     const prints = me.today_punches || [];
     const isWeekend = isOff(me.today_date);
-    const todaySched = (me.week || {})[U.weekdayOf(me.today_date)];
-    const status = td.check_in ? U.pill(td.status) : isWeekend ? U.pill('off') : `<span class="pill">${esc(t('not_yet'))}</span>`;
+    const hol = holidayOn(me.today_date), lv = leaveOn(me.today_date);
+    const status = td.check_in ? U.pill(td.status) : hol ? U.pill('holiday') : lv ? U.pill('leave') : isWeekend ? U.pill('off') : `<span class="pill">${esc(t('not_yet'))}</span>`;
     const map = Object.fromEntries((me.history || []).map((h) => [h.work_date, h]));
     let week = '';
     for (let i = 6; i >= 0; i--) {
@@ -415,17 +430,55 @@
           <div><div class="k">${esc(t('worked'))}</div><div class="v num" id="worked">${td.check_in ? '' : '00:00:00'}</div></div>
         </div>
       </section>
-      <section class="card"><div class="shift-row"><div class="ico">${U.ICONS.clock}</div>
-        <div style="flex:1"><div class="bold">${esc(t('today_shift'))}</div><div class="muted small num">${todaySched ? `<span dir="ltr">${esc(todaySched[0])} – ${esc(todaySched[1])}</span>` : esc(t('day_off'))}${me.office ? ' · ' + esc(U.officeName(me.office)) : ''}</div></div>${status}</div></section>
+      ${hol || lv ? `<div class="note" style="margin:0 0 14px">${U.ICONS.calendar}<span>${esc(hol ? t('holiday_today', { n: I.lang === 'en' && hol.name_en ? hol.name_en : hol.name }) : t('leave_today'))}</span></div>` : ''}
+      <section class="card">${shiftCard(status)}</section>
       ${prints.length ? `<div class="section-title"><h2>${esc(t('today_prints'))}</h2></div>
       <section class="card"><div class="timeline">${prints.map((p, i) => `<div class="tl ${p.type}" style="animation-delay:${i * 50}ms"><b>${esc(t(p.type === 'in' ? 'in_word' : 'out_word'))}</b>
         <span class="num">${U.fmtTime(p.at, me.timezone)}</span><span class="meta">${p.source === 'hr' ? esc(t('by_hr')) : p.distance != null ? esc(U.fmtDistance(p.distance)) : ''}</span></div>`).join('')}</div></section>` : ''}
       <div class="section-title"><h2>${esc(t('last7'))}</h2></div>
       <section class="card"><div class="week">${week}</div>
-        <div class="legend">${U.pill('present')}${U.pill('late')}${U.pill('excused')}${U.pill('absent')}</div></section>`;
+        <div class="legend">${U.pill('present')}${U.pill('late')}${U.pill('leave')}${U.pill('absent')}</div></section>`;
   }
 
+  // Today's shift: one fixed shift, or a choice (e.g. 10–6 / 11–7) the employee makes each day.
+  const shiftKey = () => 'usl.shift.' + state.me.employee.id;
+  function chosenShift() {
+    const me = state.me, opts = me.shifts || [], td = me.today;
+    if (td && td.shift_start) { const i = opts.findIndex((o) => o.start === td.shift_start && o.end === td.shift_end); if (i >= 0) return i; }
+    const saved = Number(U.store.get(shiftKey()));
+    return saved >= 0 && saved < opts.length ? saved : 0;
+  }
+  function shiftCard(status) {
+    const me = state.me, opts = me.shifts || [], td = me.today || {};
+    const i = chosenShift(), cur = opts[i];
+    const head = `<div class="shift-row"><div class="ico">${U.ICONS.clock}</div><div style="flex:1"><div class="bold">${esc(t('today_shift'))}</div>
+      <div class="muted small num">${cur ? `<span dir="ltr">${esc(cur.start)} – ${esc(cur.end)}</span>` : esc(t('day_off'))}${me.office ? ' · ' + esc(U.officeName(me.office)) : ''}</div></div>${status}</div>`;
+    if (opts.length < 2) return head;
+    let hint;
+    if (td.check_in) {
+      const late = U.localMinutes(td.check_in, me.timezone) - U.hmToMin(cur.start);
+      hint = td.status === 'late' ? t('shift_late_by', { m: U.fmtMinutes(late), t: cur.start }) : t('shift_on_time', { t: cur.start });
+    } else hint = `${t('shift_late_after', { t: addMin(cur.start, me.grace_minutes) })} · ${t('shift_leave_at', { t: cur.end })}`;
+    return `${head}<div class="divider" style="margin:14px 0 12px"></div>
+      <div class="small bold" style="margin-bottom:8px">${esc(t('shift_pick'))}</div>
+      <div class="seg shift-seg" role="group">${opts.map((o, k) => `<button type="button" class="${k === i ? 'on' : ''} num" data-shift="${k}" dir="ltr">${esc(o.start)} – ${esc(o.end)}</button>`).join('')}</div>
+      <div class="tiny ${td.check_in && td.status === 'late' ? '' : 'muted'}" style="margin-top:8px;${td.check_in && td.status === 'late' ? 'color:var(--warn)' : ''}">${esc(hint)}</div>`;
+  }
+  const addMin = (hm, m) => { const x = U.hmToMin(hm) + Number(m || 0); return `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+  function bindShift() {
+    document.querySelectorAll('[data-shift]').forEach((b) => { b.onclick = async () => {
+      const k = Number(b.dataset.shift);
+      U.store.set(shiftKey(), String(k));
+      U.vibrate(8);
+      if (state.me.today && state.me.today.check_in) {
+        try { await U.rpc('emp_set_shift', { p_token: state.token, p_shift: k }); await loadMe(); U.toast(t('shift_changed'), 'ok'); }
+        catch (e) { if (e.code === 'unauthorized') return signOut(true); return U.toast(U.errorText(e), 'bad'); }
+      }
+      render();
+    }; });
+  }
   function mountHome() {
+    bindShift();
     const tz = state.me.timezone;
     const tick = () => {
       const n = now();
@@ -480,7 +533,7 @@
     $('.lbl', btn).textContent = t('punch_wait');
     try {
       pos = (await freshPosition()) || pos;
-      const r = await U.rpc('emp_punch', { p_token: state.token, p_type: ps, p_lat: pos.lat, p_lng: pos.lng, p_accuracy: pos.acc, p_photo: photo });
+      const r = await U.rpc('emp_punch', { p_token: state.token, p_type: ps, p_lat: pos.lat, p_lng: pos.lng, p_accuracy: pos.acc, p_photo: photo, p_shift: chosenShift() });
       btn.classList.remove('loading', 'locked');
       btn.classList.add('success');
       $('.fp-wrap', btn).innerHTML = U.ICONS.check.replace('<svg', '<svg class="ok-check"');
@@ -587,7 +640,7 @@
     if (state.tab !== 'log') return;
     const md = state.monthData, me = state.me;
     const by = Object.fromEntries(md.days.map((d) => [d.work_date, d]));
-    const excusedOn = (d) => md.excuses.some((x) => x.status === 'approved' && x.date_from <= d && x.date_to >= d);
+    const excusedOn = (d) => md.excuses.some((x) => x.status === 'approved' && x.date_from <= d && x.date_to >= d) || !!leaveOn(d, md.leaves || []);
     const present = md.days.filter((d) => d.check_in).length;
     const late = md.days.filter((d) => d.status === 'late').length;
     const mins = md.days.reduce((s, d) => s + Number(d.worked_minutes || 0), 0);
@@ -600,8 +653,8 @@
     for (let k = 1; k <= r.days; k++) {
       const date = `${state.month}-${String(k).padStart(2, '0')}`;
       const rec = by[date];
-      let cls = date > me.today_date ? 'future' : rec && rec.check_in ? (rec.status === 'late' ? 'late' : 'present') : excusedOn(date) ? 'excused' : isOff(date) ? 'off' : date < me.today_date && date >= (me.employee.created_at || '').slice(0, 10) ? 'absent' : '';
-      if (cls === 'excused') excused++;
+      let cls = date > me.today_date ? 'future' : rec && rec.check_in ? (rec.status === 'late' ? 'late' : 'present') : holidayOn(date, md.holidays || []) ? 'holiday' : leaveOn(date, md.leaves || []) ? 'leave' : excusedOn(date) ? 'excused' : isOff(date) ? 'off' : date < me.today_date && date >= (me.employee.created_at || '').slice(0, 10) ? 'absent' : '';
+      if (cls === 'excused' || cls === 'leave') excused++;
       cells += `<button class="c ${cls} ${rec ? 'has' : ''} ${date === me.today_date ? 'today' : ''} num" data-date="${date}">${k}${rec && rec.edited ? '<i></i>' : ''}</button>`;
     }
     $('#logBody').innerHTML = `
@@ -612,9 +665,9 @@
         <div class="tile"><div class="k">${esc(t('log_excused'))}</div><div class="v num">${U.n(excused)}</div></div>
       </div>
       <section class="card" style="margin-top:14px"><div class="cal">${cells}</div>
-        <div class="legend">${U.pill('present')}${U.pill('late')}${U.pill('excused')}${U.pill('absent')}</div></section>
+        <div class="legend">${U.pill('present')}${U.pill('late')}${U.pill('leave')}${U.pill('holiday')}${U.pill('absent')}</div></section>
       ${md.days.length ? `<section class="card"><div class="list">${md.days.slice().reverse().map((d) => `<div class="li tap" data-date="${d.work_date}">
-        <div class="main"><div class="t">${esc(U.fmtDate(d.work_date))}</div><div class="s num">${U.fmtTime(d.check_in, me.timezone)} → ${d.last_in ? '…' : U.fmtTime(d.check_out, me.timezone)} · ${esc(U.fmtMinutes(d.worked_minutes))}</div></div>
+        <div class="main"><div class="t">${esc(U.fmtDate(d.work_date))}</div><div class="s num">${U.fmtTime(d.check_in, me.timezone)} → ${d.last_in ? '…' : U.fmtTime(d.check_out, me.timezone)} · ${esc(U.fmtMinutes(d.worked_minutes))}${d.shift_start ? ` · <span dir="ltr">${esc(d.shift_start)}–${esc(d.shift_end)}</span>` : ''}</div></div>
         ${d.edited ? `<span class="pill info plain">HR</span>` : ''}${U.pill(d.status)}</div>`).join('')}</div></section>`
         : `<div class="empty">${U.ICONS.calendar}<h4>${esc(t('log_empty'))}</h4></div>`}`;
     document.querySelectorAll('#logBody [data-date]').forEach((b) => b.addEventListener('click', () => { const d = by[b.dataset.date]; if (d) dayDetail(d); }));
@@ -626,19 +679,68 @@
       <div class="kv"><span class="k">${esc(t('check_in'))}</span><span class="v num">${U.fmtTime(d.check_in, tz)}</span></div>
       <div class="kv"><span class="k">${esc(t('check_out'))}</span><span class="v num">${d.last_in ? '—' : U.fmtTime(d.check_out, tz)}</span></div>
       <div class="kv"><span class="k">${esc(t('worked'))}</span><span class="v num">${esc(U.fmtMinutes(d.worked_minutes))}</span></div>
-      <div class="kv"><span class="k">${esc(t('today_shift'))}</span><span class="v">${U.pill(d.status)}</span></div>
+      <div class="kv"><span class="k">${esc(t('today_shift'))}</span><span class="v">${d.shift_start ? `<span class="num" dir="ltr">${esc(d.shift_start)} – ${esc(d.shift_end)}</span> ` : ''}${U.pill(d.status)}</span></div>
       ${d.edited ? `<p class="muted small" style="margin-top:12px">${esc(t('edited_by_hr'))}</p>` : ''}`);
   }
 
   /* ───────── excuses ───────── */
   function excusesView() {
-    return `<div class="greet"><span class="eyebrow">Excuses</span><h1>${esc(t('tab_excuses'))}</h1></div>
-      <section class="card"><p class="muted small" style="margin-bottom:14px">${esc(t('ex_intro'))}</p>
-        <button class="btn gold block" id="exNew">${U.ICONS.plus}${esc(t('ex_new'))}</button></section>
-      <div class="section-title"><h2>${esc(t('ex_mine'))}</h2></div>
-      <section class="card" id="exList"><div class="skel" style="height:56px"></div></section>`;
+    const today = state.me.today_date;
+    const hols = (state.me.holidays || []).filter((h) => h.date_to >= today);
+    return `<div class="greet"><span class="eyebrow">Requests</span><h1>${esc(t('tab_excuses'))}</h1></div>
+      <section class="card"><div class="card-head"><h3>${esc(t('rq_leave'))}</h3></div><p class="muted small" style="margin:-6px 0 14px">${esc(t('rq_leave_intro'))}</p>
+        <button class="btn block" id="lvNew">${U.ICONS.calendar}${esc(t('rq_new_leave'))}</button>
+        <div id="lvList" style="margin-top:12px"><div class="skel" style="height:48px"></div></div></section>
+      ${hols.length ? `<section class="card"><div class="card-head"><h3>${esc(t('rq_holidays'))}</h3></div><div class="list">${hols.map((h) => `<div class="li"><div class="main"><div class="t">${esc(I.lang === 'en' && h.name_en ? h.name_en : h.name)}</div>
+        <div class="s num">${esc(U.fmtDate(h.date_from, { weekday: 'short' }))}${h.date_to !== h.date_from ? ' – ' + esc(U.fmtDate(h.date_to, { weekday: 'short' })) : ''}</div></div>${U.pill('holiday')}</div>`).join('')}</div></section>` : ''}
+      <section class="card"><div class="card-head"><h3>${esc(t('rq_sick'))}</h3></div><p class="muted small" style="margin:-6px 0 14px">${esc(t('ex_intro'))}</p>
+        <button class="btn gold block" id="exNew">${U.ICONS.plus}${esc(t('ex_new'))}</button>
+        <div id="exList" style="margin-top:12px"><div class="skel" style="height:56px"></div></div></section>`;
+  }
+  async function loadLeaves() {
+    try { if (!state.leaves) state.leaves = await U.rpc('emp_leaves', { p_token: state.token }); }
+    catch (e) { if (e.code === 'unauthorized') return signOut(true); $('#lvList').innerHTML = `<div class="empty">${esc(U.errorText(e))}</div>`; return; }
+    if (state.tab !== 'excuses') return;
+    const el = $('#lvList');
+    el.innerHTML = state.leaves.length ? state.leaves.map((l) => {
+      const days = Math.round((Date.parse(l.date_to) - Date.parse(l.date_from)) / 86400e3) + 1;
+      return `<div class="ex-card"><div class="ico">${U.ICONS.calendar}</div><div style="flex:1;min-width:0">
+        <div class="row" style="justify-content:space-between"><b>${esc(t('lv_' + l.kind))}</b>${U.pill(l.status)}</div>
+        <div class="muted small num">${esc(U.fmtDate(l.date_from, { weekday: 'short' }))}${l.date_to !== l.date_from ? ' – ' + esc(U.fmtDate(l.date_to, { weekday: 'short' })) : ''} · ${esc(t('ex_days', { n: U.n(days) }))}</div>
+        ${l.reason ? `<div class="small" style="margin-top:4px">${esc(l.reason)}</div>` : ''}
+        ${l.created_by === 'hr' ? `<div class="tiny muted" style="margin-top:4px">${esc(t('rq_by_hr'))}</div>` : ''}
+        ${l.review_note ? `<div class="small" style="margin-top:6px;color:var(--gold-ink)">${esc(t('ex_hr_note'))}: ${esc(l.review_note)}</div>` : ''}
+        ${l.status === 'pending' ? `<button class="link-btn small" data-cancel="${l.id}" style="margin-top:6px;color:var(--bad)">${esc(t('rq_cancel'))}</button>` : ''}
+      </div></div>`;
+    }).join('') : `<p class="muted small center" style="padding:8px 0">${esc(t('rq_none'))}</p>`;
+    el.querySelectorAll('[data-cancel]').forEach((b) => { b.onclick = async () => {
+      if (!(await U.confirmSheet(t('rq_cancel_q'), '', t('rq_cancel')))) return;
+      try { await U.rpc('emp_cancel_leave', { p_token: state.token, p_id: b.dataset.cancel }); state.leaves = null; render(); } catch (e) { U.toast(U.errorText(e), 'bad'); }
+    }; });
+  }
+  function leaveSheet() {
+    const today = state.me.today_date;
+    U.sheet(`<div class="sheet-head"><div><span class="eyebrow">Leave</span><h3 style="margin-top:6px">${esc(t('rq_new_leave'))}</h3></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      <div class="field"><span>${esc(t('rq_kind'))}</span><div class="kind-pick">${['annual', 'emergency', 'unpaid', 'other'].map((k, i) => `<label><input type="radio" name="lvKind" value="${k}" ${i ? '' : 'checked'}>${esc(t('lv_' + k))}</label>`).join('')}</div></div>
+      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('ex_from'))}</span><input class="input num" type="date" id="lvFrom" value="${U.addDays(today, 1)}" min="${U.addDays(today, -30)}"></label>
+        <label class="field"><span>${esc(t('ex_to'))}</span><input class="input num" type="date" id="lvTo" value="${U.addDays(today, 1)}" min="${U.addDays(today, -30)}"></label></div>
+      <label class="field"><span>${esc(t('rq_reason'))} <span class="faint">(${esc(t('optional'))})</span></span><textarea class="input" id="lvReason" maxlength="300"></textarea></label>
+      <button class="btn block" id="lvSend">${esc(t('rq_send'))}</button>`, (el, close) => {
+      $('#lvFrom', el).onchange = () => { if ($('#lvTo', el).value < $('#lvFrom', el).value) $('#lvTo', el).value = $('#lvFrom', el).value; };
+      $('#lvSend', el).onclick = async (ev) => {
+        const from = $('#lvFrom', el).value, to = $('#lvTo', el).value;
+        if (!from || !to || to < from) return U.toast(t('e.bad_dates'), 'bad');
+        const b = ev.currentTarget; U.busy(b, true);
+        try {
+          await U.rpc('emp_request_leave', { p_token: state.token, p_kind: el.querySelector('[name=lvKind]:checked').value, p_from: from, p_to: to, p_reason: $('#lvReason', el).value.trim() || null });
+          close(); U.toast(t('rq_sent'), 'ok'); state.leaves = null; render();
+        } catch (e) { U.busy(b, false); if (e.code === 'unauthorized') return signOut(true); U.toast(U.errorText(e), 'bad'); }
+      };
+    });
   }
   async function mountExcuses() {
+    $('#lvNew').onclick = leaveSheet;
+    loadLeaves();
     $('#exNew').onclick = excuseSheet;
     try {
       if (!state.excuses) state.excuses = await U.rpc('emp_excuses', { p_token: state.token });

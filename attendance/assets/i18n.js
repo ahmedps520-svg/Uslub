@@ -59,7 +59,7 @@
     check_in: ['الحضور', 'Check-in'], check_out: ['الانصراف', 'Check-out'], worked: ['ساعات العمل', 'Hours worked'],
     st_present: ['في الوقت', 'On time'], st_late: ['متأخر', 'Late'], st_absent: ['غائب', 'Absent'], st_excused: ['بعذر', 'Excused'],
     st_off: ['إجازة أسبوعية', 'Weekend'], st_in: ['في المكتب', 'In office'], st_left: ['انصرف', 'Left'], st_not_yet: ['لم يبدأ دوامه', 'Not started'],
-    st_open: ['لم يسجل انصراف', 'No check-out'], edited_by_hr: ['معدّل من الموارد البشرية', 'Corrected by HR'],
+    st_open: ['لم يسجل انصراف', 'No check-out'], st_leave: ['إجازة', 'On leave'], st_holiday: ['إجازة رسمية', 'Holiday'], edited_by_hr: ['معدّل من الموارد البشرية', 'Corrected by HR'],
     ex_pending: ['قيد المراجعة', 'Under review'], ex_approved: ['معتمد', 'Approved'], ex_rejected: ['مرفوض', 'Rejected'],
     ex_sick: ['إجازة مرضية', 'Sick leave'], ex_other: ['عذر آخر', 'Other excuse'],
     // errors

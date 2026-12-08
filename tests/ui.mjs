@@ -19,7 +19,7 @@ const call = async (action, args = {}) => {
 // seed
 const admin = (await call('admin_login', { p_username: 'admin', p_password: 'Test-Admin-1' })).token;
 const WEEK = (days, a, b) => Object.fromEntries(days.map((d) => [d, [a, b]]));
-await call('admin_save_office', { p_token: admin, p: { name: 'مكتب جدة', name_en: 'Jeddah office', address: 'حي الروضة، شارع الأمير سعود الفيصل', lat: OFFICE.latitude, lng: OFFICE.longitude, radius: 250, schedule: WEEK([0, 1, 2, 3, 4], '08:00', '17:00') } });
+await call('admin_save_office', { p_token: admin, p: { name: 'مكتب جدة', name_en: 'Jeddah office', address: 'حي الروضة، شارع الأمير سعود الفيصل', lat: OFFICE.latitude, lng: OFFICE.longitude, radius: 250, schedule: WEEK([0, 1, 2, 3, 4], '10:00', '18:00'), shifts: [['10:00', '18:00'], ['11:00', '19:00']] } });
 await call('admin_save_office', { p_token: admin, p: { name: 'مكتب مكة المكرمة', name_en: 'Makkah office', address: 'حي العوالي', lat: 21.3554723, lng: 39.8900609, radius: 250, schedule: { ...WEEK([6, 0, 1, 2, 3], '08:30', '18:00'), 4: ['08:00', '14:00'] } } });
 const OFFS = (await call('admin_list', { p_token: admin })).offices;
 const people = [
@@ -49,6 +49,13 @@ for (let i = 1; i <= 24; i++) {
 }
 // three colleagues already in today
 const jpeg = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(3000, 7)]).toString('base64');
+{
+  const tk = (await call('emp_login', { p_id: people[3][2], p_pin: '1234' })).token;
+  await call('emp_request_leave', { p_token: tk, p_kind: 'annual', p_from: addDays(today, 3), p_to: addDays(today, 5), p_reason: 'سفر عائلي' });
+  await call('emp_request_leave', { p_token: (await call('emp_login', { p_id: people[0][2], p_pin: '1234' })).token, p_kind: 'emergency', p_from: addDays(today, 10), p_to: addDays(today, 10), p_reason: 'موعد في المستشفى' });
+  await call('admin_create_leave', { p_token: admin, p_employee: ids[5], p_kind: 'annual', p_from: today, p_to: addDays(today, 2), p_reason: 'طلب شفهي' });
+  await call('admin_save_holiday', { p_token: admin, p: { name: 'إجازة اليوم الوطني', name_en: 'National Day holiday', date_from: addDays(today, 14), date_to: addDays(today, 15) } });
+}
 for (const k of [1, 2, 3]) {
   const tok = (await call('emp_login', { p_id: people[k][2], p_pin: '1234' })).token;
   await call('emp_punch', { p_token: tok, p_type: 'in', p_lat: OFFS[k % 3 === 2 ? 1 : 0].lat + 0.0002 * k, p_lng: OFFS[k % 3 === 2 ? 1 : 0].lng, p_accuracy: 14, p_photo: jpeg });
@@ -136,7 +143,14 @@ if (which === 'admin' || which === 'all') {
       await page.click('.side [data-nav="today"]'); await page.waitForTimeout(900);
       const row = await page.$('[data-emp]'); if (row) { await row.click(); await page.waitForTimeout(1200); await shot(page, 'a5-day-detail'); await page.keyboard.press('Escape'); }
       await page.click('.side [data-nav="settings"]'); await page.waitForTimeout(1200);
-      await page.click('[data-eoffice]'); await page.waitForTimeout(1500); await shot(page, 'a8-office-edit'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      await page.click('[data-eoffice]'); await page.waitForTimeout(1500); await page.evaluate(() => { const s = document.querySelector('.sheet'); s.scrollTop = s.scrollHeight; }); await shot(page, 'a8-office-edit'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      await page.click('.side [data-nav="excuses"]'); await page.waitForTimeout(1200); await shot(page, 'a9-leave-requests');
+      await page.click('[data-lt="holidays"]'); await page.waitForTimeout(1000); await shot(page, 'a10-holidays');
+      await page.click('#hdAdd'); await page.waitForTimeout(500); await shot(page, 'a11-holiday-add'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      await page.click('[data-lt="requests"]'); await page.waitForTimeout(800); await page.click('#lvAdd'); await page.waitForTimeout(500); await shot(page, 'a12-leave-add'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      await page.click('[data-la="rejected"]'); await page.waitForTimeout(500); await page.fill('#atx', 'ضغط عمل في المشروع'); await page.click('#atxOk'); await page.waitForTimeout(1000);
+      await page.click('[data-ls="all"]'); await page.waitForTimeout(1000); await shot(page, 'a13-leave-all');
       await page.click('.side [data-nav="employees"]'); await page.waitForTimeout(800);
       const er = await page.$('[data-edit]'); if (er) { await er.click(); await page.waitForTimeout(700); await shot(page, 'a6-employee-edit'); await page.keyboard.press('Escape'); }
       await page.click('.side .lang-switch [data-lang="en"]'); await page.click('.side [data-nav="today"]'); await page.waitForTimeout(1000);

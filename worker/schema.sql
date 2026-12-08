@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS offices (
   lat REAL NOT NULL, lng REAL NOT NULL,
   radius INTEGER NOT NULL DEFAULT 250,
   schedule TEXT,
+  shifts TEXT,                     -- flexible shifts the employee picks from daily: [["10:00","18:00"],["11:00","19:00"]]
   sort INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
@@ -73,6 +74,7 @@ CREATE TABLE IF NOT EXISTS attendance (
   edited INTEGER NOT NULL DEFAULT 0,       -- corrected by HR
   note TEXT,
   office_id TEXT,
+  shift_start TEXT, shift_end TEXT,          -- the shift picked that day
   UNIQUE (employee_id, work_date)
 );
 CREATE INDEX IF NOT EXISTS attendance_date_idx ON attendance (work_date);
@@ -131,6 +133,31 @@ CREATE TABLE IF NOT EXISTS excuses (
 );
 CREATE INDEX IF NOT EXISTS excuses_emp_idx ON excuses (employee_id, date_from);
 CREATE INDEX IF NOT EXISTS excuses_created_idx ON excuses (created_at);
+
+-- Leave: requested in the app (HR approves/rejects with a reason) or entered by HR (approved).
+CREATE TABLE IF NOT EXISTS leaves (
+  id TEXT PRIMARY KEY,
+  employee_id TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'annual',       -- annual | emergency | unpaid | other
+  date_from TEXT NOT NULL, date_to TEXT NOT NULL,
+  reason TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',    -- pending | approved | rejected
+  review_note TEXT,
+  created_by TEXT NOT NULL DEFAULT 'employee',
+  created_at TEXT NOT NULL, reviewed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS leaves_emp_idx ON leaves (employee_id, date_from);
+CREATE INDEX IF NOT EXISTS leaves_status_idx ON leaves (status, date_from);
+
+-- Public holidays and long weekends: a day off for everyone (office_id NULL) or one office.
+CREATE TABLE IF NOT EXISTS holidays (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL, name_en TEXT,
+  date_from TEXT NOT NULL, date_to TEXT NOT NULL,
+  office_id TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS holidays_date_idx ON holidays (date_from, date_to);
 
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,

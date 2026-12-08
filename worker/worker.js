@@ -313,7 +313,8 @@ async function requireEmployee(db, token) {
   if (!e || !Number(e.active)) throw new Fail('unauthorized', 401);
   return e;
 }
-const requireAdmin = (db, token) => session(db, token, 'admin');
+// HR sign-in, or the Uslub Brain service key (checked in handleApi, limited to SERVICE_ACTIONS).
+const requireAdmin = (db, token) => (db.service ? Promise.resolve({ kind: 'admin', service: true }) : session(db, token, 'admin'));
 
 function deviceLabel(ua) {
   ua = String(ua || '');
@@ -1215,6 +1216,11 @@ function cors(req, env, res) {
   return new Response(res.body, { status: res.status, headers: h });
 }
 
+// HR actions Uslub Brain may call: read attendance, employees, reports and excuses; add/update and import
+// employees; review excuses; correct a day. Never settings, passwords, PIN resets or deletions.
+const SERVICE_ACTIONS = new Set(['admin_overview', 'admin_day', 'admin_list', 'admin_report', 'admin_punches', 'admin_excuses', 'admin_issues',
+  'admin_review_excuse', 'admin_save_employee', 'admin_import_employees', 'admin_fix_day']);
+
 async function handleApi(req, env) {
   if (req.method !== 'POST') return Response.json({ message: 'method_not_allowed' }, { status: 405 });
   let body;
@@ -1226,8 +1232,15 @@ async function handleApi(req, env) {
     ip: (req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0] || '').trim(),
   };
   if (Number(env.HASH_ITER) > 0) ITER = Math.min(100000, Number(env.HASH_ITER));
+  const db = makeDb(env);
+  // Uslub Brain (the CEO's Claude connector) calls a fixed set of HR actions with a shared service key.
+  if (typeof body.p_token === 'string' && body.p_token.startsWith('svc_')) {
+    const okKey = env.BRAIN_SERVICE_KEY && (await sha256(body.p_token)) === (await sha256(env.BRAIN_SERVICE_KEY));
+    if (!okKey || !SERVICE_ACTIONS.has(name)) return Response.json({ message: 'unauthorized' }, { status: 401 });
+    db.service = true;
+  }
   try {
-    return Response.json(await actions[name](makeDb(env), body));
+    return Response.json(await actions[name](db, body));
   } catch (err) {
     if (err instanceof Fail) return Response.json({ message: err.message, ...(err.extra || {}) }, { status: err.status });
     console.error('unhandled', err && err.stack ? err.stack : String(err));

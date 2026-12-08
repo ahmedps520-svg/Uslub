@@ -17,3 +17,6 @@ node tests/api.test.mjs            # server logic against a local D1 (node:sqlit
 node tests/dev-server.mjs          # run everything locally on http://localhost:8787  (admin / Test-Admin-1)
 NODE_PATH=$(npm root -g) node tests/ui.mjs   # browser walkthrough with screenshots in tests/out/
 ```
+
+## Link with Uslub Brain (Claude)
+The CEO's Claude connector (`brain/`) reads and manages attendance through a Cloudflare service binding. It uses one shared key, the `BRAIN_SERVICE_KEY` secret here, which `brain/server/deploy.py` sets. That key works only for the actions in `SERVICE_ACTIONS` in `worker/worker.js`: overview, day, list, report, punches, excuses, issues, review excuse, save and import employees, and fix day. It can never reach settings, passwords, PIN resets or deletions. See `brain/README.md`.

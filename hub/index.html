@@ -80,7 +80,7 @@
       s3_l: ['تقارير Excel وطباعة|سجل الصور والمحاولات المرفوضة|ملخص يومي بالبريد', 'Excel and print reports|Photo log and refused attempts|Daily email summary'],
       s4_t: ['عقل أسلوب', 'Uslub Brain'], s4_p: ['الذاكرة الدائمة لـ Claude: كل محادثة جديدة تبدأ وهو يعرف الرئيس التنفيذي والشركة والتواقيع وجهات الاتصال — ويحفظ الجديد بأوامر مثل «احفظ» و«ثبّت».',
         'Claude’s permanent memory: every new chat starts knowing the CEO, the company, signatures and contacts, and saves new things with commands like “remember” and “pin”.'],
-      s4_l: ['موصل MCP لـ claude.ai والكمبيوتر والجوال|لوحة لعرض الذاكرة وتعديلها|خاص ومحمي — لا شيء منه على الموقع العام', 'MCP connector for claude.ai, desktop and mobile|Dashboard to view and edit the memory|Private and protected: nothing on the public site'],
+      s4_l: ['موصل MCP لـ claude.ai والكمبيوتر والجوال|يقرأ نظام الحضور ويصدر تقارير Excel ويستورد الموظفين|خاص ومحمي — لا شيء منه على الموقع العام', 'MCP connector for claude.ai, desktop and mobile|Reads the attendance system, exports Excel reports, imports employees|Private and protected: nothing on the public site'],
       s4_guide: ['طريقة الربط', 'How to connect'],
       l1: ['العملاء', 'Clients'], l1s: ['التعريف والتواصل', 'Discover & contact'], l2: ['الحضور', 'Attendance'], l2s: ['الموظفون والموارد البشرية', 'Employees & HR'], l3: ['الذاكرة', 'Memory'], l3s: ['الرئيس التنفيذي و Claude', 'CEO & Claude'],
       n_visitor: ['زائر', 'Visitor'], n_site: ['الموقع الرسمي', 'Website'], n_shatha: ['المهندسة شذى', 'Engineer Shatha'], n_wa: ['واتساب / اتصال', 'WhatsApp / call'],
@@ -115,7 +115,7 @@
       document.getElementById('lanes').innerHTML = [
         ['l1', 'l1s', n('n_visitor') + w() + n('n_site', 'd') + w(true) + n('n_shatha', 'g') + w() + n('n_wa')],
         ['l2', 'l2s', n('n_emp') + w() + n('n_api', 'd') + w(true) + n('n_hr', 'g')],
-        ['l3', 'l3s', n('n_claude') + w(true) + n('n_brain', 'd') + w(true) + n('n_bdash', 'g')],
+        ['l3', 'l3s', n('n_claude') + w(true) + n('n_brain', 'd') + w(true) + n('n_api') + '<span style="width:18px"></span>' + n('n_bdash', 'g')],
       ].map(([a, b, f]) => `<div class="lane"><div class="lt">${esc(t(a))}<small>${esc(t(b))}</small></div><div class="flow">${f}</div></div>`).join('');
       document.getElementById('facts').innerHTML = `
         <div class="fact"><span class="eyebrow">Jeddah</span><b>${esc(t('f_jed'))}</b><p>${esc(t('f_jed_a'))}</p><p class="muted small">${esc(t('f_jed_h'))}</p>

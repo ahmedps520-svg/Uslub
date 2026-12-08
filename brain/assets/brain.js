@@ -72,6 +72,11 @@
     st_export: ['تصدير الذاكرة', 'Export the memory'], st_export_d: ['نسخة احتياطية كاملة، أو نص مقروء.', 'A complete backup, or readable text.'], st_json: ['JSON (نسخة كاملة)', 'JSON (full backup)'], st_md: ['Markdown (مقروء)', 'Markdown (readable)'],
     st_rotate: ['إنشاء رابط موصل جديد', 'Create a new connector link'], st_rotate_d: ['يتوقف الرابط القديم فوراً، وعليك لصق الرابط الجديد في Claude.', 'The old link stops working at once; paste the new link into Claude.'],
     st_rotate_btn: ['إنشاء رابط جديد', 'Create new link'], st_rotate_done: ['تم إنشاء رابط جديد — حدّثه في Claude', 'New link created — update it in Claude'],
+    st_att: ['الوصول إلى نظام الحضور', 'Attendance system access'],
+    st_att_d: ['يسمح لـ Claude بقراءة الحضور والموظفين والتقارير وإصدار ملفات Excel منها، ومع «كامل» بإضافة الموظفين واستيرادهم واعتماد الأعذار وتصحيح يوم. رموز PIN للموظفين لا تظهر أبداً.',
+      'Lets Claude read attendance, employees and reports and turn them into Excel files; with “Full” it can also add and import employees, approve excuses and correct a day. Employee PINs are never shown.'],
+    att_off: ['متوقف', 'Off'], att_read: ['قراءة فقط', 'Read only'], att_full: ['كامل', 'Full'], att_saved: ['تم تحديث الوصول', 'Access updated'],
+    att_not_ready: ['الربط مع نظام الحضور غير مُعدّ على الخادم بعد.', 'The link to the attendance system is not set up on the server yet.'],
     st_trash: ['المحذوفات', 'Trash'], st_trash_d: ['العناصر المحذوفة يمكن استرجاعها.', 'Deleted items can be restored.'], open: ['فتح', 'Open'], pw_changed: ['تم تغيير كلمة المرور', 'Password changed'],
     ctx_h: ['ما يراه Claude في بداية كل محادثة', 'What Claude sees at the start of every chat'], chars: ['حرف', 'characters'],
     'e.invalid_key': ['الرابط السري غير صحيح', 'That secret link is not valid'], 'e.text_required': ['اكتب النص', 'Enter the text'], 'e.name_required': ['الاسم مطلوب', 'Name is required'],
@@ -502,6 +507,12 @@
   /* ── settings ── */
   function settings() {
     page().innerHTML = head('Settings', t('st_h')) + `<div class="set-grid">
+      <div class="card full"><div class="card-head"><span class="ico">${IC.users}</span><h3>${esc(t('st_att'))}</h3><span class="spacer"></span>
+          <span class="pill ${state.attendance.access === 'full' ? 'ok' : state.attendance.access === 'read' ? 'info' : ''}">${esc(t('att_' + state.attendance.access))}</span></div>
+        <p class="desc">${esc(t('st_att_d'))}</p>${state.attendance.ready ? '' : `<div class="note warn"><span>${IC.alert}</span><span>${esc(t('att_not_ready'))}</span></div>`}
+        <div class="row wrap"><div class="seg" id="attSeg">${['off', 'read', 'full'].map((x) => `<button type="button" data-lv="${x}" class="${state.attendance.access === x ? 'on' : ''}">${esc(t('att_' + x))}</button>`).join('')}</div>
+          <input class="input ltr" type="password" id="attCur" placeholder="${esc(t('st_cur'))}" style="max-width:220px;min-height:40px" autocomplete="current-password">
+          <button class="btn sm" id="attBtn">${esc(t('save'))}</button></div></div>
       <div class="card"><div class="card-head"><span class="ico">${IC.sun}</span><h3>${esc(t('st_look'))}</h3></div>
         <div class="row wrap" style="justify-content:space-between">${U.theme.seg()}${I.switchHtml()}</div></div>
       <div class="card"><div class="card-head"><span class="ico">${IC.download}</span><h3>${esc(t('st_export'))}</h3></div><p class="desc">${esc(t('st_export_d'))}</p>
@@ -516,6 +527,13 @@
         <p class="desc">${esc(t('st_rotate_d'))}</p><div class="row wrap"><input class="input ltr" type="password" id="rotCur" placeholder="${esc(t('st_cur'))}" style="max-width:260px" autocomplete="current-password">
         <button class="btn danger-ghost sm" id="rotBtn">${esc(t('st_rotate_btn'))}</button></div></div>
       <div class="card full"><button class="btn ghost sm" id="outBtn">${IC.logout}${esc(t('sign_out'))}</button></div></div>`;
+    let lv = state.attendance.access;
+    page().querySelectorAll('#attSeg [data-lv]').forEach((b) => { b.onclick = () => { lv = b.dataset.lv; page().querySelectorAll('#attSeg [data-lv]').forEach((x) => x.classList.toggle('on', x === b)); }; });
+    $('#attBtn').onclick = async () => {
+      U.busy($('#attBtn'), true);
+      try { await rpc('attendance_access', { level: lv, current: $('#attCur').value }); U.toast(t('att_saved'), 'ok'); await refresh(); settings(); I.apply(page()); }
+      catch (e) { fail(e); } finally { const b = $('#attBtn'); if (b) U.busy(b, false); }
+    };
     $('#exJson').onclick = async () => { try { const d = await rpc('export', { format: 'json' }); download(`uslub-brain-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(d, null, 2), 'application/json'); } catch (e) { fail(e); } };
     $('#exMd').onclick = async () => { try { const d = await rpc('export', { format: 'markdown' }); download(`uslub-brain-${new Date().toISOString().slice(0, 10)}.md`, d.markdown, 'text/markdown'); } catch (e) { fail(e); } };
     $('#pwForm').onsubmit = async (ev) => {

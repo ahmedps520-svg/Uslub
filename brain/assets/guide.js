@@ -30,6 +30,14 @@
     g_recall: ['استرجع', 'Recall'], g_recall_s: ['«ماذا قلت عن مشروع الروضة؟» — بحث في الذاكرة', '“What did I say about the Al-Rawdah project?”'],
     g_signature: ['التوقيع', 'Signature'], g_signature_s: ['«أعطني توقيع الإيميل بالإنجليزي» أو «حدّث توقيع واتساب»', '“Give me my English email signature” / “update my WhatsApp signature”'],
     g_wrapup: ['احفظ الجلسة', 'Wrap up'], g_wrapup_s: ['«لخّص الجلسة واحفظها» — في نهاية محادثة طويلة', '“Wrap up and save this session” — end of a long chat'],
+    g_att_h: ['الحضور و Excel', 'Attendance & Excel'],
+    g_att_p: ['إذا فُعّل الوصول إلى نظام الحضور من لوحة العقل:', 'When attendance access is turned on in the Brain dashboard:'],
+    g_att1: ['«مين حضر اليوم؟ ومين متأخر؟»', '“Who came in today? Who is late?”'],
+    g_att2: ['«تقرير حضور هذا الشهر لفرع جدة»', '“This month’s attendance report for the Jeddah office”'],
+    g_att3: ['«صدّر ملف الرواتب للشهر الماضي Excel»', '“Export last month’s payroll file as Excel”'],
+    g_att4: ['«أضف موظفاً جديداً: …» أو أرفق ملف Excel وقل «استورد هؤلاء الموظفين»', '“Add a new employee: …” or attach an Excel file and say “import these employees”'],
+    g_att5: ['«اعرض الأعذار المعلقة واعتمد عذر …»', '“Show pending excuses and approve …’s excuse”'],
+    g_att6: ['«اعمل لي جدول Excel بجهات الاتصال / المشاريع / مقارنة العروض»', '“Make me an Excel sheet of my contacts / projects / these offers”'],
     g_more: ['وأيضاً: «احذف…»، «استرجع المحذوف»، «أضف مهمة بتاريخ…»، «احفظ جهة اتصال…»، «صدّر ذاكرتي».', 'Also: “forget …”, “restore it”, “add a task due …”, “save a contact …”, “export my brain”.'],
     g_ci_h: ['اجعل Claude يستخدم العقل دائماً (اختياري)', 'Make Claude always use the brain (optional)'],
     g_ci_p: ['العقل يرسل تعليماته تلقائياً مع كل محادثة. ولمزيد من الضمان، الصق هذا النص في claude.ai ← Settings ← General/Profile ← خانة «What personal preferences should Claude consider in responses?»:', 'The brain sends its own instructions with every chat. For extra certainty, paste this into claude.ai → Settings → General/Profile → “What personal preferences should Claude consider in responses?”:'],
@@ -79,6 +87,9 @@
       <hr class="hair">
       <h3 style="font-size:16px">${esc(t('g_cmds_h'))}</h3><p class="muted small" style="margin:4px 0 12px">${esc(t('g_cmds_p'))}</p>
       <div class="cmds">${cmds}</div><p class="small muted" style="margin-top:10px">${esc(t('g_more'))}</p>
+      <hr class="hair">
+      <h3 style="font-size:16px">${esc(t('g_att_h'))}</h3><p class="muted small" style="margin:4px 0 12px">${esc(t('g_att_p'))}</p>
+      <div class="cmds">${[1, 2, 3, 4, 5, 6].map((i) => `<div class="cmd"><small style="margin:0;color:var(--ink-2);font-size:13.5px">${esc(t('g_att' + i))}</small></div>`).join('')}</div>
       <hr class="hair">
       <h3 style="font-size:16px">${esc(t('g_ci_h'))}</h3><p class="muted small" style="margin:4px 0 10px">${esc(t('g_ci_p'))}</p>
       ${copyBlock(t('g_ci_text'), 'gCi')}

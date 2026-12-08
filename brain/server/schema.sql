@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS brains (
   key_enc TEXT,                                                 -- the key, AES-GCM sealed with BRAIN_SECRET (to show it in the dashboard)
   pass_hash TEXT,                                               -- dashboard password (PBKDF2); NULL until first set-up
   seeded INTEGER NOT NULL DEFAULT 0,
+  attendance_access TEXT NOT NULL DEFAULT 'off',               -- off / read / full: the attendance tools in Claude
   created_at TEXT NOT NULL, last_seen_at TEXT
 );
 
@@ -86,3 +87,10 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
 -- failed sign-in attempts (rate limit)
 CREATE TABLE IF NOT EXISTS attempts (k TEXT NOT NULL, at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS attempts_k ON attempts (k, at);
+
+-- Excel files created by the tools (download link /f/<token>, valid 7 days)
+CREATE TABLE IF NOT EXISTS files (
+  id_hash TEXT PRIMARY KEY, brain_id TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER,
+  data TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS files_exp ON files (expires_at);

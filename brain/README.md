@@ -17,8 +17,18 @@ A persistent memory for Claude, built for the CEO of **Uslub Al-Umran Engineerin
 ## Tools
 `brain_load` · `remember` · `note` · `highlight` (pin / unpin) · `recall` (search) · `list_items` · `update_item` · `forget` (soft delete + restore) · `profile_get` / `profile_set` · `signature_get` / `signature_set` · `contact_save` / `contact_find` · `project_save` · `task_add` / `task_done` · `session_summary` · `history` · `export_brain` (JSON / Markdown). Every tool declares `readOnlyHint` / `destructiveHint`.
 
+## Attendance system and Excel (added later)
+Claude can work with the company attendance system through the Brain. The access level is set per brain in Brain dashboard → Settings: **Off**, **Read only** or **Full**. Changing it needs the dashboard password.
+- **Read:** `attendance_today`, `attendance_employees`, `attendance_report` (same rules as the HR dashboard: late, early, absent, excused, missing check-out, hours, overtime, %), `attendance_employee_log`, `attendance_excuses`, `attendance_issues`, and `attendance_export`, which returns real .xlsx files (report, payroll, daily, employees, today, excuses).
+- **Full:** also `attendance_save_employee` (shows the new PIN once), `attendance_import_employees` (always a preview first, then `confirm=true`), `attendance_review_excuse` and `attendance_fix_day`.
+- **For every brain:** `make_excel` (any list or table → .xlsx), `contacts_import` (bulk contacts), `export_brain` format `excel`.
+- **Files:** Excel files are stored in D1 (`files`) and downloaded from `/f/<token>`. Links last 7 days. Every attendance change is written to the brain's activity history.
+- **The link:** a Cloudflare service binding `ATTENDANCE` → worker `uslub-api`, plus one shared key (`ATTENDANCE_KEY` here = `BRAIN_SERVICE_KEY` there). The attendance worker accepts that key only for `SERVICE_ACTIONS`: overview, day, list, report, punches, excuses, issues, review excuse, save and import employees, fix day. It never allows settings, passwords, PIN resets or deletions. Employee PINs are removed before anything reaches Claude.
+- **Reliability:** D1 occasionally returns a passing "internal error" for a few seconds. The Brain retries attendance calls up to 4 times.
+- **Deploy order:** `python3 worker/deploy.py`, then `python3 brain/server/deploy.py [--attendance full|read|off] [--relink]`.
+
 ## Prompts (slash commands)
-`brief`, `remember`, `note`, `highlight`, `recall`, `signature`, `wrapup`.
+`brief`, `remember`, `note`, `highlight`, `recall`, `signature`, `wrapup`, and `attendance` when attendance access is on.
 - **Claude Code**: `/mcp__uslub-brain__brief`, `/mcp__uslub-brain__wrapup`, …
 - **claude.ai / desktop**: MCP prompts appear in the “+” menu under the connector, where the app version supports them. Plain words work everywhere (“احفظ…”, “لخّص الجلسة واحفظها”), because the tool descriptions and the server instructions teach Claude those phrases.
 
@@ -38,6 +48,7 @@ Search uses a normalised text column plus LIKE (Arabic-aware: أإآٱ→ا, ة�
 python3 brain/server/deploy.py                       # schema + code (idempotent)
 python3 brain/server/deploy.py --new-brain "اسم|Name|المسمى|Title"   # create a brain; prints its secret link once
 node tests/brain.test.mjs                            # MCP session, tools, search, dashboard API, OAuth (local D1)
+node tests/brain-attendance.test.mjs                 # Brain ↔ attendance worker (both local), Excel files opened with openpyxl
 node tests/brain-dev.mjs                             # local server: http://localhost:8790/brain/ (prints a test link)
 NODE_PATH=$(npm root -g) node tests/brain-ui.mjs     # browser walkthrough, screenshots in tests/out/brain/
 ```

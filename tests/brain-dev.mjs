@@ -7,6 +7,8 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
 import worker from '../brain/server/worker.js';
+import attWorker from '../worker/worker.js';
+import { makeEnv as makeAttEnv } from './dev-server.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
@@ -51,6 +53,16 @@ export function makeEnv(port = 8790) {
   };
 }
 
+// Link a local attendance worker (worker/worker.js on its own in-memory D1) the way production does:
+// a service binding plus one shared key (ATTENDANCE_KEY here = BRAIN_SERVICE_KEY there).
+export function attachAttendance(env, key = 'svc_' + randomBytes(16).toString('base64url')) {
+  const attEnv = makeAttEnv(8899);
+  attEnv.BRAIN_SERVICE_KEY = key;
+  env.ATTENDANCE = { fetch: (req) => attWorker.fetch(req, attEnv) };
+  env.ATTENDANCE_KEY = key;
+  return attEnv;
+}
+
 export function addBrain(env, spec = ['مشاري الغامدي', 'Meshari Alghamdi', 'الرئيس التنفيذي', 'Chief Executive Officer (CEO)']) {
   const key = randomBytes(32).toString('base64url');
   const id = 'b_' + randomBytes(6).toString('hex');
@@ -86,6 +98,8 @@ if (process.argv[1] && process.argv[1].endsWith('brain-dev.mjs')) {
   const port = Number(process.argv[2]) || 8790;
   start(port).then(({ env }) => {
     const { key } = addBrain(env);
+    attachAttendance(env);
+    env.DB.sql.prepare("UPDATE brains SET attendance_access = 'full'").run();
     console.log(`brain dev server on http://localhost:${port}/brain/`);
     console.log(`connector link: http://localhost:${port}/mcp/${key}`);
   });

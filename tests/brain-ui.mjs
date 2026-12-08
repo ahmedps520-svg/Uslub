@@ -3,13 +3,14 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-import { start, addBrain } from './brain-dev.mjs';
+import { start, addBrain, attachAttendance } from './brain-dev.mjs';
 
 const PORT = 8790, O = `http://localhost:${PORT}`;
 const OUT = new URL('./out/brain/', import.meta.url).pathname;
 fs.mkdirSync(OUT, { recursive: true });
 const { server, env } = await start(PORT);
 const { key } = addBrain(env);
+attachAttendance(env);
 const errors = [];
 const browser = await chromium.launch();
 
@@ -78,6 +79,11 @@ const noHScroll = async (page, label) => {
   await page.waitForSelector('#guide .g-step');
   await shot(page, '08-connect.png');
   await page.click('.nav [data-view="settings"]');
+  await page.click('#attSeg [data-lv="full"]');
+  await page.fill('#attCur', 'Strong-Pass-1');
+  await page.click('#attBtn');
+  await page.waitForSelector('#attSeg [data-lv="full"].on');
+  await page.waitForTimeout(400);
   await shot(page, '09-settings.png');
   // English + dark
   await page.click('.side .lang-switch [data-lang="en"]');

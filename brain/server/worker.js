@@ -11,11 +11,17 @@
  *   /.well-known/…, /register, /authorize, /token     OAuth 2.1 + PKCE + dynamic client registration.
  *   POST /api              Brain dashboard (JSON { action, … }, Authorization: Bearer <session>).
  *
- * Bindings (brain/server/deploy.py): DB (D1); vars PUBLIC_URL, DASH_URL, ALLOWED_ORIGINS, HASH_ITER;
- * secret BRAIN_SECRET (seals the connector key so the dashboard can show it again).
+ *   GET  /f/<token>        Download an Excel file the tools created (link valid 7 days).
+ *
+ * Bindings (brain/server/deploy.py): DB (D1); ATTENDANCE (service binding to the attendance worker uslub-api);
+ * vars PUBLIC_URL, DASH_URL, ALLOWED_ORIGINS, HASH_ITER; secrets BRAIN_SECRET (seals the connector key so the
+ * dashboard can show it again) and ATTENDANCE_KEY (the attendance worker's BRAIN_SERVICE_KEY).
  */
 
-const VERSION = '1.0.0';
+import { buildXlsx } from './xlsx.js';
+import { makeAttendance } from './attendance.js';
+
+const VERSION = '1.1.0';
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const KINDS = ['memory', 'note', 'highlight', 'preference', 'task', 'project', 'summary'];
 const CHANNELS = ['email', 'whatsapp', 'letter', 'sms', 'other'];
@@ -580,11 +586,79 @@ How to use it (do this without being asked):
 4. Before answering about people, phone numbers, projects, clients, past decisions or "what did I say about…", call \`recall\` first (it handles Arabic spelling variants).
 5. When drafting an email, letter or WhatsApp message for him, end it with his saved signature for that language and channel (\`signature_get\`).
 6. At the end of a long or important conversation, or when he says "wrap up / لخّص / احفظ الجلسة", call \`session_summary\` with what was learned, decided and still open.
-Reply in the language he writes in (Arabic or English). Dates and times are Saudi time (Asia/Riyadh); today is ${riyadhDate()}.
+7. To make any list or table into a real Excel file, call \`make_excel\` (or \`export_brain\` with format excel) and give him the download link. To import a list he attaches (Excel/CSV), read it and map its columns, then use \`contacts_import\`${accessOf(b) === 'full' ? ' or \`attendance_import_employees\`' : ''}.
+${accessOf(b) === 'off' ? '' : `8. He can ask about the company attendance system: use the attendance_* tools (\`attendance_today\`, \`attendance_employees\`, \`attendance_report\`, \`attendance_employee_log\`, \`attendance_excuses\`, \`attendance_issues\`) and \`attendance_export\` for Excel files (report, payroll, daily log, employee list, today, excuses). ${accessOf(b) === 'full' ? 'You can also add/update employees, import employee lists (always preview first and apply with confirm=true only after he agrees), approve or reject excuses and correct a day — confirm changes with him before making them.' : 'Access is read-only: you cannot change attendance data.'} Never reveal employee PINs except the one returned when you add a new employee.\n`}Reply in the language he writes in (Arabic or English). Dates and times are Saudi time (Asia/Riyadh); today is ${riyadhDate()}.
 
 # Brain summary (as of this connection)
 ${ctx.text}`;
 }
+
+/* ───────── files (Excel downloads) ───────── */
+const FILE_TTL = 7 * 86400e3;
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+async function saveFile(env, b, name, bytes, mime = XLSX_MIME) {
+  if (bytes.length > 1.3 * 1024 * 1024) throw new Fail('file_too_large', 400, 'The file is too large. Choose a shorter period or fewer rows.');
+  const tok = newSecret(24);
+  await env.DB.batch([
+    q(env, 'DELETE FROM files WHERE expires_at < ?', nowIso()),
+    q(env, 'INSERT INTO files (id_hash, brain_id, name, mime, size, data, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?)',
+      await sha256(tok), b.id, String(name).slice(0, 180), mime, bytes.length, b64(bytes), nowIso(), addMs(FILE_TTL)),
+    hist(env, b, null, 'file', 'create', 'chat', 'file: ' + name),
+  ]);
+  return `${String(env.PUBLIC_URL || '').replace(/\/+$/, '')}/f/${tok}`;
+}
+async function serveFile(env, tok) {
+  const f = /^[A-Za-z0-9_-]{20,64}$/.test(tok) && await first(env, 'SELECT * FROM files WHERE id_hash = ?', await sha256(tok));
+  if (!f || f.expires_at < nowIso()) return page('Uslub Brain', `<span class="eyebrow">Uslub Brain</span><h1>انتهت صلاحية الرابط</h1><p class="en">This download link has expired or does not exist. Ask Claude to create the file again.</p>`, 404);
+  const ascii = f.name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
+  return new Response(unb64(f.data), { headers: { 'content-type': f.mime, 'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+    'cache-control': 'private, no-store', ...SEC_HEADERS } });
+}
+// Excel from rows Claude composes (any list: contacts, projects, a comparison table…).
+async function makeExcel(env, b, a) {
+  const sheets = (Array.isArray(a.sheets) ? a.sheets : []).slice(0, 20).map((sh, i) => {
+    const columns = (Array.isArray(sh.columns) ? sh.columns : []).slice(0, 60).map((c) => String(c == null ? '' : c).slice(0, 200));
+    const rows = (Array.isArray(sh.rows) ? sh.rows : []).slice(0, 20000).map((r) => (Array.isArray(r) ? r : columns.map((c) => (r && typeof r === 'object' ? r[c] : '')))
+      .slice(0, 60).map((v) => (v === null || v === undefined ? '' : typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v).slice(0, 32000))));
+    const n = Math.max(columns.length, ...rows.map((r) => r.length), 1);
+    while (columns.length < n) columns.push('');
+    return { name: str(sh.name, 31) || `Sheet ${i + 1}`, headers: columns, rows, rtl: a.rtl !== undefined ? !!a.rtl : /[\u0600-\u06FF]/.test(columns.join('') + JSON.stringify(rows.slice(0, 5))) };
+  });
+  if (!sheets.length) throw new Fail('sheets_required', 400, 'Give at least one sheet with columns and rows.');
+  const name = (str(a.file_name, 120) || 'Uslub').replace(/\.xlsx$/i, '').replace(/[\\/:*?"<>|]/g, '-') + '.xlsx';
+  const url = await saveFile(env, b, name, await buildXlsx(sheets));
+  return ok(`Excel file ready ✓ — ${name}\n${sheets.map((x) => `• ${x.name}: ${x.rows.length} rows × ${x.headers.length} columns`).join('\n')}\nDownload (valid 7 days): ${url}\n\nGive the user this link as a clickable link.`);
+}
+async function brainExcel(env, b) {
+  const d = await exportJson(env, b);
+  const live = d.items.filter((x) => !x.deleted_at);
+  const sheet = (name, headers, rows) => ({ name, headers, rows, rtl: true });
+  const items = (kind) => live.filter((x) => x.kind === kind);
+  const sheets = [
+    sheet('Contacts', ['Name', 'Other name', 'Company', 'Role', 'Relation', 'Phones', 'Emails', 'Notes', 'Tags'], d.contacts.filter((c) => !c.deleted_at).map((c) => [c.name, c.name_alt || '', c.company || '', c.role || '', c.relation || '', c.phones || '', c.emails || '', c.notes || '', c.tags.join(', ')])),
+    sheet('Tasks', ['Task', 'Due', 'Status', 'Tags', 'Id'], items('task').map((x) => [x.body || x.title || '', x.due_at || '', x.status || '', x.tags.join(', '), x.id])),
+    sheet('Projects', ['Project', 'Status', 'Client', 'Location', 'Service', 'Notes', 'Id'], items('project').map((x) => [x.title || '', x.status || '', (x.meta || {}).client || '', (x.meta || {}).location || '', (x.meta || {}).service || '', x.body || '', x.id])),
+    sheet('Memory', ['Type', 'Title', 'Text', 'Pinned', 'Tags', 'Updated', 'Id'], live.filter((x) => !['task', 'project'].includes(x.kind)).map((x) => [x.kind, x.title || '', x.body || '', x.pinned ? 'yes' : '', x.tags.join(', '), dayOf(x.updated_at), x.id])),
+    sheet('Profile', ['Key', 'Value'], d.profile.map((p) => [p.key, p.value])),
+  ];
+  const url = await saveFile(env, b, `Uslub Brain ${riyadhDate()}.xlsx`, await buildXlsx(sheets));
+  return ok(`Excel export ready ✓ — ${sheets.map((x) => `${x.name} ${x.rows.length}`).join(' · ')}\nDownload (valid 7 days): ${url}`);
+}
+async function importContacts(env, b, a) {
+  const rows = (Array.isArray(a.rows) ? a.rows : []).slice(0, 200);
+  if (!rows.length) throw new Fail('rows_required', 400, 'No rows to import.');
+  let created = 0, updated = 0;
+  const errors = [];
+  for (let i = 0; i < rows.length; i++) {
+    try {
+      const r = await saveContact(env, b, { ...rows[i], id: undefined, pinned: undefined }, 'chat');
+      if (r.created) created++; else updated++;
+    } catch (e) { errors.push(`row ${i + 1}: ${e.detail || e.message}`); }
+  }
+  return ok(`Contacts imported ✓ — ${created} new, ${updated} updated${errors.length ? `, ${errors.length} skipped (${errors.slice(0, 10).join('; ')})` : ''}.`);
+}
+const ATT = makeAttendance({ Fail, norm, saveFile });
+const accessOf = (b) => (['read', 'full'].includes(b && b.attendance_access) ? b.attendance_access : 'off');
 
 /* ───────── MCP: tools ───────── */
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -665,9 +739,19 @@ const TOOLS = [
     description: 'Show recent changes to the brain (what was saved, edited or deleted, and from where), or the edit history of one entry by id, including previous versions.',
     inputSchema: S({ id: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 100 } }) },
   { name: 'export_brain', title: 'Export the brain', annotations: { ...RO, title: 'Export the brain' },
-    description: 'Export the whole brain as Markdown (readable) or JSON (complete backup).',
-    inputSchema: S({ format: { type: 'string', enum: ['markdown', 'json'] } }) },
+    description: 'Export the whole brain as Markdown (readable), JSON (complete backup) or an Excel file (contacts, tasks, projects, memory, profile — returns a download link).',
+    inputSchema: S({ format: { type: 'string', enum: ['markdown', 'json', 'excel'] } }) },
+  { name: 'make_excel', title: 'Make an Excel file', annotations: { ...RO, title: 'Make an Excel file' },
+    description: 'Create a real Excel (.xlsx) file from any list or table you prepared in the chat (contacts, projects, a price comparison, a schedule…) and return a download link valid for 7 days. Sheets are right-to-left automatically when they contain Arabic. For attendance data prefer attendance_export. Give the user the link.',
+    inputSchema: S({ file_name: { type: 'string' }, sheets: { type: 'array', maxItems: 20, items: { type: 'object', properties: { name: { type: 'string' }, columns: { type: 'array', items: { type: 'string' } },
+      rows: { type: 'array', items: { type: 'array', items: { type: ['string', 'number', 'boolean', 'null'] } }, description: 'One array per row, in column order. Numbers stay numbers.' } }, required: ['columns', 'rows'] } },
+      rtl: { type: 'boolean', description: 'Force right-to-left (default: automatic).' } }, ['sheets']) },
+  { name: 'contacts_import', title: 'Import contacts', annotations: { ...WR, title: 'Import contacts' },
+    description: 'Save many contacts at once (e.g. from an Excel sheet or list the user attached: read it and map the columns). Existing names are updated instead of duplicated. Up to 200 rows per call.',
+    inputSchema: S({ rows: { type: 'array', maxItems: 200, items: { type: 'object', properties: { name: { type: 'string' }, name_alt: { type: 'string' }, company: { type: 'string' }, role: { type: 'string' },
+      relation: { type: 'string' }, phones: { type: 'string' }, emails: { type: 'string' }, notes: { type: 'string' }, tags: tagsSchema }, required: ['name'] } } }, ['rows']) },
 ];
+const toolsFor = (b) => [...TOOLS, ...ATT.tools(accessOf(b))];
 
 function fmtItemFull(it) {
   const o = it.id ? it : itemOut(it);
@@ -835,10 +919,20 @@ async function callTool(env, b, name, a = {}) {
       return ok(rows.map((h) => `${fmtWhen(h.at)} · ${h.action} · ${h.via || ''} · ${h.summary || ''}${h.ref_id ? ` [${h.ref_id}]` : ''}${a.id && h.before ? `\n  previous: ${clip(h.before, 600)}` : ''}`).join('\n'));
     }
     case 'export_brain': {
+      if (a.format === 'excel') return brainExcel(env, b);
       if (a.format === 'json') { const data = await exportJson(env, b); return ok(clip(JSON.stringify(data, null, 1), 140000)); }
       return ok(clip(await exportMarkdown(env, b), 140000));
     }
-    default: throw new Fail('unknown_tool', 400, `Unknown tool ${name}`);
+    case 'make_excel': return makeExcel(env, b, a);
+    case 'contacts_import': return importContacts(env, b, a);
+    default:
+      if (ATT.has(name)) {
+        if (!ATT.allowed(name, accessOf(b))) throw new Fail('attendance_access', 403, accessOf(b) === 'off'
+          ? 'Access to the attendance system is turned off for this brain (Brain dashboard → Settings).'
+          : 'This brain has read-only access to the attendance system; changes are turned off (Brain dashboard → Settings).');
+        return ATT.call(env, b, name, a, (summary) => run(env, 'INSERT INTO history (brain_id, ref_type, action, via, summary, at) VALUES (?,?,?,?,?,?)', b.id, 'attendance', 'update', 'chat', oneLine(summary, 160), nowIso()));
+      }
+      throw new Fail('unknown_tool', 400, `Unknown tool ${name}`);
   }
 }
 
@@ -878,6 +972,8 @@ const PROMPTS = [
   { name: 'recall', title: 'Recall · استرجع', description: 'Search the brain.', arguments: [{ name: 'query', description: 'What to look for.', required: true }] },
   { name: 'signature', title: 'Signature · التوقيع', description: 'Show or update a signature.',
     arguments: [{ name: 'lang', description: 'ar or en', required: false }, { name: 'channel', description: 'email, whatsapp, letter or sms', required: false }, { name: 'new_text', description: 'New signature text, to replace the saved one.', required: false }] },
+  { name: 'attendance', title: 'Attendance · الحضور', description: 'Today\'s attendance, or a report / Excel file for a period.',
+    arguments: [{ name: 'request', description: 'Optional: e.g. "this month report as Excel", "who is late today".', required: false }] },
   { name: 'wrapup', title: 'Wrap up · احفظ الجلسة', description: 'Save what was learned and decided in this conversation.', arguments: [] },
 ];
 function promptMessages(name, a = {}) {
@@ -891,6 +987,9 @@ function promptMessages(name, a = {}) {
     case 'signature': return u(a.new_text
       ? `Save this as my ${a.lang || 'ar'} ${a.channel || 'email'} signature in Uslub Brain (tool: signature_set), then show it:\n\n${a.new_text}`
       : `Show my ${a.lang ? a.lang + ' ' : ''}${a.channel || ''} signature from Uslub Brain (tool: signature_get)${a.lang || a.channel ? '' : ' — list all of them'}, exactly as saved, in a code block so I can copy it.`);
+    case 'attendance': return u(a.request
+      ? `Using the Uslub Brain attendance tools, do this: ${a.request}. If it asks for a file, use attendance_export and give me the download link.`
+      : 'Using the Uslub Brain attendance tools (attendance_today), give me today\'s attendance in a short summary: counts first, then who is absent, late or not started yet. Mention pending excuses.');
     case 'wrapup': return u('Review this whole conversation and call session_summary on Uslub Brain: a short summary, new lasting learnings about me, my company, people and preferences, decisions made, and follow-ups with due dates. Skip anything already saved. Then tell me in 2–3 lines what was saved.');
     default: throw new Fail('unknown_prompt', 400);
   }
@@ -934,9 +1033,9 @@ async function handleRpc(env, b, msg) {
       }
       case 'notifications/initialized': case 'notifications/cancelled': case 'notifications/roots/list_changed': return null;
       case 'ping': return done({});
-      case 'tools/list': return done({ tools: TOOLS });
+      case 'tools/list': return done({ tools: toolsFor(b) });
       case 'tools/call': {
-        const tool = TOOLS.find((x) => x.name === p.name);
+        const tool = toolsFor(b).find((x) => x.name === p.name) || (ATT.has(p.name) ? { name: p.name } : null);   // hidden attendance tool → clear access message
         if (!tool) return isNote ? null : rpcErr(msg.id, -32602, `Unknown tool: ${p.name}`);
         try {
           return done(await callTool(env, b, p.name, p.arguments || {}));
@@ -945,7 +1044,7 @@ async function handleRpc(env, b, msg) {
           return done({ content: [{ type: 'text', text: `Error: ${e instanceof Fail ? (e.detail || e.message) : 'the brain could not complete this, please try again'}` }], isError: true });
         }
       }
-      case 'prompts/list': return done({ prompts: PROMPTS });
+      case 'prompts/list': return done({ prompts: PROMPTS.filter((x) => x.name !== 'attendance' || accessOf(b) !== 'off') });
       case 'prompts/get': {
         if (!PROMPTS.find((x) => x.name === p.name)) return rpcErr(msg.id, -32602, `Unknown prompt: ${p.name}`);
         return done(promptMessages(p.name, p.arguments || {}));
@@ -1174,6 +1273,7 @@ async function dashState(env, b) {
   const o = String(env.PUBLIC_URL || '').replace(/\/+$/, '');
   return {
     brain: { id: b.id, created_at: b.created_at, last_seen_at: b.last_seen_at },
+    attendance: { access: accessOf(b), ready: !!(env.ATTENDANCE_KEY && (env.ATTENDANCE || env.ATTENDANCE_URL)) },
     connector_url: key ? `${o}/mcp/${key}` : null, oauth_url: `${o}/mcp`,
     profile: R(0), signatures: R(1).map(sigOut),
     counts: Object.fromEntries(R(2).map((x) => [x.kind, x.n])), pinned: R(2).reduce((n, x) => n + (x.p || 0), 0), contacts: (R(3)[0] || {}).n || 0, trash: (R(4)[0] || {}).n || 0,
@@ -1284,6 +1384,12 @@ async function apiAction(req, env, action, a) {
       ]);
       return { ok: true };
     }
+    case 'attendance_access': {
+      if (!['off', 'read', 'full'].includes(a.level)) throw new Fail('bad_level', 400);
+      if (a.level !== 'off' && !(await checkPw(String(a.current || ''), b.pass_hash))) throw new Fail('wrong_password', 400);
+      await env.DB.batch([q(env, 'UPDATE brains SET attendance_access = ? WHERE id = ?', a.level, b.id), hist(env, b, null, 'brain', 'update', via, 'Attendance access: ' + a.level)]);
+      return { access: a.level };
+    }
     case 'rotate_key': {
       if (!(await checkPw(String(a.current || ''), b.pass_hash))) throw new Fail('wrong_password', 400);
       const key = newSecret(32);
@@ -1323,6 +1429,7 @@ export default {
       if (path === '/register' && req.method === 'POST') return await register(req, env);
       if (path === '/authorize') return await authorize(req, env);
       if (path === '/token' && req.method === 'POST') return await token(req, env);
+      if (path.startsWith('/f/') && req.method === 'GET') return await serveFile(env, path.slice(3).split('/')[0]);
       if (path === '/health') return json({ ok: true, service: 'uslub-brain', version: VERSION });
       if (path === '/') {
         const dash = String(env.DASH_URL || SITE + 'brain/');

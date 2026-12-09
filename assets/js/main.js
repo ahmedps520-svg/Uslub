@@ -280,9 +280,8 @@
     setTimeout(sweepWhenSeen, motion ? 3300 : 0);   // then the blueprint sweeps across (section 16)
     observeAll();
   }
-  var seen = false;
-  try { seen = sessionStorage.getItem('uslub-veil') === '1'; } catch (e) {}
-  if (!veil || !motion || seen) {
+  // the mark assembles on every load, refreshes included (Ahmed, 9 Dec)
+  if (!veil || !motion) {
     if (veil) veil.remove();
     startHero();
   } else {
@@ -290,7 +289,6 @@
     var lifted = false;
     var lift = function () {
       if (lifted) return; lifted = true;
-      try { sessionStorage.setItem('uslub-veil', '1'); } catch (e) {}
       veil.classList.add('gone');
       setTimeout(startHero, 320);
       setTimeout(function () { veil.remove(); }, 1250);
@@ -503,6 +501,7 @@
     a.addEventListener('click', function (e) {
       e.preventDefault();
       svcSelect.value = a.getAttribute('data-pick');
+      svcSelect.dispatchEvent(new Event('change', { bubbles: true }));
       opener = null;
       closeSheet();
       var target = $('#contact');
@@ -532,7 +531,7 @@
     var r = steps.getBoundingClientRect();
     var p = clamp((vh * .78 - r.top) / (r.height * .9));
     if (!motion) p = 1;
-    stepsFill.style.setProperty('--p', p.toFixed(4));
+    stepsFill.parentNode.style.setProperty('--p', p.toFixed(4));   // the fill and the survey marker riding its tip
     var vertical = innerWidth <= 760;
     stepEls.forEach(function (s, i) {
       var at = vertical ? (s.offsetTop + 10) / steps.offsetHeight : i / stepEls.length;
@@ -541,8 +540,10 @@
   }
 
   /* ---------- 11. IN THEIR WORDS: the logo's lines sweep in ---------- */
-  var words = $('#words'), wcs = $$('#wordsLines .wc');
+  var words = $('#words'), wcs = $$('#wordsLines .wc'), wordsQ = $('#words-q'), qWords = [];
   if (motion) wcs.forEach(function (rect) { rect.setAttribute('width', '0'); });
+  function grabWords() { qWords = motion && wordsQ ? $$('.w', wordsQ) : []; }
+  grabWords(); langHooks.push(grabWords);   // runs after splitAll re-wraps the words
   function wordsOnScroll() {
     if (!words || !wcs.length) return;
     var r = words.getBoundingClientRect();
@@ -552,6 +553,14 @@
       var t = clamp((p - i * .08) / .62);
       rect.setAttribute('width', (1400 * ease(t)).toFixed(1));
     });
+    if (!motion) return;
+    // the band opens from an inset frame to full bleed as it rises into view
+    var o = 1 - ease(clamp((vh - r.top) / (vh * .75)));
+    var cy = (o * Math.min(80, vh * .08)).toFixed(1), cxp = (o * Math.min(72, innerWidth * .05)).toFixed(1);
+    words.style.clipPath = words.style.webkitClipPath = 'inset(' + cy + 'px ' + cxp + 'px)';
+    // and the quote inks in word by word, read along with the scroll
+    var q = clamp((vh * .82 - r.top) / (r.height * .75)), n = qWords.length;
+    for (var i = 0; i < n; i++) qWords[i].style.opacity = (.2 + .8 * clamp(q * (n + 2) - i - 1)).toFixed(3);
   }
 
   /* ---------- 12. OFFICES: open/closed in Saudi time, maps ---------- */
@@ -647,6 +656,20 @@
   $$('#f-name, #f-phone, #f-email').forEach(function (inp) {
     inp.addEventListener('input', function () { if (inp.closest('.field').classList.contains('is-err')) fieldErr(inp, false); });
   });
+  // completion gauge under the brief's header: one segment per part of the brief that's filled in
+  var gaugeSegs = $$('#gauge i');
+  function gaugeUpdate() {
+    var done = [
+      $('#f-name').value.trim().length >= 2,
+      /^[+\d][\d\s-]{7,}$/.test($('#f-phone').value.trim()),
+      !!svcSelect.value,
+      !!$('input[name="office"]:checked', form),
+      $('#f-msg').value.trim().length >= 10
+    ].filter(Boolean).length;
+    gaugeSegs.forEach(function (g, i) { g.classList.toggle('on', i < done); });
+  }
+  form.addEventListener('input', gaugeUpdate);
+  form.addEventListener('change', gaugeUpdate);
   langHooks.push(function () {
     note.classList.remove('is-ok');
     $$('.field.is-err input').forEach(function (inp) { fieldErr(inp, true); });
@@ -936,6 +959,7 @@
       else if (cur.indexOf(txt) < 0) msg.value = txt + '\n\n' + (cur.indexOf(lastRouteText) === 0 ? cur.slice(lastRouteText.length).trim() : cur);
       lastRouteText = txt;
       svcSelect.value = pathRoute[0];
+      svcSelect.dispatchEvent(new Event('change', { bubbles: true }));
       $('#contact').scrollIntoView({ behavior: motion ? 'smooth' : 'auto', block: 'start' });
       setTimeout(function () { $('#f-name').focus({ preventScroll: true }); }, motion ? 700 : 0);
     });

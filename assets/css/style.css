@@ -548,6 +548,34 @@ html[lang="ar"] .review blockquote p { font-size: clamp(1.8rem, 3vw, 2.8rem); li
 .review__name { font-weight: 500; }
 .review__src, .review__tr { font-size: .9rem; color: var(--ink-3); }
 
+/* ---------- 9 Dec motion round ---------- */
+/* sequence of work: a survey marker rides the tip of the bronze line (--p is set on .steps__line) */
+.steps__tip { position: absolute; top: 0; inset-inline-start: calc(var(--p, 0) * 100%); width: 11px; height: 11px; margin: -5px; background: var(--paper); border: 1.5px solid var(--bronze); transform: rotate(45deg); opacity: clamp(0, calc(var(--p, 0) * 40), 1); }
+.steps__tip::after { content: ''; position: absolute; inset: -6px; border: 1px solid var(--bronze); opacity: 0; }
+.motion .steps__tip::after { animation: tipPing 2.2s var(--ease) infinite; }
+html:not(.motion) .steps__tip { display: none; }
+@keyframes tipPing { from { opacity: .7; transform: scale(.5); } to { opacity: 0; transform: scale(1.6); } }
+.step__no::after { content: ''; display: block; width: 34px; height: 1px; margin-top: 12px; background: var(--bronze); transform: scaleX(0); transform-origin: left; transition: transform .8s var(--ease) .1s; }
+[dir="rtl"] .step__no::after { transform-origin: right; }
+.step.on .step__no::after, html:not(.motion) .step__no::after { transform: none; }
+
+/* client review: a bronze rule draws over the top edge, the stars land one by one, the quote mark rises */
+.review::before { content: ''; position: absolute; top: -1px; inset-inline: 0; height: 1px; background: var(--bronze); transform-origin: right; }
+[dir="ltr"] .review::before { transform-origin: left; }
+.review__stars i { display: inline-block; font-style: normal; }
+.motion .review::before { transform: scaleX(0); transition: transform 1.6s var(--ease) .25s; }
+.motion .review__stars i { opacity: 0; transform: scale(.2) rotate(-90deg); transition: opacity .5s ease, transform .9s cubic-bezier(.34, 1.56, .64, 1); transition-delay: calc(.45s + var(--s) * 110ms); }
+.motion .review__mark { opacity: 0; transform: translateY(34px) scale(.7); transition: opacity 1.2s var(--ease) .3s, transform 1.4s var(--ease) .3s; }
+.motion .review.in::before, .motion .review.in .review__stars i { opacity: 1; transform: none; }
+.motion .review.in .review__mark { opacity: .35; transform: none; }
+
+/* project brief: completion gauge along the header rule */
+.form__head { position: relative; }
+.gauge { position: absolute; inset-inline: 0; bottom: -1px; height: 2px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; pointer-events: none; }
+.gauge i { background: var(--bronze); transform: scaleX(0); transform-origin: left; transition: transform .7s var(--ease); }
+[dir="rtl"] .gauge i { transform-origin: right; }
+.gauge i.on { transform: none; }
+
 /* ==========================================================
    OFFICES
    ========================================================== */
@@ -958,6 +986,7 @@ html[lang="en"] .reach__city { font-family: 'Jost', sans-serif; font-size: 17px;
   .step::before { top: 10px; inset-inline-start: -38px; width: 9px; height: 1px; }
   .step__lvl { position: static; margin-bottom: 8px; }
   .step__no { margin-bottom: 10px; }
+  .steps__tip { top: calc(var(--p, 0) * 100%); inset-inline-start: 0; }
   .lines li { grid-template-columns: 1fr; gap: 4px; }
   .form__grid { grid-template-columns: 1fr; }
   .br__dl > div { grid-template-columns: 70px minmax(0, 1fr); }

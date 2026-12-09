@@ -43,7 +43,7 @@ The open/closed badge on each office card is worked out live in Riyadh time from
 
 ## What's on the page
 
-Veil intro (the logo's converging lines assemble the mark, once per session) · Hero with a self-drawing
+Veil intro (the logo's converging lines assemble the mark on every load, refreshes included) · Hero with a self-drawing
 elevation and a **blueprint slider** (the same drawing as a night blueprint; drag the handle across, it sweeps once
 when first seen) · Licences title block (4 numbers, click to copy) · The practice (section drawing that draws as you
 scroll) · **Disciplines ticker** (drifts, speeds up and turns with the scroll) · **7 services** as a "drawing index": each row previews its own sheet, and opens a full detail sheet
@@ -54,6 +54,10 @@ the logo's three bands) · One client review · Locations: a **coverage plot** (
 the ≈78 km between them, live lat/lon under the cursor, "service area: unlimited"), then Makkah and Jeddah with maps, live open/closed status and directions ·
 Contact form · Footer with the wordmark drawing itself and the Mamar credit. Phones get a bottom dock (call, email, start a project).
 Desktop extras: cards light up under the cursor, buttons lean towards it, section numbers decode like a plotter.
+9 Dec motion round: the dark quote band opens from an inset frame to full width and its words ink in as you scroll;
+a bronze survey marker rides the sequence-of-work line and each step rules a line under its number when reached; the review's
+stars land one by one under a bronze rule; the project brief has a 5-part completion gauge (name, mobile, service, location,
+description) along its header rule.
 
 Copy tone (Ahmed, 8 Dec, replacing 7 Dec): professional engineering language everywhere, addressing the visitor in the
 **singular** (خدمتك، مشروعك) for consistency with "في خدمتك، في أي مكان", which is now the locations title (EN "At your service,

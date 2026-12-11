@@ -219,7 +219,7 @@ struct WebContainer: UIViewRepresentable {
 
         // MARK: navigation — the attendance site stays inside the app; everything else opens outside
         private func isOurs(_ url: URL) -> Bool {
-            (url.host ?? "") == Config.siteHost && url.path.hasPrefix(Config.sitePath)
+            Config.siteHosts.contains(url.host ?? "") && url.path.hasPrefix(Config.sitePath)
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -277,7 +277,7 @@ struct WebContainer: UIViewRepresentable {
         func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
                      initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
                      decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-            decisionHandler(origin.host == Config.siteHost ? .grant : .deny)
+            decisionHandler(Config.siteHosts.contains(origin.host) ? .grant : .deny)
         }
 
         func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,

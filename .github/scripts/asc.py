@@ -380,7 +380,7 @@ def set_price_and_availability(app_id):
         url = "/territories?limit=200"
         while url:
             d = call("GET", url)
-            terrs += [t["id"] for t in d["data"] if t["id"] not in EXCLUDE_TERRITORIES]
+            terrs += [t["id"] for t in d["data"]]
             url = (d.get("links") or {}).get("next")
         # all countries: employees' Apple IDs may be registered outside Saudi Arabia.
         # Apple sometimes lists territories it then refuses here; drop the ones it names and retry.
@@ -388,7 +388,8 @@ def set_price_and_availability(app_id):
         bad = set()
         for _ in range(8):
             use = [t for t in terrs if t not in bad]
-            inc = [{"type": "territoryAvailabilities", "id": f"${{t{i}}}", "attributes": {"available": True},
+            # Apple wants every territory listed; excluded ones go in with available = False
+            inc = [{"type": "territoryAvailabilities", "id": f"${{t{i}}}", "attributes": {"available": t not in EXCLUDE_TERRITORIES},
                     "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for i, t in enumerate(use)]
             r = raw("POST", "https://api.appstoreconnect.apple.com/v2/appAvailabilities", {
                 "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {
@@ -396,7 +397,8 @@ def set_price_and_availability(app_id):
                     "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": x["id"]} for x in inc]}}},
                 "included": inc})
             if r.status_code == 201:
-                log(f"Available in {len(use)} countries" + (f" (Apple refused: {', '.join(sorted(bad))})" if bad else ""))
+                n = len([t for t in use if t not in EXCLUDE_TERRITORIES])
+                log(f"Available in {n} countries" + (f" (Apple refused: {', '.join(sorted(bad))})" if bad else ""))
                 break
             found = set()
             try:
@@ -404,7 +406,8 @@ def set_price_and_availability(app_id):
                     m = re.match(r"/included/(\d+)", (e.get("source") or {}).get("pointer") or "")
                     if m and int(m.group(1)) < len(use):
                         found.add(use[int(m.group(1))])
-                    found |= {x for x in re.findall(r"\b[A-Z]{3}\b", (e.get("detail") or "")) if x in use}
+                    if "no matching resource was included" not in (e.get("detail") or ""):
+                        found |= {x for x in re.findall(r"\b[A-Z]{3}\b", (e.get("detail") or "")) if x in use}
             except Exception:
                 pass
             if not found:

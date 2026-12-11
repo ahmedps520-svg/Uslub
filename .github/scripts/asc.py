@@ -382,15 +382,36 @@ def set_price_and_availability(app_id):
             d = call("GET", url)
             terrs += [t["id"] for t in d["data"] if t["id"] not in EXCLUDE_TERRITORIES]
             url = (d.get("links") or {}).get("next")
-        inc = [{"type": "territoryAvailabilities", "id": f"${{t{i}}}", "attributes": {"available": True},
-                "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for i, t in enumerate(terrs)]
-        r = raw("POST", "https://api.appstoreconnect.apple.com/v2/appAvailabilities", {
-            "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {
-                "app": {"data": {"type": "apps", "id": app_id}},
-                "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": x["id"]} for x in inc]}}},
-            "included": inc})
-        # all countries: employees' Apple IDs may be registered outside Saudi Arabia
-        log(f"Available in {len(terrs)} countries" if r.status_code == 201 else f"::warning::availability: {r.status_code} {r.text[:300]}")
+        # all countries: employees' Apple IDs may be registered outside Saudi Arabia.
+        # Apple sometimes lists territories it then refuses here; drop the ones it names and retry.
+        import re
+        bad = set()
+        for _ in range(8):
+            use = [t for t in terrs if t not in bad]
+            inc = [{"type": "territoryAvailabilities", "id": f"${{t{i}}}", "attributes": {"available": True},
+                    "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for i, t in enumerate(use)]
+            r = raw("POST", "https://api.appstoreconnect.apple.com/v2/appAvailabilities", {
+                "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {
+                    "app": {"data": {"type": "apps", "id": app_id}},
+                    "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": x["id"]} for x in inc]}}},
+                "included": inc})
+            if r.status_code == 201:
+                log(f"Available in {len(use)} countries" + (f" (Apple refused: {', '.join(sorted(bad))})" if bad else ""))
+                break
+            found = set()
+            try:
+                for e in r.json().get("errors", []):
+                    m = re.match(r"/included/(\d+)", (e.get("source") or {}).get("pointer") or "")
+                    if m and int(m.group(1)) < len(use):
+                        found.add(use[int(m.group(1))])
+                    found |= {x for x in re.findall(r"\b[A-Z]{3}\b", (e.get("detail") or "")) if x in use}
+            except Exception:
+                pass
+            if not found:
+                log(f"::warning::availability: {r.status_code} {r.text[:2500]}")
+                break
+            bad |= found
+            log(f"  availability: Apple refused {', '.join(sorted(found))}; retrying without")
 
 
 def find_version(app_id):

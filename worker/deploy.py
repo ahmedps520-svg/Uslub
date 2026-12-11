@@ -101,7 +101,7 @@ def upload(acc, db, public_url, files):
             files,
             {'type': 'plain_text', 'name': 'PUBLIC_URL', 'text': public_url},
             {'type': 'plain_text', 'name': 'SITE_URL', 'text': SITE_URL},
-            {'type': 'plain_text', 'name': 'ALLOWED_ORIGINS', 'text': SITE_ORIGIN + ',http://localhost:8787'},
+            {'type': 'plain_text', 'name': 'ALLOWED_ORIGINS', 'text': SITE_ORIGIN + ',https://projects.mamar.site,http://localhost:8787'},
             {'type': 'plain_text', 'name': 'HASH_ITER', 'text': '10000'},
         ],
         'keep_bindings': ['secret_text'],

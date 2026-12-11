@@ -78,7 +78,7 @@ def upload(db, public_url):
             {'type': 'service', 'name': 'ATTENDANCE', 'service': ATT_SCRIPT, 'environment': 'production'},
             {'type': 'plain_text', 'name': 'PUBLIC_URL', 'text': public_url},
             {'type': 'plain_text', 'name': 'DASH_URL', 'text': DASH_URL},
-            {'type': 'plain_text', 'name': 'ALLOWED_ORIGINS', 'text': SITE_ORIGIN + ',http://localhost:8790'},
+            {'type': 'plain_text', 'name': 'ALLOWED_ORIGINS', 'text': SITE_ORIGIN + ',https://projects.mamar.site,http://localhost:8790'},
             {'type': 'plain_text', 'name': 'HASH_ITER', 'text': '10000'},
         ],
         'keep_bindings': ['secret_text'],

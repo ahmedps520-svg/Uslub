@@ -21,7 +21,7 @@ import Anthropic from '@anthropic-ai/sdk';
 const MODEL = 'claude-haiku-5-5';
 const MAX_TURNS = 10, MAX_USER_CHARS = 500, MAX_TURN_CHARS = 1500;
 // Only the Uslub site (its GitHub Pages preview, its own domain later) and local development may call this.
-const ORIGINS = [/^https:\/\/ahmedps520-svg\.github\.io$/, /^https:\/\/(www\.)?uslub-sa\.com$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+const ORIGINS = [/^https:\/\/ahmedps520-svg\.github\.io$/, /^https:\/\/projects\.mamar\.site$/, /^https:\/\/(www\.)?uslub-sa\.com$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 
 /* ───────── what Shatha knows ───────── */
 

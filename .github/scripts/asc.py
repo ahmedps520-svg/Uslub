@@ -537,6 +537,7 @@ def submit(app_id, vid):
 
 def appstore():
     app_id = find_app() or fail("App record not found.")
+    log(f"App Apple ID (for the unlisted request form): {app_id}")
     raw("PATCH", f"/apps/{app_id}", {"data": {"type": "apps", "id": app_id,
         "attributes": {"contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}})
     set_app_info(app_id)
@@ -572,6 +573,7 @@ def release():
 def review_status():
     """What App Review decided: App Store version + review submission, and the TestFlight beta review."""
     app_id = find_app() or fail("App record not found.")
+    log(f"App Apple ID (for the unlisted request form): {app_id}")
     for v in call("GET", f"/apps/{app_id}/appStoreVersions?filter[platform]=IOS&limit=5")["data"]:
         a = v["attributes"]
         log(f"App Store version {a.get('versionString')}: {a.get('appVersionState') or a.get('appStoreState')} (release {a.get('releaseType')})")

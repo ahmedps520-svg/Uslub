@@ -79,7 +79,7 @@ Contact (one shared list; never link a number to a particular office):
 - Phone: 059 999 7373 · 055 655 9209 · 012 550 6117 · 012 550 6118
 - Email: work@uslub-sa.com
 - Instagram: @uslub.alomran (https://www.instagram.com/uslub.alomran/)
-- The project form on this page (full name, mobile, optional email, service, project location, project details) prepares an email to work@uslub-sa.com in the visitor's mail app.
+- The project form on this page (full name, mobile, optional email, service, project location, project details) sends the request straight to the team at work@uslub-sa.com, and the team gets back to the visitor on their mobile.
 - No WhatsApp number is published: don't offer one.`;
 
 /* ───────── daily caps ───────── */

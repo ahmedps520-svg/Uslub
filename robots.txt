@@ -1,0 +1,14 @@
+# Read by search engines only at a domain's root, so this takes effect once the site is on uslub-sa.com.
+# The company's internal tools live in this repository too: keep them out of search.
+User-agent: *
+Allow: /
+Disallow: /attendance/
+Disallow: /hub/
+Disallow: /brain/
+Disallow: /backend/
+Disallow: /worker/
+Disallow: /tests/
+Disallow: /ios/
+Disallow: /store/
+
+Sitemap: https://projects.mamar.site/Uslub/sitemap.xml

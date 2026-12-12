@@ -18,7 +18,7 @@
   /* ---------- 1. LANGUAGE ---------- */
   var TITLES = {
     ar: doc.title,
-    en: 'Uslub Al-Umran Engineering Consultancy | Architecture, building permits, surveying & supervision — Makkah & Jeddah'
+    en: 'Uslub Al-Umran | أسلوب العمران — Engineering consultancy in Makkah & Jeddah'
   };
   var DESC = {
     ar: $('meta[name="description"]').getAttribute('content'),
@@ -619,8 +619,11 @@
     });
   });
 
-  /* ---------- 13. CONTACT FORM → mailto ---------- */
-  var form = $('#form'), note = $('#formNote');
+  /* ---------- 13. CONTACT FORM → email, sent from the page ----------
+     Posts to FormSubmit (data-endpoint on #form), which emails work@uslub-sa.com. Static, so it keeps
+     working without any server of ours. The email is always laid out in Arabic for the office.
+     If FormSubmit refuses or can't be reached, the visitor gets the same request ready in their mail app. */
+  var form = $('#form'), note = $('#formNote'), formBtn = $('#formBtn');
   var SVC_NAMES = {};
   function fieldErr(input, msgOn) {
     var field = input.closest('.field'), err = $('.field__err', field);
@@ -638,20 +641,65 @@
     if (!okName) { name.focus(); return; }
     if (!okPhone) { phone.focus(); return; }
     if (!okEmail) { email.focus(); return; }
+    if (formBtn.disabled) return;
     var ar = isAr(), sel = svcSelect.options[svcSelect.selectedIndex];
-    var svc = svcSelect.value ? sel.textContent.trim() : (ar ? 'غير محددة' : 'Not specified');
+    // Arabic wording of a translated element, whichever language is showing (data-ar is captured at start-up)
+    var arText = function (el) { return (el.getAttribute('data-ar') || el.textContent).replace(/<[^>]*>/g, '').trim(); };
+    var svc = svcSelect.value ? arText(sel) : 'غير محددة';
     var office = $('input[name="office"]:checked', form);
-    var place = office ? $('span', office.parentNode).textContent.trim() : (ar ? 'غير محدد' : 'Not specified');
-    var msg = $('#f-msg').value.trim();
-    var subject = ar ? 'طلب استشارة — ' + svc : 'Consultation request — ' + svc;
-    var body = ar
-      ? 'الاسم: ' + name.value.trim() + '\nالجوال: ' + phone.value.trim() + (email.value.trim() ? '\nالبريد: ' + email.value.trim() : '') + '\nالخدمة: ' + svc + '\nموقع المشروع: ' + place + (msg ? '\n\nتفاصيل المشروع:\n' + msg : '')
-      : 'Name: ' + name.value.trim() + '\nMobile: ' + phone.value.trim() + (email.value.trim() ? '\nEmail: ' + email.value.trim() : '') + '\nService: ' + svc + '\nProject location: ' + place + (msg ? '\n\nProject details:\n' + msg : '');
-    location.href = 'mailto:work@uslub-sa.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-    note.classList.add('is-ok');
-    note.textContent = ar
-      ? 'طلبك جاهز في تطبيق البريد، أرسله وسنعود إليك قريبًا. وإن لم يُفتح التطبيق، راسلنا على work@uslub-sa.com أو اتصل بنا على 059 999 7373.'
-      : 'Your request is ready in your email app. Send it and we’ll get back to you soon. If the app didn’t open, email work@uslub-sa.com or call us on 059 999 7373.';
+    var place = office ? arText($('span', office.parentNode)) : 'غير محدد';
+    var msg = $('#f-msg').value.trim(), mail = email.value.trim();
+    var data = {
+      'الاسم': name.value.trim(),
+      'الجوال': phone.value.trim(),
+      'البريد الإلكتروني': mail || '—',
+      'الخدمة المطلوبة': svc,
+      'موقع المشروع': place,
+      'وصف المشروع': msg || '—',
+      'لغة الزائر': ar ? 'العربية' : 'English',
+      _subject: 'طلب مشروع من الموقع — ' + svc + ' — ' + name.value.trim(),
+      _template: 'table',
+      _captcha: 'false'
+    };
+    if (mail) data._replyto = mail;
+    var body = Object.keys(data).filter(function (k) { return k.charAt(0) !== '_'; })
+      .map(function (k) { return k + ': ' + data[k]; }).join('\n');
+    var mailto = 'mailto:work@uslub-sa.com?subject=' + encodeURIComponent(data._subject) + '&body=' + encodeURIComponent(body);
+
+    var label = $('span', formBtn);
+    function settle(ok) {
+      formBtn.disabled = false; formBtn.removeAttribute('aria-busy');
+      label.innerHTML = label.getAttribute(isAr() ? 'data-ar' : 'data-en');
+      note.classList.toggle('is-ok', ok); note.classList.toggle('is-err', !ok);
+      if (ok) {
+        note.textContent = isAr()
+          ? 'وصلنا طلبك، شكرًا لك. نتواصل معك قريبًا على رقم جوالك.'
+          : 'Thank you, we’ve got your request. We’ll be in touch on your mobile soon.';
+        form.reset(); gaugeUpdate();
+      } else {
+        note.innerHTML = isAr()
+          ? 'لم يصلنا الطلب هذه المرة. <a href="' + mailto + '">أرسله من تطبيق البريد</a>، أو اتصل بنا على <a href="tel:+966599997373" dir="ltr">059 999 7373</a>.'
+          : 'Your request didn’t reach us this time. <a href="' + mailto + '">Send it from your email app</a>, or call us on <a href="tel:+966599997373" dir="ltr">059 999 7373</a>.';
+      }
+    }
+    if ($('#f-hp').value) { settle(true); return; }   // a bot filled the hidden field: thank it and send nothing
+
+    formBtn.disabled = true; formBtn.setAttribute('aria-busy', 'true');
+    label.textContent = ar ? 'جارٍ الإرسال…' : 'Sending…';
+    note.classList.remove('is-ok', 'is-err');
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
+    fetch(form.getAttribute('data-endpoint'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(data),
+      signal: ctl ? ctl.signal : undefined
+    })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      // FormSubmit answers 200 with success "false" while the address still needs activating
+      .then(function (res) { settle(String(res.success) === 'true'); })
+      .catch(function () { settle(false); })
+      .then(function () { clearTimeout(timer); });
   });
   $$('#f-name, #f-phone, #f-email').forEach(function (inp) {
     inp.addEventListener('input', function () { if (inp.closest('.field').classList.contains('is-err')) fieldErr(inp, false); });

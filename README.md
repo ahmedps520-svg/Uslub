@@ -68,8 +68,45 @@ anywhere."). The offices are still Makkah, then Jeddah, and the team goes to the
 (نطاق الأعمال). Phone numbers are never tied to an office: all four are listed together as "our numbers" in the contact
 section and footer, and the location cards carry only address and hours.
 
-The contact form has no backend. It opens the visitor's email app with the message filled in, addressed to
-work@uslub-sa.com (subject and body include the service and the project location: Makkah, Jeddah, elsewhere or not specified).
+## Contact form (12 Dec)
+
+The form sends the request from the page itself: no email app opens. It posts to **FormSubmit**
+(`data-endpoint` on `#form`: `https://formsubmit.co/ajax/work@uslub-sa.com`), a free service that emails it to
+work@uslub-sa.com. Nothing of ours sits in between (not ForgeBase, not Ahmed's PC), so it works for as long as GitHub
+Pages and FormSubmit are up. The email is a table, always in Arabic for the office (name, mobile, email, service,
+project location, description, and the visitor's language), with the subject "طلب مشروع من الموقع — service — name".
+If the visitor gave an email, replying answers them directly.
+
+- **One-time activation:** the first request sent to a new address makes FormSubmit email work@uslub-sa.com an
+  "Activate Form" link. Someone at the company must click it; until then requests aren't delivered. Send one test
+  from the live page, then click the link in that inbox. Moving to uslub-sa.com may ask for activation once more.
+  After activating, FormSubmit's email offers a random alias; putting it in `data-endpoint` hides the address from bots.
+- **If sending fails** (not activated yet, FormSubmit down, no connection): the note offers the same request ready in the
+  visitor's email app (a mailto link) and the 059 999 7373 call link, and keeps what they typed.
+- A hidden `_honey` field catches form bots: if it's filled, the page thanks the bot and sends nothing.
+- Shatha's prompt describes the form the same way (`backend/shatha/index.js`).
+
+## Search (SEO, 12 Dec)
+
+Goal: first result for "uslub", "Uslub Al-Umran" and "أسلوب العمران". Set up like invtra.store:
+brand-first title in both scripts (`أسلوب العمران | Uslub Al-Umran — …`), the Latin name in the description, canonical,
+`og:url`, absolute `og:image` with size and alt, Twitter card tags, and two JSON-LD blocks: `ProfessionalService` (both
+offices, licences, hours, areas served, `alternateName` spellings incl. "Uslub Al Omran") and `WebSite` (the name Google
+shows as the site name). `robots.txt` keeps the internal tools (attendance, hub, brain, worker…) out of search and points
+to `sitemap.xml`. Google reads robots.txt only at a domain's root, so it takes effect on uslub-sa.com.
+
+The page still carries `noindex`: Google ignores it until that line goes.
+
+### Launch on uslub-sa.com
+
+1. Replace `https://projects.mamar.site/Uslub/` with `https://uslub-sa.com/` in `index.html` (head + JSON-LD),
+   `robots.txt` and `sitemap.xml`, and remove `<meta name="robots" content="noindex, nofollow">`.
+2. Add a `CNAME` file containing `uslub-sa.com`, point the domain's DNS at GitHub Pages, and tick "Enforce HTTPS".
+   Old projects.mamar.site/Uslub/ links then redirect to the domain.
+3. Google Search Console: add the uslub-sa.com domain property (verified through DNS) and submit `sitemap.xml`.
+4. Set the website on both Google Maps listings (Makkah and Jeddah) and on Instagram to https://uslub-sa.com.
+   Links from their own profiles are what make a brand name rank first.
+5. Re-send a test from the form (FormSubmit may ask for activation again on the new domain).
 
 ## المهندسة شذى (Engineer Shatha), the AI assistant
 
@@ -143,13 +180,14 @@ Emulated iPhones (WebKit) showed no overflow before or after; check it on a real
 - **Saudi Building Code** is named in the practice intro (designs comply with it) and in the ticker.
 - **Route planner sequences** (e.g. land → survey → architectural design → permit → supervision) follow standard Saudi
   practice, not Uslub's own process. Worth a read-through with them.
-- **Launch:** remove `<meta name="robots" content="noindex, nofollow">`, add a canonical + `og:url` for the real domain, and
-  point `og.jpg` at an absolute URL.
+- **Launch:** see "Launch on uslub-sa.com" above.
 
 ## Files
 
 ```
 index.html             all markup, Arabic in place, English in data-en attributes
+robots.txt             search crawler rules (active at a domain root: uslub-sa.com)
+sitemap.xml            the page list for Google
 assets/css/style.css   tokens, layout, drawing styles, reduced-motion + print
 assets/js/main.js      language toggle, word split, line-drawing engine, veil, services sheet, office status, form,
                        hero blueprint slider, ticker, route planner, coverage plot (sections 15-19)

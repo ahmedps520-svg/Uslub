@@ -22,7 +22,7 @@ npx --yes serve -l 5440 uslub
 | VAT | 311990365400003 | profile cover |
 | Jeddah office | Al Rawdah, Prince Saud Al Faisal St · 4451 · JERB4451 | profile cover + Google |
 | Jeddah phones | 059 999 7373 · 055 655 9209 | profile cover |
-| Email | info@uslub-sa.com | profile cover |
+| Email | work@uslub-sa.com | profile cover |
 | Jeddah hours | Sun–Thu 11:00 AM–5:30 PM, Fri–Sat closed | Google listing (see "confirm") |
 | Jeddah map | 21.5629439, 39.166641 · place_id ChIJcZTFppXRwxURhdaQT2SsU-g | Google |
 | Makkah office | Al Awali, corner of Ibrahim Al Juffali St and Sheikh Mohammed bin Manea St · 9V4R+52 | Google |
@@ -50,14 +50,16 @@ scroll) · **Disciplines ticker** (drifts, speeds up and turns with the scroll) 
 (`<dialog>`, prev/next, deep links like `#svc-survey`) · **Project route planner** (03): pick where your project stands
 (6 situations) and a life-cycle diagram draws the services you need in order; any step opens its sheet, and "request this
 route" fills the contact form · Sequence of work (4 steps) · Their words (dark band with
-the logo's three bands) · One client review · Locations: a **coverage plot** (both offices at their real coordinates,
+the logo's three bands) · Locations: a **coverage plot** (both offices at their real coordinates,
 the ≈78 km between them, live lat/lon under the cursor, "service area: unlimited"), then Makkah and Jeddah with maps, live open/closed status and directions ·
-Contact form · Footer with the wordmark drawing itself and the Mamar credit. Phones get a bottom dock (call, email, start a project).
+Contact form · Footer with the Mamar credit. Phones get a bottom dock (call, email, start a project).
 Desktop extras: cards light up under the cursor, buttons lean towards it, section numbers decode like a plotter.
 9 Dec motion round: the dark quote band opens from an inset frame to full width and its words ink in as you scroll;
-a bronze survey marker rides the sequence-of-work line and each step rules a line under its number when reached; the review's
-stars land one by one under a bronze rule; the project brief has a 5-part completion gauge (name, mobile, service, location,
+a bronze survey marker rides the sequence-of-work line and each step rules a line under its number when reached; the project brief has a 5-part completion gauge (name, mobile, service, location,
 description) along its header rule.
+12 Dec: all copy rewritten in a warmer, plainer voice (singular, first person, no stacked formal phrases), and Shatha's
+prompt asks for the same tone; smaller disciplines ticker; A·01 drawn as a villa elevation; review and footer wordmark removed;
+email is work@uslub-sa.com. Search meta descriptions stay as keyword lists on purpose.
 
 Copy tone (Ahmed, 8 Dec, replacing 7 Dec): professional engineering language everywhere, addressing the visitor in the
 **singular** (خدمتك، مشروعك) for consistency with "في خدمتك، في أي مكان", which is now the locations title (EN "At your service,
@@ -67,7 +69,7 @@ anywhere."). The offices are still Makkah, then Jeddah, and the team goes to the
 section and footer, and the location cards carry only address and hours.
 
 The contact form has no backend. It opens the visitor's email app with the message filled in, addressed to
-info@uslub-sa.com (subject and body include the service and the project location: Makkah, Jeddah, elsewhere or not specified).
+work@uslub-sa.com (subject and body include the service and the project location: Makkah, Jeddah, elsewhere or not specified).
 
 ## المهندسة شذى (Engineer Shatha), the AI assistant
 
@@ -107,7 +109,7 @@ Emulated iPhones (WebKit) showed no overflow before or after; check it on a real
 - **Palette** from their cover: paper `#F6F3EE`, graphite `#1F2023`, bronze `#B08A55` (deep `#957240`, ink `#7E5E2E`), night `#18191C`.
 - **Type:** Zain (Arabic) + Jost (Latin, the wide-tracked caps echo the cover's "ENGINEERING CONSULTANCY").
 - **Signature:** architectural line drawings that draw themselves, either on load (hero) or scrubbed by scroll
-  (section, footer wordmark), plus title-block details (crop marks, sheet numbers, a bronze scroll rail like the
+  (section), plus title-block details (crop marks, sheet numbers, a bronze scroll rail like the
   cover's bronze edge, a drafting crosshair over the hero on desktop). Interactive pieces stay in that language:
   blueprint vs elevation, a life-cycle route drawn like a section line, a coordinate plot for the offices.
 - `prefers-reduced-motion`: no veil, the language switches instantly with no sheet, no movement, every drawing shown complete, the ticker stands still and the blueprint
@@ -132,8 +134,7 @@ Emulated iPhones (WebKit) showed no overflow before or after; check it on a real
 - **Drawings are illustrative.** The elevation, section and service sheets are concept drawings in their style,
   not their projects. All dimension and level numbers on them are decorative. Instagram has real project posts
   ("تصاميمنا", "إشراف وتنفيذ"), and with permission those images could replace or sit beside the drawings.
-- **Reviews:** only one 5-star review is quoted (Anas Melly, Makkah listing, verbatim Arabic with an English
-  translation). The Jeddah listing (4.0, 3 ratings) has star-only reviews with no text. Most other 5-star Makkah
+- **Reviews:** none on the page since 12 Dec (Ahmed asked to remove the client review). The Jeddah listing (4.0, 3 ratings) has star-only reviews with no text. Most other 5-star Makkah
   reviews (4.4, 30 ratings) praise a named engineer, and the house rule is no named employees. The aggregate
   rating is deliberately not shown.
 - **No projects, client names, years founded or counters** are on the page. None were published.

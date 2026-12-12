@@ -22,7 +22,7 @@
   };
   var DESC = {
     ar: $('meta[name="description"]').getAttribute('content'),
-    en: 'Uslub Al-Umran Engineering Consultancy in Makkah and Jeddah:architectural and facade design, interior design, urban planning, building permits and the Balady platform, land surveying and survey decisions, engineering supervision and engineering arbitration. Licensed by the Saudi Council of Engineers.'
+    en: 'Uslub Al-Umran Engineering Consultancy in Makkah and Jeddah: architectural and facade design, interior design, urban planning, building permits and the Balady platform, land surveying and survey decisions, engineering supervision and engineering arbitration. Licensed by the Saudi Council of Engineers.'
   };
   var textNodes = $$('[data-en]');
   textNodes.forEach(function (el) { if (!el.hasAttribute('data-ar')) el.setAttribute('data-ar', el.innerHTML); });
@@ -647,11 +647,11 @@
     var body = ar
       ? 'الاسم: ' + name.value.trim() + '\nالجوال: ' + phone.value.trim() + (email.value.trim() ? '\nالبريد: ' + email.value.trim() : '') + '\nالخدمة: ' + svc + '\nموقع المشروع: ' + place + (msg ? '\n\nتفاصيل المشروع:\n' + msg : '')
       : 'Name: ' + name.value.trim() + '\nMobile: ' + phone.value.trim() + (email.value.trim() ? '\nEmail: ' + email.value.trim() : '') + '\nService: ' + svc + '\nProject location: ' + place + (msg ? '\n\nProject details:\n' + msg : '');
-    location.href = 'mailto:info@uslub-sa.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    location.href = 'mailto:work@uslub-sa.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
     note.classList.add('is-ok');
     note.textContent = ar
-      ? 'تم تجهيز طلبك في تطبيق البريد. إن لم يُفتح، يسعدنا تواصلك عبر info@uslub-sa.com أو على الرقم 059 999 7373.'
-      : 'Your request is ready in your email app. If it didn’t open, please write to info@uslub-sa.com or call us on 059 999 7373.';
+      ? 'طلبك جاهز في تطبيق البريد، أرسله وسنعود إليك قريبًا. وإن لم يُفتح التطبيق، راسلنا على work@uslub-sa.com أو اتصل بنا على 059 999 7373.'
+      : 'Your request is ready in your email app. Send it and we’ll get back to you soon. If the app didn’t open, email work@uslub-sa.com or call us on 059 999 7373.';
   });
   $$('#f-name, #f-phone, #f-email').forEach(function (inp) {
     inp.addEventListener('input', function () { if (inp.closest('.field').classList.contains('is-err')) fieldErr(inp, false); });

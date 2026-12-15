@@ -45,7 +45,10 @@ REVIEW_NOTES = (
     "Check out the same way. Also try: My log (calendar), Requests → Request leave, Account → Face ID sign-in.\n"
     "Accounts are created by the company's HR; there is no public sign-up.\n"
     "DISTRIBUTION: this app is intended for UNLISTED distribution only (employees of one company, on their own devices). "
-    "We are filing an unlisted app distribution request for it, and the version is set to manual release."
+    "We submitted the unlisted app distribution request for this app (Apple ID 6846000834) on December 12, 2026, and the "
+    "version is set to manual release so it is never released publicly.\n"
+    "FIX SINCE THE LAST REVIEW: this build also fixes a blank white screen on launch caused by a change to the web address "
+    "the app loads."
 )
 
 
@@ -508,7 +511,9 @@ def submit(app_id, vid):
         if st in ("WAITING_FOR_REVIEW", "IN_REVIEW"):
             log(f"Already submitted — Apple status: {st}")
             return True
-    sub = next((sb for sb in subs if sb["attributes"].get("state") == "READY_FOR_REVIEW"), None)
+    # A rejected submission stays open as UNRESOLVED_ISSUES: resubmit that one instead of starting a new one.
+    sub = next((sb for sb in subs if sb["attributes"].get("state") == "UNRESOLVED_ISSUES"), None) or \
+          next((sb for sb in subs if sb["attributes"].get("state") == "READY_FOR_REVIEW"), None)
     if not sub:
         sub = call("POST", "/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
                    "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}}, ok=(201,))["data"]
@@ -525,6 +530,12 @@ def submit(app_id, vid):
                     for x in a:
                         log(f"       · {x.get('code')}: {x.get('detail') or x.get('title')}")
             return False
+    if sub["attributes"].get("state") == "UNRESOLVED_ISSUES":
+        # Apple wants each rejected item marked as resolved before the submission can go back.
+        for it in call("GET", f"/reviewSubmissions/{sub['id']}/items?limit=10").get("data", []):
+            ir = raw("PATCH", f"/reviewSubmissionItems/{it['id']}", {"data": {"type": "reviewSubmissionItems",
+                     "id": it["id"], "attributes": {"resolved": True}}})
+            log(f"Review item {it['attributes'].get('state')} marked resolved: {ir.status_code}")
     r = raw("PATCH", f"/reviewSubmissions/{sub['id']}", {"data": {"type": "reviewSubmissions", "id": sub["id"],
             "attributes": {"submitted": True}}})
     if r.status_code != 200:

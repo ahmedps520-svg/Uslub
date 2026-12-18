@@ -117,21 +117,19 @@ rising from the bottom on a phone. Four suggested questions, answers streamed as
 turned into links, and a "project form" button when a visitor wants to start a project. The conversation lasts for the
 browser session (`sessionStorage`). A name tag shows briefly once per visit. Arabic and English follow the site's toggle.
 
-- **Backend:** ForgeBase edge function `shatha` in the Mamar project (public, no API key):
-  `https://api.forgebase.art/p/rcqpmobndclconwzwbsw/functions/v1/shatha`. A copy of its source is in `backend/shatha/index.js`;
-  the live one is edited in ForgeBase Studio. The endpoint is the `data-endpoint` attribute on `#shatha` in `index.html`.
+- **Backend:** `POST /shatha` on the Mamar API, a Cloudflare Worker (public, no API key):
+  `https://mamar-api.alfikr.workers.dev/shatha`. Its source is `platform/server/api/shatha.js` in the mamar repo (moved off ForgeBase on 17 Dec 2026).
+  The endpoint is the `data-endpoint` attribute on `#shatha` in `index.html`.
 - **Model:** Claude Haiku 5.5 (`claude-haiku-5-5`), low effort, thinking off, answers capped at 600 tokens, last 10 turns only,
   500 characters per message. Everything she knows is in the function's system prompt (the facts on this page). She
   introduces herself by name in her first answer, refers to herself in the feminine, addresses the visitor formally in the singular
   in an engineering register, never gives prices, durations or regulations, and turns away anything off topic.
-  After editing `backend/shatha/index.js`, upload it to the function and press **Deploy** in Studio for the change to go live.
+  After editing `platform/server/api/shatha.js`, run `npx wrangler deploy` in `mamar/platform/server` for the change to go live.
 - **Limits:** 20 messages a day per visitor (a SHA-256 of their IP, never the IP) and 300 a day for the whole site, per Riyadh day,
-  counted in the `shatha_usage` table of the Mamar database. Change them with the env vars `SHATHA_PER_VISITOR` / `SHATHA_PER_DAY`.
+  counted in the `shatha_usage` table of the Mamar database. Change them with the Worker vars `SHATHA_PER_VISITOR` / `SHATHA_PER_DAY`.
   Only the GitHub Pages site, uslub-sa.com and localhost may call it.
-- **To switch it on** (until then she says she's unavailable and gives the phone and email):
-  1. ForgeBase Studio → Mamar → Developer → Environment → add `ANTHROPIC_API_KEY` as a **secret**. This is also the key the
-     mamar.site assistant reads, so that one comes back too.
-  2. Studio → Mamar → Edge functions → `shatha` → Deploy.
+- **To switch it on** (until then she says she's unavailable and gives the phone and email): in `mamar\platform\server` run
+  `npx wrangler secret put ANTHROPIC_API_KEY` and paste the key. This is also the key the mamar.site assistant reads.
 - iPhone note: the chat input is 16px so Safari never zooms in when it's focused.
 
 ## iPhone "zoomed in, drags sideways" fix (7 Dec)
@@ -193,7 +191,6 @@ assets/js/main.js      language toggle, word split, line-drawing engine, veil, s
                        hero blueprint slider, ticker, route planner, coverage plot (sections 15-19)
 assets/css/shatha.css  the floating assistant: instrument, chat sheet, phone layout
 assets/js/shatha.js    the assistant: drag + remembered position, chat, streaming, limits messages
-backend/shatha/        copy of the ForgeBase edge function behind the assistant (system prompt, daily caps)
 assets/img/            name lockups (dark + light), favicon, app icons, og.jpg
 assets/brand/          originals supplied: logo, mark, company-profile cover
 ```

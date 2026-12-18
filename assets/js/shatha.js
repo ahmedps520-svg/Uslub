@@ -2,8 +2,8 @@
    المهندسة شذى — the floating AI assistant
    Drag the instrument anywhere: it settles on the nearer side and remembers
    the spot (arrow keys move it too). Tap it to open the chat. Answers stream
-   from the "shatha" function on ForgeBase (backend/shatha), which keeps the
-   per-visitor and daily caps.
+   from /shatha on the Mamar API on Cloudflare (mamar repo:
+   platform/server/api/shatha.js), which keeps the per-visitor and daily caps.
    ========================================================== */
 (function () {
   'use strict';

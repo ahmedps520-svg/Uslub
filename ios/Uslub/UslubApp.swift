@@ -24,8 +24,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 }
 
 /// The web app, with a branded splash while it loads and a calm offline screen when there is no connection.
+/// Before sign-in it opens on the welcome page (what the app is, how it works, Sign in); the web app loads behind it,
+/// so Sign in goes straight to the ID + PIN screen. Signed-in people skip the welcome page.
 struct RootView: View {
     @StateObject private var model = WebModel()
+    @State private var showWelcome = !UserDefaults.standard.bool(forKey: "usl.signedIn")
 
     var body: some View {
         ZStack {
@@ -35,10 +38,29 @@ struct RootView: View {
                 .opacity(model.loaded ? 1 : 0)
             if !model.loaded && !model.offline { SplashView().transition(.opacity) }
             if model.offline { OfflineView { model.reload() }.transition(.opacity) }
+            if showWelcome {
+                WelcomeView(onSignIn: { lang in
+                    model.setLanguage(lang)
+                    showWelcome = false
+                }, onLanguage: { lang in
+                    model.setLanguage(lang)
+                })
+                .ignoresSafeArea()
+                .background(Color(WelcomeView.background).ignoresSafeArea())
+                .transition(.opacity)
+                .zIndex(1)
+            }
         }
         .animation(.easeOut(duration: 0.35), value: model.loaded)
         .animation(.easeOut(duration: 0.25), value: model.offline)
-        .preferredColorScheme(model.colorScheme)
+        .animation(.easeInOut(duration: 0.3), value: showWelcome)
+        .preferredColorScheme(showWelcome ? .dark : model.colorScheme)
+        .onAppear { model.welcomeShowing = showWelcome }
+        .onChange(of: showWelcome) { model.welcomeShowing = $0 }
+        .onChange(of: model.signedIn) { on in
+            // signed in (also people updating from an older version) → skip it; signed out → show it again
+            showWelcome = !on
+        }
     }
 }
 

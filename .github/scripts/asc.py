@@ -36,19 +36,19 @@ DESC_AR = ("تطبيق الحضور والانصراف لموظفي شركة أ�
 DESC_EN = ("Attendance app for Uslub Al-Umran Engineering Consultancy employees: check in with a selfie inside the office area, "
            "pick today's shift, request leave and upload sick notes.")
 REVIEW_NOTES = (
-    "Internal attendance app for the employees of one company (an engineering consultancy with offices in Jeddah and Makkah).\n"
+    "Attendance app for the employees of Uslub Al-Umran Engineering Consultancy (offices in Jeddah and Makkah), made by Mamar.\n"
+    "DISTRIBUTION: we are now asking for normal PUBLIC App Store distribution. Please disregard our earlier unlisted "
+    "distribution request (Apple ID 6846000834, December 12, 2026). Like school or employer apps on the App Store, anyone can "
+    "download it and see what it is; signing in needs an employee ID and PIN that the company's HR issues. There is no public sign-up.\n"
+    "NEW IN THIS BUILD: the app now opens on a welcome page (built into the app, works offline) that explains what the app is, "
+    "how it works and how a company can get it, in Arabic and English, with a Sign in button. Signed-in employees skip it.\n"
     "LOCATION: read only at the moment the employee taps Check in / Check out (When In Use, never in the background) to confirm "
     "they are inside their office's allowed radius. There is no tracking.\n"
     "DEMO ACCOUNT: the demo employee is allowed to check in from anywhere, so the full flow works outside Saudi Arabia. "
     "Real employees can only check in at the office.\n"
-    "HOW TO TEST: sign in with the demo ID and PIN → tap the round button → allow location and camera → take the selfie → Confirm. "
-    "Check out the same way. Also try: My log (calendar), Requests → Request leave, Account → Face ID sign-in.\n"
-    "Accounts are created by the company's HR; there is no public sign-up.\n"
-    "DISTRIBUTION: this app is intended for UNLISTED distribution only (employees of one company, on their own devices). "
-    "We submitted the unlisted app distribution request for this app (Apple ID 6846000834) on December 12, 2026, and the "
-    "version is set to manual release so it is never released publicly.\n"
-    "FIX SINCE THE LAST REVIEW: this build also fixes a blank white screen on launch caused by a change to the web address "
-    "the app loads."
+    "HOW TO TEST: tap Sign in on the welcome page → sign in with the demo ID and PIN → tap the round button → allow location "
+    "and camera → take the selfie → Confirm. Check out the same way. Also try: My log (calendar), Requests → Request leave, "
+    "Account → Face ID sign-in, and Sign out (the welcome page comes back)."
 )
 
 
@@ -544,8 +544,7 @@ def submit(app_id, vid):
             log(f"   - {e.get('title')}: {e.get('detail')}")
         log("If it mentions App Privacy / data usage: fill in App Store Connect → App Privacy, then run this workflow again.")
         return False
-    log("SUBMITTED for App Store review (manual release, unlisted). Next: file the unlisted request at "
-        f"https://developer.apple.com/contact/request/unlisted-app/ with Apple ID {app_id}.")
+    log("SUBMITTED for App Store review (manual release, public distribution).")
     return True
 
 
@@ -565,7 +564,7 @@ def appstore():
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a") as f:
-            f.write("## App Store\n\n" + ("Submitted for review ✓ (manual release; file the unlisted request next)\n" if ok else "Listing ready; submission needs the App Privacy answers first (see log).\n")
+            f.write("## App Store\n\n" + ("Submitted for review ✓ (manual release, public distribution)\n" if ok else "Listing ready; submission needs the App Privacy answers first (see log).\n")
                     + f"\nApp Store link (works once released): https://apps.apple.com/app/id{app_id}\n")
     if not ok:
         sys.exit(1)

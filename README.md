@@ -150,6 +150,9 @@ visualisation on purpose: these are designs, not photos of finished buildings. T
 files into `assets/video/` (`film.mp4` 16:9, `film-phone.mp4` 1:1 centre crop, `film-poster.jpg` first frame) and
 check the `.film__v` crop limits in style.css against the new last frame.
 
+When style.css or main.js changes, bump its `?v=` in index.html: browsers keep the old file for 10 minutes, and an old
+script on a new page leaves the film stopped.
+
 ## Design system
 
 - **Palette** from their cover: paper `#F6F3EE`, graphite `#1F2023`, bronze `#B08A55` (deep `#957240`, ink `#7E5E2E`), night `#18191C`.

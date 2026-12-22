@@ -43,7 +43,8 @@ The open/closed badge on each office card is worked out live in Riyadh time from
 
 ## What's on the page
 
-Veil intro (the logo's converging lines assemble the mark on every load, refreshes included) · Hero with a self-drawing
+Veil intro (the logo's converging lines assemble the mark on every load, refreshes included) · **Film** (22 Dec) ·
+Hero with a self-drawing
 elevation and a **blueprint slider** (the same drawing as a night blueprint; drag the handle across, it sweeps once
 when first seen) · Licences title block (4 numbers, click to copy) · The practice (section drawing that draws as you
 scroll) · **Disciplines ticker** (drifts, speeds up and turns with the scroll) · **7 services** as a "drawing index": each row previews its own sheet, and opens a full detail sheet
@@ -139,6 +140,16 @@ Safari on iPhone lets a finger pan into anything only the viewport hides, and th
 sticky service preview are unchanged), and `touch-action: manipulation` stops accidental double-tap zoom while keeping pinch zoom.
 Emulated iPhones (WebKit) showed no overflow before or after; check it on a real iPhone.
 
+## The film at the top
+
+A 10-second AI flight (Higgsfield, from the company's own design renders) past their villas and buildings, sunset to
+night, ending on a logo card. It starts muted when the veil lifts, plays **once** and rests on the card; it pauses off
+screen, and the bar under it has sound and pause/replay. Phones (≤ 700px) get a square crop so the card's lettering
+fits. With reduced motion, data saver or iPhone Low Power Mode it waits for a tap. The caption calls it an artistic
+visualisation on purpose: these are designs, not photos of finished buildings. To replace it, export the same three
+files into `assets/video/` (`film.mp4` 16:9, `film-phone.mp4` 1:1 centre crop, `film-poster.jpg` first frame) and
+check the `.film__v` crop limits in style.css against the new last frame.
+
 ## Design system
 
 - **Palette** from their cover: paper `#F6F3EE`, graphite `#1F2023`, bronze `#B08A55` (deep `#957240`, ink `#7E5E2E`), night `#18191C`.
@@ -191,6 +202,7 @@ assets/js/main.js      language toggle, word split, line-drawing engine, veil, s
                        hero blueprint slider, ticker, route planner, coverage plot (sections 15-19)
 assets/css/shatha.css  the floating assistant: instrument, chat sheet, phone layout
 assets/js/shatha.js    the assistant: drag + remembered position, chat, streaming, limits messages
+assets/video/          the film (wide + phone) and its poster
 assets/img/            name lockups (dark + light), favicon, app icons, og.jpg
 assets/brand/          originals supplied: logo, mark, company-profile cover
 ```

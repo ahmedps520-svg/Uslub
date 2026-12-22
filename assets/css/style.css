@@ -314,9 +314,39 @@ html[lang="ar"] .lead { font-size: clamp(1.25rem, 1.65vw, 1.5rem); }
 .motion .dimline.in i { transform: scaleX(1); }
 
 /* ==========================================================
+   FILM: sits under the nav, so the nav never covers its logo card.
+   The card's lettering spans x 26–74%, y 10–73% of the frame: the height limits
+   (never taller than 1:1, never wider than ~2.3:1) keep it inside the crop.
+   ========================================================== */
+.film { position: relative; z-index: 2; margin-top: var(--nav-h); background: var(--night); }
+.film__v {
+  display: block; width: 100%; object-fit: cover; object-position: 50% 20%; background: var(--night);
+  height: calc(100vh - var(--nav-h) - 52px); height: calc(100svh - var(--nav-h) - 52px);
+  max-height: 100vw; min-height: 43vw;
+}
+.film__bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding-inline: var(--gut); color: #D7D1C7; }
+.film__cap { margin: 0; font-size: .92rem; line-height: 1.4; }
+.film__ctl { display: flex; gap: clamp(4px, 1.4vw, 18px); margin-inline-end: -10px; }
+.film__ctl button {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 10px;
+  font: inherit; font-size: .92rem; color: inherit; background: none; border: 0; cursor: pointer; white-space: nowrap; transition: color .3s;
+}
+.film__ctl button:hover { color: var(--bronze-lite); }
+.film__ctl button:focus-visible { outline: 2px solid var(--bronze-lite); outline-offset: -4px; }
+.film__ctl svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.film__ctl path[class] { display: none; }
+#filmPlay[data-s="play"] .i-play, #filmPlay[data-s="pause"] .i-pause, #filmPlay[data-s="replay"] .i-replay,
+#filmSound[aria-pressed="true"] .on, #filmSound[aria-pressed="false"] .off { display: inline; }
+.no-js .film__ctl { display: none; }
+@media (min-width: 701px) {   /* Shatha floats at the bottom left in both languages: keep the bar's contents on the right */
+  .film__bar { justify-content: flex-end; gap: 36px; }
+  [dir="rtl"] .film__bar { justify-content: flex-start; }
+}
+
+/* ==========================================================
    HERO
    ========================================================== */
-.hero { position: relative; min-height: 100vh; min-height: 100svh; padding: calc(var(--nav-h) + 3.5vh) 0 clamp(70px, 9vh, 110px); overflow: hidden; display: flex; }
+.hero { position: relative; min-height: 100vh; min-height: 100svh; padding: clamp(36px, 8vh, 90px) 0 clamp(70px, 9vh, 110px); overflow: hidden; display: flex; }
 .hero__grid {
   position: absolute; inset: 0; pointer-events: none;
   background-image:
@@ -348,7 +378,7 @@ html[lang="ar"] .hero__lead { font-size: clamp(1.15rem, 1.35vw, 1.3rem); }
 .hero__draw { margin: 0; position: relative; will-change: transform; }
 .hero__svg { width: 100%; height: auto; max-height: calc(100svh - var(--nav-h) - 16vh); margin-inline-start: auto; }
 .hero__meta {
-  position: absolute; z-index: 3; top: calc(var(--nav-h) + 3.2vh); right: var(--gut);
+  position: absolute; z-index: 3; top: 5vh; right: var(--gut);
   display: grid; gap: 12px; font-family: 'Jost', sans-serif; font-size: .64rem; font-weight: 500; letter-spacing: .45em; color: var(--ink-3);
 }
 /* the meta block is dir="ltr", so logical insets would resolve against it — pin it physically above the drawing */
@@ -919,7 +949,6 @@ html[lang="en"] .reach__city { font-family: 'Jost', sans-serif; font-size: 17px;
   :root { --nav-h: 68px; }
   .hero { min-height: auto; padding-bottom: 80px; }
   .hero__in { grid-template-columns: 1fr; gap: 28px; }
-  .hero__copy { padding-top: 6vh; }
   .hero__svg { max-height: none; }
   .hero__meta { position: static; padding: 0 var(--gut); margin-top: 6px; display: none; }
   .sec__head--row { grid-template-columns: 1fr; align-items: start; }
@@ -1003,6 +1032,6 @@ html[lang="en"] .reach__city { font-family: 'Jost', sans-serif; font-size: 17px;
 }
 
 @media print {
-  .nav, .menu, .dock, .veil, .rail, .crop, .hero__cross, .br__map { display: none !important; }
+  .nav, .menu, .dock, .veil, .rail, .crop, .film, .hero__cross, .br__map { display: none !important; }
   body::before { display: none; }
 }

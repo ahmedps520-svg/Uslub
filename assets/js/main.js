@@ -270,27 +270,66 @@
     $$('.rv, .split, .dimline').forEach(function (el) { if (!hero.contains(el)) io.observe(el); });
   }
 
-  /* ---------- 5. VEIL + HERO ENTRANCE ---------- */
+  /* ---------- 5. FILM, VEIL + HERO ENTRANCE ---------- */
+  // the film plays once, muted, from the moment the veil lifts, and rests on its last frame (the logo card)
+  var filmV = $('#filmV'), filmPlay = $('#filmPlay'), filmSound = $('#filmSound');
+  var filmAuto = motion && !(navigator.connection && navigator.connection.saveData);
+  var filmHeld = false;   // paused by the visitor: scrolling back must not restart it
+  function filmGo() { var p = filmV.play(); if (p) p.catch(function () {}); }   // refused (e.g. iPhone Low Power Mode): the button still says Play
+  function filmPaint() {
+    var s = filmV.ended ? 'replay' : filmV.paused ? 'play' : 'pause', ar = isAr();
+    filmPlay.setAttribute('data-s', s);
+    $('span', filmPlay).textContent = { play: ar ? 'تشغيل' : 'Play', pause: ar ? 'إيقاف' : 'Pause', replay: ar ? 'إعادة' : 'Replay' }[s];
+    filmSound.setAttribute('aria-pressed', filmV.muted ? 'false' : 'true');
+    $('span', filmSound).textContent = ar ? 'الصوت' : 'Sound';
+  }
+  if (!filmAuto) filmV.preload = 'none';
+  filmV.src = filmV.getAttribute(matchMedia('(max-width: 700px)').matches ? 'data-src-phone' : 'data-src');
+  ['play', 'pause', 'ended', 'volumechange'].forEach(function (e) { filmV.addEventListener(e, filmPaint); });
+  filmPlay.addEventListener('click', function () {
+    filmHeld = !filmV.paused;
+    if (filmHeld) filmV.pause(); else filmGo();
+  });
+  filmSound.addEventListener('click', function () {
+    filmV.muted = !filmV.muted;
+    if (!filmV.muted && filmV.paused) { filmHeld = false; filmGo(); }
+  });
+  langHooks.push(filmPaint);
+  filmPaint();
+  function startFilm() {
+    if (filmAuto && filmV.getBoundingClientRect().bottom > 0) filmGo();   // at once: observers only report when a frame is drawn
+    new IntersectionObserver(function (es) {
+      if (!es[es.length - 1].isIntersecting) filmV.pause();
+      else if (filmAuto && !filmHeld && !filmV.ended) filmGo();
+    }, { threshold: .15 }).observe(filmV);
+  }
+
   var veil = $('#veil'), heroSvg = $('#heroSvg');
-  var started = false;
   function startHero() {
-    if (started) return; started = true;
     $$('.rv, .split', hero).forEach(function (el) { el.classList.add('in'); });
     play(heroSvg, .15);
     setTimeout(sweepWhenSeen, motion ? 3300 : 0);   // then the blueprint sweeps across (section 16)
+  }
+  function startPage() {
+    startFilm();
     observeAll();
+    var seen = new IntersectionObserver(function (es) {   // the hero sits under the film: draw it once it is in view
+      if (!es[es.length - 1].isIntersecting) return;
+      seen.disconnect(); startHero();
+    }, { rootMargin: '0px 0px -12% 0px' });
+    seen.observe($('.hero__copy'));
   }
   // the mark assembles on every load, refreshes included (Ahmed, 9 Dec)
   if (!veil || !motion) {
     if (veil) veil.remove();
-    startHero();
+    startPage();
   } else {
     requestAnimationFrame(function () { veil.classList.add('on'); });
     var lifted = false;
     var lift = function () {
       if (lifted) return; lifted = true;
       veil.classList.add('gone');
-      setTimeout(startHero, 320);
+      setTimeout(startPage, 320);
       setTimeout(function () { veil.remove(); }, 1250);
     };
     var minShow = new Promise(function (r) { setTimeout(r, 2050); });
@@ -354,8 +393,10 @@
     });
     hero.addEventListener('pointerleave', function () { hero.classList.remove('is-cross'); });
   }
-  function heroDepth(y) {
-    if (!motion || y > vh * 1.2) return;
+  function heroDepth() {
+    if (!motion) return;
+    var y = Math.max(0, -hero.getBoundingClientRect().top);
+    if (y > vh * 1.2) return;
     heroDraw.style.transform = 'translate3d(0,' + (y * -.06).toFixed(1) + 'px,0)';
     heroGrid.style.transform = 'translate3d(0,' + (y * .18).toFixed(1) + 'px,0)';
   }
@@ -1059,7 +1100,7 @@
     ticking = false;
     var y = scrollY;
     navOnScroll(y);
-    heroDepth(y);
+    heroDepth();
     stepsOnScroll();
     wordsOnScroll();
     for (var i = 0; i < scrubbers.length; i++) {

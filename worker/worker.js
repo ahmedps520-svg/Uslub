@@ -5,8 +5,8 @@
  * and the phone's GPS position, and is accepted only inside the office area (geofence around the
  * office pin, GPS accuracy taken into account). Refused attempts are logged for HR.
  *
- * Bindings (worker/deploy.py): DB (D1), FILES (R2) or KV (Workers KV) for photos/PDFs, vars PUBLIC_URL, SITE_URL, ALLOWED_ORIGINS,
- * HASH_ITER; secrets PIN_KEY, FILE_KEY, BREVO_API_KEY (set in the Cloudflare dashboard).
+ * Bindings (worker/deploy.py): DB (D1), FILES (R2) or KV (Workers KV) for photos/PDFs, vars PUBLIC_URL, ALLOWED_ORIGINS,
+ * HASH_ITER; secrets PIN_KEY, FILE_KEY.
  */
 
 const MAX_PHOTO_BYTES = 600 * 1024;
@@ -40,7 +40,6 @@ const digits = (v) => String(v == null ? '' : v)
   .replace(/\D/g, '');
 const phoneKey = (v) => { const d = digits(v); return d.length >= 9 ? d.slice(-9) : null; };
 const sameUser = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-const escHtml = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function localParts(tz, d = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
@@ -353,137 +352,6 @@ function deviceLabel(ua) {
   return br ? `${os} · ${br}` : os;
 }
 
-/* ───────── email (Brevo) ───────── */
-async function sendEmail(env, s, { to, subject, text, html }) {
-  const sender = s.email_sender || env.BREVO_SENDER;
-  if (!env.BREVO_API_KEY || !sender) throw new Fail('email_not_configured', 503);
-  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: { 'api-key': env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({
-      sender: { name: s.company_en || 'Uslub Al-Umran', email: sender },
-      to: [{ email: to }], subject, htmlContent: html, textContent: text,
-    }),
-  });
-  if (!res.ok) {
-    console.error('brevo', res.status, (await res.text()).slice(0, 300));
-    throw new Fail('email_failed', 502);
-  }
-  return 'accepted';
-}
-function maskEmail(e) {
-  const [u, d] = String(e || '').split('@');
-  if (!d) return '';
-  return (u.length <= 2 ? u[0] + '*' : u[0] + '*'.repeat(Math.min(6, u.length - 2)) + u[u.length - 1]) + '@' + d;
-}
-
-const MAIL = { gold: '#af8c54', ink: '#1f2022', muted: '#6d6e71', line: '#e7e3dc', bg: '#f4f2ee', paper: '#faf9f6' };
-const MAIL_AR = "'IBM Plex Sans Arabic',Tahoma,'Segoe UI',Arial,sans-serif";
-const MAIL_EN = "'IBM Plex Sans','Segoe UI',Helvetica,Arial,sans-serif";
-function mailTime(s, lang = 'ar') {
-  try {
-    return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-ca-gregory-nu-latn' : 'en-GB', { timeZone: s.timezone, dateStyle: 'full', timeStyle: 'short' }).format(new Date());
-  } catch { return nowIso().slice(0, 16).replace('T', ' '); }
-}
-function mailTable(rows) {
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0 0 22px">
-${rows.map(([k, v]) => `<tr><td style="padding:11px 0;border-bottom:1px solid ${MAIL.line};font:13px ${MAIL_AR};color:${MAIL.muted};white-space:nowrap" width="1%">${escHtml(k)}</td><td style="padding:11px 0 11px 0;padding-right:18px;border-bottom:1px solid ${MAIL.line};font:600 14px ${MAIL_AR};color:${MAIL.ink};text-align:left" dir="auto">${escHtml(v)}</td></tr>`).join('')}
-</table>`;
-}
-const mailP = (html) => `<p style="margin:0 0 18px;font:15px/1.85 ${MAIL_AR};color:#3a3b3d">${html}</p>`;
-function mailLayout(env, s, { eyebrow, title, preheader, bodyHtml, enHtml, button }) {
-  const site = String(env.SITE_URL || '').replace(/\/?$/, '/');
-  const btn = button ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 24px"><tr><td style="background:${MAIL.ink};border-radius:10px">
-  <a href="${escHtml(button.url)}" style="display:inline-block;padding:13px 26px;font:600 14px ${MAIL_AR};color:#ffffff;text-decoration:none">${escHtml(button.label)}</a></td></tr></table>` : '';
-  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><title>${escHtml(title)}</title></head>
-<body style="margin:0;padding:0;background:${MAIL.bg}">
-<div style="display:none;max-height:0;overflow:hidden">${escHtml(preheader || title)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${MAIL.bg}"><tr><td align="center" style="padding:36px 14px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid ${MAIL.line};border-radius:4px">
-<tr><td style="height:4px;background:${MAIL.gold};font-size:0;line-height:0">&nbsp;</td></tr>
-<tr><td style="padding:30px 36px 8px" align="right">
-  <img src="${site}assets/brand/logo-email.png" width="150" alt="${escHtml(s.company_en)}" style="display:block;border:0;width:150px;height:auto">
-</td></tr>
-<tr><td style="padding:22px 36px 6px;text-align:right" dir="rtl">
-  <div style="font:600 11px ${MAIL_EN};letter-spacing:3px;color:${MAIL.gold};text-transform:uppercase;margin:0 0 10px" dir="ltr" align="right">${escHtml(eyebrow || 'ATTENDANCE')}</div>
-  <h1 style="margin:0 0 14px;font:600 23px/1.45 ${MAIL_AR};color:${MAIL.ink}">${escHtml(title)}</h1>
-  <div style="width:48px;height:2px;background:${MAIL.gold};margin:0 0 22px"></div>
-  ${bodyHtml}${btn}
-</td></tr>
-${enHtml ? `<tr><td style="padding:0 36px 28px"><div style="border-top:1px solid ${MAIL.line};padding-top:18px;font:13px/1.75 ${MAIL_EN};color:${MAIL.muted};text-align:left" dir="ltr">${enHtml}</div></td></tr>` : ''}
-</table>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px"><tr><td style="padding:20px 10px;text-align:center;font:12px/1.9 ${MAIL_AR};color:${MAIL.muted}">
-  <div style="color:${MAIL.ink};font-weight:600">${escHtml(s.company_ar)}</div>
-  <div dir="ltr" style="font-family:${MAIL_EN}">${escHtml(s.company_en)}</div>
-  <div>رسالة آلية من نظام الحضور · Automated message, please do not reply</div>
-</td></tr></table>
-</td></tr></table></body></html>`;
-}
-
-function codeEmail(env, s, code, minutes) {
-  const bodyHtml = `${mailP('طُلب استرداد كلمة مرور لوحة الموارد البشرية. أدخل الرمز التالي لاختيار كلمة مرور جديدة:')}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px"><tr><td align="center" style="background:${MAIL.paper};border:1px solid ${MAIL.line};padding:22px 10px">
-<div dir="ltr" style="font:600 36px/1.2 'SF Mono',Menlo,Consolas,monospace;letter-spacing:10px;color:${MAIL.ink};padding-left:10px">${code}</div>
-<div style="margin-top:8px;font:12px ${MAIL_AR};color:${MAIL.muted}">صالح ${minutes} دقائق · لمرة واحدة</div></td></tr></table>
-${mailP('إذا لم تطلب هذا الرمز فتجاهل الرسالة، ولن يتغير شيء. لا تشارك الرمز مع أي أحد.')}`;
-  return {
-    subject: `${code} · رمز استرداد كلمة المرور | Password recovery`,
-    text: `رمز استرداد كلمة المرور: ${code} (صالح ${minutes} دقائق)\nPassword recovery code: ${code} (valid ${minutes} minutes)`,
-    html: mailLayout(env, s, { eyebrow: 'Account security', title: 'رمز استرداد كلمة المرور', preheader: `${code}`, bodyHtml,
-      enHtml: `<b style="color:${MAIL.ink}">Password recovery code: <span dir="ltr">${code}</span></b><br>Valid for ${minutes} minutes, once. If you did not ask for it, ignore this email.` }),
-  };
-}
-function testEmail(env, s) {
-  const bodyHtml = `${mailP('وصلت هذه الرسالة من لوحة الموارد البشرية، وهذا يعني أن البريد يعمل وأن التنبيهات ورموز الاسترداد ستصل إلى هذا العنوان.')}
-${mailTable([['المستلم', s.company_email || ''], ['وقت الإرسال', mailTime(s)]])}`;
-  return {
-    subject: 'رسالة تجريبية · Test email ✓',
-    text: 'البريد يعمل. Email is working.',
-    html: mailLayout(env, s, { eyebrow: 'Test message', title: 'البريد يعمل بشكل صحيح', bodyHtml,
-      button: { label: 'فتح لوحة الموارد البشرية', url: `${String(env.SITE_URL || '').replace(/\/?$/, '/')}admin.html` },
-      enHtml: '<b style="color:#1f2022">Email is set up correctly.</b> Alerts and recovery codes will reach this inbox.' }),
-  };
-}
-function loginAlertEmail(env, s, meta) {
-  const dev = deviceLabel(meta.ua), when = mailTime(s);
-  const bodyHtml = `${mailP('تم تسجيل الدخول إلى لوحة الموارد البشرية الآن:')}
-${mailTable([['الوقت', when], ['الجهاز', dev], ['عنوان IP', meta.ip || '—']])}
-${mailP('<b>لم تكن أنت؟</b> غيّر كلمة المرور فوراً من الإعدادات ← الأمان، وسيُسجَّل الخروج من جميع الأجهزة الأخرى.')}`;
-  return {
-    subject: 'تسجيل دخول جديد إلى لوحة الموارد البشرية | New sign-in',
-    text: `تسجيل دخول جديد: ${when} · ${dev} · ${meta.ip || ''}`,
-    html: mailLayout(env, s, { eyebrow: 'Security alert', title: 'تسجيل دخول جديد', bodyHtml,
-      enHtml: `<b style="color:#1f2022">New sign-in to the HR dashboard</b><br>${escHtml(dev)} · ${escHtml(meta.ip || '')}<br>If this wasn't you, change the password in Settings → Security.` }),
-  };
-}
-const LEAVE_AR = { annual: 'إجازة سنوية', emergency: 'إجازة اضطرارية', unpaid: 'إجازة بدون راتب', other: 'إجازة أخرى' };
-function leaveEmail(env, s, e, l) {
-  const days = Math.round((Date.parse(l.date_to) - Date.parse(l.date_from)) / 86400e3) + 1;
-  const bodyHtml = `${mailP(`أرسل <b>${escHtml(e.name)}</b> طلب إجازة جديد بانتظار موافقتك:`)}
-${mailTable([['النوع', LEAVE_AR[l.kind] || l.kind], ['من', l.date_from], ['إلى', l.date_to], ['عدد الأيام', String(days)], ['السبب', l.reason || '—']])}`;
-  return {
-    subject: `طلب إجازة: ${e.name} · ${l.date_from} | Leave request`,
-    text: `طلب إجازة من ${e.name}: ${l.date_from} → ${l.date_to} (${days})`,
-    html: mailLayout(env, s, { eyebrow: 'Leave request', title: 'طلب إجازة جديد', bodyHtml,
-      button: { label: 'مراجعة الطلب', url: `${String(env.SITE_URL || '').replace(/\/?$/, '/')}admin.html` },
-      enHtml: `<b style="color:#1f2022">${escHtml(e.name_en || e.name)}</b> requested leave ${escHtml(l.date_from)} → ${escHtml(l.date_to)} (${days} day(s)).` }),
-  };
-}
-function digestEmail(env, s, d) {
-  const list = (title, rows) => rows.length ? `<div style="font:600 14px ${MAIL_AR};color:${MAIL.ink};margin:0 0 8px">${escHtml(title)} (${rows.length})</div>
-<div style="font:14px/1.9 ${MAIL_AR};color:#3a3b3d;margin:0 0 20px">${rows.map(escHtml).join('<br>')}</div>` : '';
-  const bodyHtml = `${mailTable([['الحاضرون', String(d.present)], ['المتأخرون', String(d.late.length)], ['لم يسجلوا بعد', String(d.absent.length)], ['بعذر', String(d.excused.length)]])}
-${list('المتأخرون', d.late)}${list('لم يسجلوا حضورهم بعد', d.absent)}${list('بعذر معتمد', d.excused)}`;
-  return {
-    subject: `ملخص الحضور · ${d.date} | Attendance summary`,
-    text: `الحاضرون ${d.present} · المتأخرون ${d.late.length} · لم يسجلوا ${d.absent.length}`,
-    html: mailLayout(env, s, { eyebrow: 'Daily summary', title: `ملخص حضور اليوم`, preheader: `${d.present} حاضر · ${d.late.length} متأخر · ${d.absent.length} لم يسجل`, bodyHtml,
-      button: { label: 'فتح لوحة الموارد البشرية', url: `${String(env.SITE_URL || '').replace(/\/?$/, '/')}admin.html` },
-      enHtml: `Present ${d.present} · Late ${d.late.length} · Not checked in ${d.absent.length} · Excused ${d.excused.length}` }),
-  };
-}
-
 /* ───────── decoding uploads ───────── */
 function decodePhoto(v) {
   if (typeof v !== 'string' || v.length < 100) throw new Fail('photo_required');
@@ -726,9 +594,6 @@ const actions = {
     const row = { id: uuid(), employee_id: e.id, kind: LEAVE_KINDS.includes(a.p_kind) ? a.p_kind : 'annual', date_from: a.p_from, date_to: a.p_to,
       reason: str(a.p_reason, 300), status: 'pending', created_by: 'employee', created_at: nowIso() };
     await db.insert('leaves', row);
-    if (s.company_email) {
-      try { await sendEmail(db.env, s, { to: s.company_email, ...leaveEmail(db.env, s, e, row) }); } catch (err) { console.error('leave email', err && err.message); }
-    }
     return row;
   },
   async emp_leaves(db, a) {
@@ -773,41 +638,10 @@ const actions = {
     }
     await clearFails(db, 'admin');
     const token = await newSession(db, 'admin', null, 7 * 86400e3, a.__meta);
-    if (s.company_email) {
-      try { await sendEmail(db.env, s, { to: s.company_email, ...loginAlertEmail(db.env, s, a.__meta) }); }
-      catch (e) { console.error('login alert', e && e.message); }
-    }
     return { token, must_change_password: !!Number(s.must_change_password) };
   },
   async admin_logout(db, a) {
     if (a.p_token) await db.run("DELETE FROM sessions WHERE token_hash = ? AND kind = 'admin'", await sha256(String(a.p_token)));
-    return { ok: true };
-  },
-  async admin_forgot_send(db, a) {
-    await checkRate(db, 'admin_forgot', 4, 15 * 60e3);
-    await recordFail(db, 'admin_forgot');
-    const s = await settings(db, true);
-    if (!sameUser(a.p_username, s.admin_username)) throw new Fail('invalid_recovery', 401);
-    if (!s.company_email) throw new Fail('no_company_email');
-    const code = String(100000 + rand(900000));
-    await saveSettings(db, { email_code_hash: await hashSecret(code), email_code_expires: addMs(10 * 60e3), email_code_tries: 0 });
-    await sendEmail(db.env, s, { to: s.company_email, ...codeEmail(db.env, s, code, 10) });
-    return { ok: true, email: maskEmail(s.company_email) };
-  },
-  async admin_forgot_reset(db, a) {
-    await checkRate(db, 'admin_recover', 8, 30 * 60e3);
-    const s = await settings(db, true);
-    const code = digits(a.p_code);
-    if (!(s.email_code_hash && s.email_code_expires > nowIso() && Number(s.email_code_tries || 0) < 5)) throw new Fail('code_expired');
-    if (!sameUser(a.p_username, s.admin_username) || code.length !== 6 || !(await verifySecret(code, s.email_code_hash))) {
-      await saveSettings(db, { email_code_tries: Number(s.email_code_tries || 0) + 1 });
-      await recordFail(db, 'admin_recover');
-      throw new Fail('invalid_recovery', 401);
-    }
-    const pass = String(a.p_new_password || '');
-    if (pass.length < 8) throw new Fail('weak_password');
-    await saveSettings(db, { admin_pass_hash: await hashSecret(pass), email_code_hash: null, email_code_expires: null, email_code_tries: 0, must_change_password: 0 });
-    await db.batch([["DELETE FROM sessions WHERE kind = 'admin'"], ["DELETE FROM login_attempts WHERE ident IN ('admin','admin_recover','admin_forgot')"]]);
     return { ok: true };
   },
   async admin_recover(db, a) {
@@ -845,15 +679,6 @@ const actions = {
     const code = newRecoveryCode();
     await saveSettings(db, { recovery_hash: await hashSecret(cleanCode(code)) });
     return { ok: true, recovery_code: code };
-  },
-  async admin_test_email(db, a) {
-    await requireAdmin(db, a.p_token);
-    await checkRate(db, 'admin_test_email', 5, 15 * 60e3);
-    await recordFail(db, 'admin_test_email');
-    const s = await settings(db, true);
-    if (!s.company_email) throw new Fail('no_company_email');
-    await sendEmail(db.env, s, { to: s.company_email, ...testEmail(db.env, s) });
-    return { ok: true, email: s.company_email };
   },
   async admin_sessions(db, a) {
     await requireAdmin(db, a.p_token);
@@ -994,7 +819,7 @@ const actions = {
     return {
       employees: await Promise.all(emps.map(async (e) => ({ ...empOut(e), pin: await decryptPin(db.env, e.pin_enc) }))),
       offices: offs.map((o) => ({ ...officeOut(o), employees: emps.filter((e) => e.office_id === o.id && Number(e.active)).length })),
-      settings: settingsOut(db.env, s, offs),
+      settings: settingsOut(s, offs),
     };
   },
   async admin_save_employee(db, a) {
@@ -1237,7 +1062,6 @@ const actions = {
   async admin_save_settings(db, a) {
     await requireAdmin(db, a.p_token);
     const p = a.p || {};
-    const cur = await settings(db, true);
     const patch = {};
     if (p.company_ar !== undefined) { if (!str(p.company_ar)) throw new Fail('missing_fields'); patch.company_ar = str(p.company_ar, 150); }
     if (p.company_en !== undefined) { if (!str(p.company_en)) throw new Fail('missing_fields'); patch.company_en = str(p.company_en, 150); }
@@ -1266,32 +1090,13 @@ const actions = {
     }
     if (p.office_label !== undefined) patch.office_label = str(p.office_label, 120);
     if (p.company_phone !== undefined) patch.company_phone = str(p.company_phone, 30);
-    if (p.email_sender !== undefined) {
-      const snd = str(p.email_sender, 120);
-      if (snd && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(snd)) throw new Fail('bad_email');
-      patch.email_sender = snd;
-    }
-    if (p.digest_enabled !== undefined) patch.digest_enabled = p.digest_enabled ? 1 : 0;
     if (p.admin_username !== undefined) {
       const u = String(p.admin_username || '').trim();
       if (!/^[A-Za-z0-9._@-]{3,40}$/.test(u)) throw new Fail('bad_username');
       patch.admin_username = u;
     }
-    if (p.company_email !== undefined) {
-      const email = str(p.company_email, 120);
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Fail('bad_email');
-      if ((email || null) !== (cur.company_email || null)) {
-        // the HR email receives recovery codes, so changing it needs the password
-        await checkRate(db, 'admin_pw', 8, 15 * 60e3);
-        if (!(await verifySecret(String(p.current_password || ''), cur.admin_pass_hash))) {
-          if (p.current_password) await recordFail(db, 'admin_pw');
-          throw new Fail(p.current_password ? 'wrong_password' : 'password_required', 401);
-        }
-        Object.assign(patch, { company_email: email, email_code_hash: null, email_code_expires: null, email_code_tries: 0 });
-      }
-    }
     if (Object.keys(patch).length) await saveSettings(db, patch);
-    return { ok: true, settings: settingsOut(db.env, await settings(db, true), await offices(db)) };
+    return { ok: true, settings: settingsOut(await settings(db, true), await offices(db)) };
   },
 
   // Turns a pasted Google Maps link (also short maps.app.goo.gl links) into coordinates.
@@ -1332,52 +1137,19 @@ function coordsIn(text) {
   return null;
 }
 
-function settingsOut(env, s, offs) {
+function settingsOut(s, offs) {
   return {
     company_ar: s.company_ar, company_en: s.company_en, timezone: s.timezone, grace_minutes: Number(s.grace_minutes),
     weekend_days: weekendList(s), default_start: s.default_start, default_end: s.default_end,
-    company_email: s.company_email || '', email_sender: s.email_sender || '', company_phone: s.company_phone || '', admin_username: s.admin_username,
-    digest_enabled: !!Number(s.digest_enabled), has_recovery_code: !!s.recovery_hash, must_change_password: !!Number(s.must_change_password),
-    setup: setupState(env, s, offs),
+    company_phone: s.company_phone || '', admin_username: s.admin_username,
+    has_recovery_code: !!s.recovery_hash, must_change_password: !!Number(s.must_change_password),
+    setup: setupState(s, offs),
   };
 }
-function setupState(env, s, offs) {
+function setupState(s, offs) {
   return {
-    office: !!(offs && offs.length), email: !!s.company_email, email_service: !!env.BREVO_API_KEY, email_sender: !!(s.email_sender || env.BREVO_SENDER),
-    password: !Number(s.must_change_password), recovery: !!s.recovery_hash,
+    office: !!(offs && offs.length), password: !Number(s.must_change_password), recovery: !!s.recovery_hash,
   };
-}
-
-/* ───────── morning summary email (cron) ───────── */
-async function morningDigest(env) {
-  const db = makeDb(env);
-  const [s, offs] = await Promise.all([settings(db, true), offices(db, true)]);
-  if (!Number(s.digest_enabled) || !s.company_email || !env.BREVO_API_KEY || !(s.email_sender || env.BREVO_SENDER)) return;
-  const local = localParts(s.timezone);
-  if (s.last_digest === local.date) return;
-  const [emps, att, exc, leaves, hols] = await Promise.all([
-    db.all('SELECT * FROM employees WHERE active = 1 ORDER BY name'),
-    db.all('SELECT employee_id, status, check_in FROM attendance WHERE work_date = ?', local.date),
-    db.all("SELECT employee_id FROM excuses WHERE status = 'approved' AND date_from <= ? AND date_to >= ?", local.date, local.date),
-    db.all("SELECT * FROM leaves WHERE status = 'approved' AND date_from <= ? AND date_to >= ?", local.date, local.date),
-    db.all('SELECT * FROM holidays WHERE date_from <= ? AND date_to >= ?', local.date, local.date),
-  ]);
-  const by = Object.fromEntries(att.map((r) => [r.employee_id, r]));
-  const excused = new Set(exc.map((x) => x.employee_id));
-  const d = { date: local.date, present: 0, late: [], absent: [], excused: [] };
-  let working = 0;
-  for (const e of emps) {
-    const r = by[e.id];
-    const opts = holidayOn(hols, e.office_id, local.date) ? [] : shiftsFor(e, officeOf(offs, e.office_id), s, local.date);
-    if (opts.length) working++;
-    if (r && r.check_in) { d.present++; if (r.status === 'late') d.late.push(e.name); }
-    else if (!opts.length) continue;
-    else if (excused.has(e.id) || leaveOn(leaves, e.id, local.date)) d.excused.push(e.name);
-    else if (local.minutes >= lastStart(opts) + Number(s.grace_minutes)) d.absent.push(e.name);
-  }
-  if (!working) return;
-  await saveSettings(db, { last_digest: local.date });
-  await sendEmail(env, s, { to: s.company_email, ...digestEmail(env, s, d) });
 }
 
 /* ───────── entry ───────── */
@@ -1435,9 +1207,6 @@ export default {
     }
     if (url.pathname === '/' || url.pathname === '/health') return Response.json({ ok: true, service: 'uslub-attendance' });
     return new Response('Not found', { status: 404 });
-  },
-  async scheduled(event, env, ctx) {
-    ctx.waitUntil(morningDigest(env).catch((e) => console.error('digest', e && e.message)));
   },
 };
 

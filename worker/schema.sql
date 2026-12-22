@@ -15,16 +15,16 @@ CREATE TABLE IF NOT EXISTS settings (
   office_lat REAL, office_lng REAL,                -- the office pin; NULL until the admin sets it
   office_radius INTEGER NOT NULL DEFAULT 250,      -- metres allowed around the pin
   office_label TEXT,
-  company_email TEXT,                              -- HR inbox: alerts, digest, password recovery
+  company_email TEXT,                              -- unused (email features were removed)
   company_phone TEXT,
-  email_sender TEXT,                               -- Brevo sender address (verified in Brevo)
+  email_sender TEXT,                               -- unused
   admin_username TEXT NOT NULL DEFAULT 'admin',
   admin_pass_hash TEXT,
   must_change_password INTEGER NOT NULL DEFAULT 1,
-  email_code_hash TEXT, email_code_expires TEXT, email_code_tries INTEGER NOT NULL DEFAULT 0,
+  email_code_hash TEXT, email_code_expires TEXT, email_code_tries INTEGER NOT NULL DEFAULT 0, -- unused
   recovery_hash TEXT,
-  digest_enabled INTEGER NOT NULL DEFAULT 1,       -- morning summary email to HR on workdays
-  last_digest TEXT
+  digest_enabled INTEGER NOT NULL DEFAULT 1,       -- unused
+  last_digest TEXT                                 -- unused
 );
 INSERT OR IGNORE INTO settings (id) VALUES (1);
 

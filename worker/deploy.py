@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Deploy the Uslub attendance API to Cloudflare (free plan): D1 database, R2 bucket, Worker, cron.
+"""Deploy the Uslub attendance API to Cloudflare (free plan): D1 database, R2 bucket, Worker.
 
     CF_API_TOKEN=…  python3 worker/deploy.py              # create what is missing, upload the code
     CF_API_TOKEN=…  python3 worker/deploy.py --schema     # also (re)apply worker/schema.sql (safe: IF NOT EXISTS)
 
 Everything is idempotent. Secrets PIN_KEY and FILE_KEY are generated once (never stored in this
-repository) and kept by Cloudflare across deploys. BREVO_API_KEY is added by the owner in the
-Cloudflare dashboard. On the very first deploy an initial admin password is generated and printed
+repository) and kept by Cloudflare across deploys. On the very first deploy an initial admin password is generated and printed
 once; the dashboard asks for a new one at the first sign-in.
 """
 import base64, hashlib, json, os, secrets, sys, urllib.error, urllib.request, uuid
@@ -15,8 +14,6 @@ SCRIPT = 'uslub-api'
 DB_NAME = 'uslub'
 BUCKET = 'uslub-files'
 SITE_ORIGIN = 'https://ahmedps520-svg.github.io'
-SITE_URL = 'https://ahmedps520-svg.github.io/Uslub/attendance/'
-CRON = '0 9 * * *'          # 12:00 Riyadh: attendance summary to HR, after both offices have opened
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOKEN = os.environ.get('CF_API_TOKEN', 'injected-by-proxy')
 API = 'https://api.cloudflare.com/client/v4'
@@ -100,7 +97,6 @@ def upload(acc, db, public_url, files):
             {'type': 'd1', 'name': 'DB', 'id': db},
             files,
             {'type': 'plain_text', 'name': 'PUBLIC_URL', 'text': public_url},
-            {'type': 'plain_text', 'name': 'SITE_URL', 'text': SITE_URL},
             {'type': 'plain_text', 'name': 'ALLOWED_ORIGINS', 'text': SITE_ORIGIN + ',https://projects.mamar.site,http://localhost:8787'},
             {'type': 'plain_text', 'name': 'HASH_ITER', 'text': '10000'},
         ],
@@ -116,7 +112,7 @@ def upload(acc, db, public_url, files):
     r = req('PUT', f'/accounts/{acc}/workers/scripts/{SCRIPT}', body, f'multipart/form-data; boundary={b}')
     print('uploaded worker', r['result'].get('etag', '')[:12])
     req('POST', f'/accounts/{acc}/workers/scripts/{SCRIPT}/subdomain', {'enabled': True, 'previews_enabled': False})
-    req('PUT', f'/accounts/{acc}/workers/scripts/{SCRIPT}/schedules', [{'cron': CRON}])
+    req('PUT', f'/accounts/{acc}/workers/scripts/{SCRIPT}/schedules', [])  # no scheduled jobs
 
 
 def ensure_secrets(acc):
@@ -125,8 +121,6 @@ def ensure_secrets(acc):
         if name not in have:
             req('PUT', f'/accounts/{acc}/workers/scripts/{SCRIPT}/secrets', {'name': name, 'text': value, 'type': 'secret_text'})
             print('secret created:', name)
-    if 'BREVO_API_KEY' not in have:
-        print('note: BREVO_API_KEY not set yet (emails are off until the owner adds it in the dashboard)')
 
 
 def bootstrap_admin(acc, db):

@@ -30,7 +30,6 @@
     // setup
     setup_title: ['خطوات الإعداد', 'Finish setting up'], setup_sub: ['أكمل هذه الخطوات ليعمل النظام بالكامل', 'Complete these steps so everything works'],
     su_password: ['تغيير كلمة المرور المؤقتة', 'Change the temporary password'], su_office: ['تحديد موقع المكتب على الخريطة', 'Pin the office on the map'],
-    su_email: ['إضافة بريد الموارد البشرية', 'Add the HR email'], su_service: ['تفعيل خدمة البريد (Brevo)', 'Turn on the email service (Brevo)'],
     su_recovery: ['إنشاء رمز الاسترداد الاحتياطي', 'Create a backup recovery code'], su_employees: ['إضافة الموظفين', 'Add employees'],
     // day detail
     dd_prints: ['البصمات', 'Check-ins & check-outs'], dd_none: ['لا توجد بصمات في هذا اليوم', 'No check-ins on this day'],
@@ -89,24 +88,18 @@
     s_hours: ['الدوام', 'Working hours'], s_hours_d: ['الأوقات الافتراضية للموظفين الجدد، ودقائق السماح قبل احتساب التأخير.', 'Defaults for new employees, and grace minutes before an arrival counts as late.'],
     s_grace: ['دقائق السماح', 'Grace minutes'], s_weekend: ['الإجازة الأسبوعية', 'Weekend days'], s_apply_all: ['تطبيق هذه الأوقات على جميع الموظفين الحاليين', 'Apply these hours to all current employees'],
     s_company: ['بيانات الشركة', 'Company'], s_company_ar: ['اسم الشركة (عربي)', 'Company name (Arabic)'], s_company_en: ['اسم الشركة (إنجليزي)', 'Company name (English)'], s_phone: ['هاتف الشركة', 'Company phone'],
-    s_email: ['البريد والتنبيهات', 'Email & alerts'], s_email_d: ['يصل إلى هذا البريد: تنبيه عند كل دخول للوحة، ملخص الحضور الصباحي، ورموز استرداد كلمة المرور.', 'This inbox receives sign-in alerts, the morning attendance summary and password recovery codes.'],
-    s_hr_email: ['بريد الموارد البشرية', 'HR email'], s_sender: ['بريد المرسل (المسجّل في Brevo)', 'Sender address (registered in Brevo)'], s_digest: ['إرسال ملخص الحضور يومياً الساعة 12:00 ظهراً', 'Send the attendance summary every workday at 12:00 noon'],
-    s_test: ['إرسال بريد تجريبي', 'Send test email'], s_test_ok: ['أُرسل البريد التجريبي إلى {e}', 'Test email sent to {e}'],
-    s_service_off: ['خدمة البريد غير مفعّلة بعد. أضف مفتاح Brevo في Cloudflare (الخطوات أدناه).', 'The email service is not on yet. Add the Brevo key in Cloudflare (steps below).'],
-    s_service_on: ['خدمة البريد مفعّلة', 'Email service is on'], s_brevo_steps: ['طريقة تفعيل البريد', 'How to turn on email'],
     s_security: ['الأمان', 'Security'], s_username: ['اسم المستخدم للوحة', 'Dashboard username'], s_change_pw: ['تغيير كلمة المرور', 'Change password'],
-    s_recovery: ['رمز الاسترداد الاحتياطي', 'Backup recovery code'], s_recovery_d: ['يتيح استعادة الدخول إذا تعذّر الوصول إلى البريد. احفظه في مكان آمن.', 'Lets you get back in if email is unavailable. Keep it somewhere safe.'],
+    s_recovery: ['رمز الاسترداد الاحتياطي', 'Backup recovery code'], s_recovery_d: ['الطريقة الوحيدة لاستعادة الدخول إذا نسيت كلمة المرور. احفظه في مكان آمن.', 'The only way back in if you forget the password. Keep it somewhere safe.'],
     s_recovery_new: ['إنشاء رمز جديد', 'Create a new code'], s_recovery_has: ['يوجد رمز محفوظ', 'A code is saved'], s_recovery_none: ['لا يوجد رمز بعد', 'No code yet'],
     s_devices: ['الأجهزة المسجّل دخولها', 'Signed-in devices'], s_this_device: ['هذا الجهاز', 'This device'], s_end: ['إخراج', 'Sign out'], s_end_all: ['إخراج كل الأجهزة الأخرى', 'Sign out all other devices'],
     s_issues: ['مشكلات الموقع', 'Location issues'], s_issues_d: ['محاولات التسجيل المرفوضة لأنها خارج النطاق، ومشكلات الموقع والكاميرا على هواتف الموظفين.', 'Check-ins refused for being out of range, and location/camera problems on staff phones.'],
     s_no_issues: ['لا توجد مشكلات مسجّلة', 'No issues recorded'], s_appearance: ['المظهر واللغة', 'Appearance & language'], saved: ['تم الحفظ', 'Saved'],
-    s_need_pw: ['تغيير البريد يتطلب كلمة المرور الحالية', 'Changing the email needs your current password'],
     pw_current: ['كلمة المرور الحالية', 'Current password'], pw_new: ['كلمة المرور الجديدة', 'New password'], pw_new2: ['تأكيد كلمة المرور', 'Confirm password'],
     pw_mismatch: ['كلمتا المرور غير متطابقتين', 'Passwords do not match'], pw_changed: ['تم تغيير كلمة المرور', 'Password changed'],
     pw_force_t: ['اختر كلمة مرور جديدة', 'Choose a new password'], pw_force_d: ['أنت تستخدم كلمة مرور مؤقتة. اختر كلمة مرور خاصة بك (8 أحرف على الأقل).', 'You are using a temporary password. Choose your own (at least 8 characters).'],
     rc_title: ['رمز الاسترداد', 'Recovery code'], rc_save: ['انسخ هذا الرمز واحفظه في مكان آمن. لن يظهر مرة أخرى.', 'Copy this code and keep it safe. It will not be shown again.'],
-    fg_title: ['استعادة الدخول', 'Recover access'], fg_email: ['إرسال رمز إلى البريد', 'Email me a code'], fg_code: ['لدي رمز الاسترداد', 'I have a recovery code'],
-    fg_sent: ['أُرسل رمز إلى {e}', 'A code was sent to {e}'], fg_code6: ['الرمز المرسل (6 أرقام)', 'Code from the email (6 digits)'], fg_rc: ['رمز الاسترداد', 'Recovery code'],
+    fg_title: ['استعادة الدخول', 'Recover access'],
+    fg_help: ['أدخل رمز الاسترداد الذي حفظته من الإعدادات ← الأمان.', 'Enter the recovery code you saved from Settings → Security.'], fg_rc: ['رمز الاسترداد', 'Recovery code'],
     fg_done: ['تم تعيين كلمة المرور. سجّل الدخول الآن.', 'Password set. Sign in now.'], fg_set: ['تعيين كلمة المرور', 'Set password'],
     wd0: ['الأحد', 'Sun'], wd1: ['الاثنين', 'Mon'], wd2: ['الثلاثاء', 'Tue'], wd3: ['الأربعاء', 'Wed'], wd4: ['الخميس', 'Thu'], wd5: ['الجمعة', 'Fri'], wd6: ['السبت', 'Sat'],
     signout_q: ['تسجيل الخروج من لوحة الموارد البشرية؟', 'Sign out of the HR dashboard?'],
@@ -180,37 +173,20 @@
   }
 
   function forgotSheet() {
-    U.sheet(`<div class="sheet-head"><div><span class="eyebrow">Recovery</span><h3 style="margin-top:6px">${esc(t('fg_title'))}</h3></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+    U.sheet(`<div class="sheet-head"><div><span class="eyebrow">Recovery</span><h3 style="margin-top:6px">${esc(t('fg_title'))}</h3><p class="muted small" style="margin-top:6px">${esc(t('fg_help'))}</p></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
       <label class="field"><span>${esc(t('a_user'))}</span><input class="input ltr" id="fgUser" value="${esc($('#aUser').value.trim())}"></label>
-      <div class="seg" style="margin-bottom:16px;width:100%"><button class="on" data-m="email" style="flex:1">${esc(t('fg_email'))}</button><button data-m="code" style="flex:1">${esc(t('fg_code'))}</button></div>
-      <div id="fgBody"></div>`, (el, close) => {
-      let mode = 'email', sent = false;
-      const draw = () => {
-        $('#fgBody', el).innerHTML = mode === 'email' && !sent
-          ? `<button class="btn block" id="fgSend">${U.ICONS.mail}${esc(t('fg_email'))}</button>`
-          : `${mode === 'email' ? `<label class="field"><span>${esc(t('fg_code6'))}</span><input class="input ltr num" id="fgCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>`
-            : `<label class="field"><span>${esc(t('fg_rc'))}</span><input class="input ltr" id="fgCode" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters"></label>`}
-            <label class="field"><span>${esc(t('pw_new'))}</span><input class="input ltr" id="fgPw" type="password" autocomplete="new-password"></label>
-            <button class="btn block" id="fgSet">${esc(t('fg_set'))}</button>`;
-        const s = $('#fgSend', el);
-        if (s) s.onclick = async () => {
-          U.busy(s, true);
-          try { const r = await U.rpc('admin_forgot_send', { p_username: $('#fgUser', el).value.trim() }); sent = true; draw(); U.toast(t('fg_sent', { e: r.email }), 'ok'); }
-          catch (e) { U.busy(s, false); fail(e); }
-        };
-        const b = $('#fgSet', el);
-        if (b) b.onclick = async () => {
-          U.busy(b, true);
-          try {
-            const args = { p_username: $('#fgUser', el).value.trim(), p_code: $('#fgCode', el).value, p_new_password: $('#fgPw', el).value };
-            const r = await U.rpc(mode === 'email' ? 'admin_forgot_reset' : 'admin_recover', args);
-            close(); U.toast(t('fg_done'), 'ok');
-            if (r.recovery_code) showRecoveryCode(r.recovery_code);
-          } catch (e) { U.busy(b, false); fail(e); }
-        };
+      <label class="field"><span>${esc(t('fg_rc'))}</span><input class="input ltr" id="fgCode" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off"></label>
+      <label class="field"><span>${esc(t('pw_new'))}</span><input class="input ltr" id="fgPw" type="password" autocomplete="new-password"></label>
+      <button class="btn block" id="fgSet">${esc(t('fg_set'))}</button>`, (el, close) => {
+      const b = $('#fgSet', el);
+      b.onclick = async () => {
+        U.busy(b, true);
+        try {
+          const r = await U.rpc('admin_recover', { p_username: $('#fgUser', el).value.trim(), p_code: $('#fgCode', el).value, p_new_password: $('#fgPw', el).value });
+          close(); U.toast(t('fg_done'), 'ok');
+          showRecoveryCode(r.recovery_code);
+        } catch (e) { U.busy(b, false); fail(e); }
       };
-      $$('.seg button', el).forEach((b) => { b.onclick = () => { mode = b.dataset.m; $$('.seg button', el).forEach((x) => x.classList.toggle('on', x === b)); draw(); }; });
-      draw();
     });
   }
   function showRecoveryCode(code) {
@@ -309,7 +285,7 @@
   function setupCard(s) {
     const su = s.setup || {};
     const items = [['password', su.password, 'pw'], ['office', su.office, 'settings'], ['employees', state.list.employees.length > 0, 'employees'],
-      ['email', su.email, 'settings'], ['service', su.email_service && su.email_sender, 'settings'], ['recovery', su.recovery, 'rc']];
+      ['recovery', su.recovery, 'rc']];
     if (items.every((x) => x[1])) return '';
     return `<section class="card setup"><div class="card-head"><div class="ico">${U.ICONS.target}</div><div><h3>${esc(t('setup_title'))}</h3><div class="muted small">${esc(t('setup_sub'))}</div></div></div>
       ${items.map(([k, done, act]) => `<div class="it ${done ? 'done' : ''}"><span class="ck">${U.ICONS.check}</span><span class="tx">${esc(t('su_' + k))}</span>
@@ -807,14 +783,6 @@
         <label class="check" style="margin-bottom:16px"><input type="checkbox" id="sApplyAll">${esc(t('s_apply_all'))}</label>
         <button class="btn" id="sHoursSave">${esc(t('save'))}</button></section>
 
-      <section class="card"><div class="card-head"><div class="ico">${U.ICONS.mail}</div><h3>${esc(t('s_email'))}</h3></div><p class="desc">${esc(t('s_email_d'))}</p>
-        <div class="note ${su.email_service ? '' : 'warn'}">${su.email_service ? U.ICONS.check : U.ICONS.alert}<span>${esc(t(su.email_service ? 's_service_on' : 's_service_off'))}</span></div>
-        <label class="field"><span>${esc(t('s_hr_email'))}</span><input class="input ltr" type="email" id="sEmail" value="${esc(s.company_email)}"></label>
-        <label class="field"><span>${esc(t('s_sender'))}</span><input class="input ltr" type="email" id="sSender" value="${esc(s.email_sender)}"></label>
-        <label class="check" style="margin-bottom:16px"><input type="checkbox" id="sDigest" ${s.digest_enabled ? 'checked' : ''}>${esc(t('s_digest'))}</label>
-        <div class="row wrap"><button class="btn" id="sEmailSave">${esc(t('save'))}</button><button class="btn ghost" id="sTest">${esc(t('s_test'))}</button></div>
-        <details style="margin-top:16px"><summary class="small bold" style="cursor:pointer">${esc(t('s_brevo_steps'))}</summary><ol class="steps">${BREVO_STEPS().map((x, i) => `<li><span class="n num">${i + 1}</span><span>${x}</span></li>`).join('')}</ol></details></section>
-
       <section class="card"><div class="card-head"><div class="ico">${U.ICONS.shield}</div><h3>${esc(t('s_security'))}</h3></div>
         <label class="field"><span>${esc(t('s_username'))}</span><div class="row"><input class="input ltr" id="sUser" value="${esc(s.admin_username)}"><button class="btn ghost sm" id="sUserSave">${esc(t('save'))}</button></div></label>
         <button class="btn ghost block" id="sPw">${U.ICONS.key}${esc(t('s_change_pw'))}</button>
@@ -852,33 +820,11 @@
         await ensureList(true);
       });
     };
-    $('#sEmailSave').onclick = async (ev) => {
-      const p = { company_email: $('#sEmail').value.trim(), email_sender: $('#sSender').value.trim(), digest_enabled: $('#sDigest').checked };
-      if (p.company_email !== (state.list.settings.company_email || '')) {
-        const pw = await askPassword(t('s_need_pw')); if (pw === null) return;
-        p.current_password = pw;
-      }
-      save(ev.currentTarget, p, () => renderSettings(v));
-    };
-    $('#sTest').onclick = async (ev) => { const b = ev.currentTarget; U.busy(b, true); try { const r = await call('admin_test_email'); U.toast(t('s_test_ok', { e: r.email }), 'ok'); } catch (e) { fail(e); } finally { U.busy(b, false); } };
     $('#sUserSave').onclick = (ev) => save(ev.currentTarget, { admin_username: $('#sUser').value.trim() }, () => U.store.set('usl.admin.user', $('#sUser').value.trim()));
     $('#sPw').onclick = () => passwordSheet(false);
     $('#sRc').onclick = recoverySheet;
     $('#sCoSave').onclick = (ev) => save(ev.currentTarget, { company_ar: $('#sCoAr').value.trim(), company_en: $('#sCoEn').value.trim(), company_phone: $('#sCoPhone').value.trim() });
     loadDevices(); loadIssues();
-  }
-  function BREVO_STEPS() {
-    const ar = ['أنشئ حساباً مجانياً في <a href="https://www.brevo.com" target="_blank" rel="noopener">brevo.com</a> وأكّد بريدك.',
-      'من القائمة اختر <b>SMTP &amp; API</b> ← تبويب <b>API Keys</b> ← <b>Generate a new API key</b>، وانسخ المفتاح.',
-      'افتح <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">Cloudflare</a> ← <b>Workers &amp; Pages</b> ← <b>uslub-api</b> ← <b>Settings</b> ← <b>Variables and Secrets</b> ← <b>Add</b>.',
-      'اختر النوع <b>Secret</b>، والاسم <b dir="ltr">BREVO_API_KEY</b>، والصق المفتاح، ثم <b>Deploy</b>.',
-      'اكتب في «بريد المرسل» أعلاه البريد الذي سجّلت به في Brevo، ثم احفظ واضغط «إرسال بريد تجريبي».'];
-    const en = ['Create a free account at <a href="https://www.brevo.com" target="_blank" rel="noopener">brevo.com</a> and confirm your email.',
-      'Open <b>SMTP &amp; API</b> → <b>API Keys</b> tab → <b>Generate a new API key</b>, and copy it.',
-      'Open <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">Cloudflare</a> → <b>Workers &amp; Pages</b> → <b>uslub-api</b> → <b>Settings</b> → <b>Variables and Secrets</b> → <b>Add</b>.',
-      'Type <b>Secret</b>, name <b>BREVO_API_KEY</b>, paste the key, then <b>Deploy</b>.',
-      'Enter the address you signed up to Brevo with as the sender above, save, and tap “Send test email”.'];
-    return I.lang === 'en' ? en : ar;
   }
   function askPassword(msg) {
     return new Promise((res) => {

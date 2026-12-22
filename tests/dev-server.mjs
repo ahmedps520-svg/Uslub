@@ -63,9 +63,8 @@ export function makeEnv(port) {
   const DB = fakeD1();
   DB.sql.prepare('UPDATE settings SET admin_pass_hash = ? WHERE id = 1').run(hashPw('Test-Admin-1'));
   return {
-    DB, ...(process.env.USE_R2 ? { FILES: fakeR2() } : { KV: fakeKV() }), PUBLIC_URL: `http://localhost:${port}`, SITE_URL: `http://localhost:${port}/attendance/`,
+    DB, ...(process.env.USE_R2 ? { FILES: fakeR2() } : { KV: fakeKV() }), PUBLIC_URL: `http://localhost:${port}`,
     ALLOWED_ORIGINS: `http://localhost:${port}`, HASH_ITER: '1000', PIN_KEY: randomBytes(32).toString('base64'), FILE_KEY: 'test-file-key',
-    BREVO_SENDER: 'hr@example.com',
   };
 }
 

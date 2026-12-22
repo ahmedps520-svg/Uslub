@@ -73,8 +73,6 @@ await t('offices + settings', async () => {
   JED = l.offices.find((o) => o.name_en === 'Jeddah office').id;
   const r = await call('admin_save_settings', { p_token: admin, p: { grace_minutes: 15, weekend_days: [5, 6], default_start: '08:00', default_end: '17:00' } });
   assert.equal(r.settings.grace_minutes, 15);
-  await fails(call('admin_save_settings', { p_token: admin, p: { company_email: 'hr@x.com' } }), 'password_required');
-  await call('admin_save_settings', { p_token: admin, p: { company_email: 'hr@x.com', current_password: 'Better-Pass-2' } });
 });
 await t('employees: create, duplicate, import', async () => {
   const e = await call('admin_save_employee', { p_token: admin, p: { name: 'سارة أحمد', name_en: 'Sara Ahmed', national_id: '1012345678', phone: '0501234567', pin: '4321', department: 'التصميم', office_id: JED } });
@@ -222,6 +220,21 @@ await t('sessions + delete employee', async () => {
 await t('rate limit on employee login', async () => {
   for (let i = 0; i < 6; i++) await fails(call('emp_login', { p_id: '2012345678', p_pin: '9' + i }), 'invalid_login');
   await fails(call('emp_login', { p_id: '2012345678', p_pin: '1' }), 'too_many_attempts');
+});
+
+await t('no email features; a forgotten HR password is reset with the recovery code', async () => {
+  for (const a of ['admin_forgot_send', 'admin_forgot_reset', 'admin_test_email']) await fails(call(a, { p_token: admin, p_username: 'admin' }), 'unknown_action');
+  const st = (await call('admin_list', { p_token: admin })).settings;
+  assert.deepEqual(Object.keys(st).filter((k) => /email|digest/.test(k)), []);
+  assert.deepEqual(Object.keys(st.setup).sort(), ['office', 'password', 'recovery']);
+  assert.equal(st.setup.recovery, false);
+  const { recovery_code } = await call('admin_new_recovery_code', { p_token: admin, p_password: 'Better-Pass-2' });
+  await fails(call('admin_recover', { p_username: 'admin', p_code: 'AAAA-BBBB-CCCC', p_new_password: 'Third-Pass-3' }), 'invalid_recovery');
+  const r = await call('admin_recover', { p_username: 'admin', p_code: recovery_code, p_new_password: 'Third-Pass-3' });
+  assert.ok(r.recovery_code && r.recovery_code !== recovery_code);
+  await fails(call('admin_list', { p_token: admin }), 'unauthorized');                       // every old session is signed out
+  await fails(call('admin_recover', { p_username: 'admin', p_code: recovery_code, p_new_password: 'Fourth-Pass-4' }), 'invalid_recovery'); // single use
+  assert.ok((await call('admin_login', { p_username: 'admin', p_password: 'Third-Pass-3' })).token);
 });
 
 console.log(`\n${ok} passed`);

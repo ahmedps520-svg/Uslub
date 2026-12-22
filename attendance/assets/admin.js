@@ -76,6 +76,10 @@
     map_std: ['خريطة', 'Map'], map_sat: ['قمر صناعي', 'Satellite'], f_office: ['المكتب', 'Office'], any_office: ['أي مكتب', 'Any office'],
     f_anywhere: ['يُسمح له بتسجيل الحضور من أي مكان', 'May check in from anywhere'],
     f_anywhere_hint: ['للزيارات الميدانية أو حساب مراجعة App Store. يُسجَّل الموقع والمسافة كالمعتاد.', 'For field visits or the App Store review account. Location and distance are still recorded.'],
+    f_mode: ['نظام الحضور', 'Attendance'],
+    fm_normal: ['دوام محدد', 'Set hours'], fm_normal_d: ['يُحتسب التأخير من بداية الدوام.', 'Lateness counts from the start of the shift.'],
+    fm_flexible: ['ساعات مرنة', 'Flexible hours'], fm_flexible_d: ['يسجّل حضوره في أي وقت، ولا يُحتسب عليه تأخير أو خروج مبكر. يوم العمل بدون أي تسجيل يُحتسب غياباً.', 'Checks in at any time and is never late or leaving early. A working day with no check-in still counts as absent.'],
+    fm_none: ['بدون تسجيل حضور', 'No check-in needed'], fm_none_d: ['يبقى في السجلات فقط، ولا يُطلب منه تسجيل الحضور ولا يُحتسب متأخراً أو غائباً.', 'Stays in the records only. Not asked to check in, and never late or absent.'],
     f_custom: ['أوقات دوام خاصة لهذا الموظف', 'Custom hours for this employee'], f_custom_hint: ['بدونها يتبع الموظف جدول مكتبه.', 'Otherwise the employee follows the office schedule.'],
     all_offices: ['كل المكاتب', 'All offices'], in_now_n: ['{n} في المكتب الآن', '{n} in office now'], col_office: ['المكتب', 'Office'],
     s_defaults: ['الدوام الافتراضي', 'Default hours'], s_defaults_d: ['للموظفين غير المعيّنين لمكتب، ودقائق السماح قبل احتساب التأخير لجميع الموظفين.', 'For employees without an office, plus the grace minutes before lateness for everyone.'],
@@ -307,7 +311,7 @@
     const rows = o.rows.filter((r) => !state.office || r.office_id === state.office || (state.office === '_none' && !r.office_id));
     const c = (f) => rows.filter(f).length;
     const k = { in: c((r) => r.state === 'in'), present: c((r) => r.check_in), late: c((r) => r.status === 'late'), absent: c((r) => r.state === 'absent'), excused: c((r) => r.state === 'excused' || r.state === 'leave' || r.state === 'holiday'), rejects: rows.reduce((n, r) => n + (r.rejects || 0), 0) };
-    const total = rows.length;
+    const total = rows.filter((r) => r.state !== 'exempt').length;   // people who are expected to check in
     const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
     const kpi = (key, cls, n, showOf) => `<button class="kpi ${cls} ${state.filter === key ? 'on' : ''}" data-f="${key}"><div class="k"><i></i>${esc(t('k_' + key))}</div>
       <div class="v num">${U.n(n)}${showOf ? ` <small>${esc(t('of_n', { n: U.n(total) }))}</small>` : ''}</div><div class="bar"><span data-w="${key === 'rejects' ? Math.min(100, n * 20) : pct(n)}"></span></div></button>`;
@@ -360,7 +364,7 @@
       .filter(([f, n]) => f === 'all' || n || state.filter === f);
     $('#tChips').innerHTML = chips.map(([f, n]) => `<button class="chip ${state.filter === f ? 'on' : ''}" data-c="${f}">${esc(t(f === 'present' ? 'k_present' : 'f_' + f))} <b class="num">${n}</b></button>`).join('');
     $$('#tChips .chip').forEach((b) => { b.onclick = () => { state.filter = b.dataset.c; $$('.kpi').forEach((k) => k.classList.toggle('on', k.dataset.f === state.filter)); drawTodayList(); }; });
-    const ORDER = { in: 0, left: 1, not_yet: 2, absent: 3, leave: 4, excused: 5, holiday: 6, off: 7 };
+    const ORDER = { in: 0, left: 1, not_yet: 2, absent: 3, leave: 4, excused: 5, holiday: 6, off: 7, exempt: 8 };
     const rows = base.filter(FILTERS[state.filter] || FILTERS.all).sort((a, b) => (ORDER[a.state] - ORDER[b.state]) || String(a.check_in || '').localeCompare(String(b.check_in || '')) || U.displayName(a).localeCompare(U.displayName(b), I.lang));
     if (!o.rows.length) {
       $('#tList').innerHTML = `<div class="empty">${U.ICONS.users}<h4>${esc(t('no_emps'))}</h4><button class="btn gold sm" id="addFirst" style="margin-top:12px">${U.ICONS.plus}${esc(t('add_first'))}</button></div>`;
@@ -368,6 +372,7 @@
       return;
     }
     if (!rows.length) { $('#tList').innerHTML = `<div class="empty">${U.ICONS.search}<h4>${esc(t('nobody'))}</h4></div>`; return; }
+    const subline = (r) => [r.department || r.job_title, r.attendance_mode === 'flexible' ? t('st_flexible') : ''].filter(Boolean).join(' · ');
     const stPill = (r) => {
       if (r.state === 'in' || r.state === 'left') return `${U.pill(r.state)}${r.status === 'late' ? ' ' + U.pill('late') : ''}`;
       return U.pill(r.state);
@@ -375,12 +380,12 @@
     const worked = (r) => r.worked_minutes + (r.last_in && o.date === o.today ? Math.max(0, (Date.now() - Date.parse(r.last_in)) / 60000) : 0);
     $('#tList').innerHTML = `
       <div class="tbl-wrap only-desk"><table class="tbl"><thead><tr><th>${esc(t('col_emp'))}</th><th>${esc(t('col_state'))}</th><th>${esc(t('col_in'))}</th><th>${esc(t('col_out'))}</th><th>${esc(t('col_worked'))}</th><th class="r">${esc(t('col_dist'))}</th></tr></thead>
-      <tbody>${rows.map((r) => `<tr class="tap" data-emp="${r.id}"><td><div class="name">${avatar(r, r.in_photo_url)}<div><b>${esc(U.displayName(r))}</b><small>${esc(r.department || r.job_title || '')}</small></div></div></td>
+      <tbody>${rows.map((r) => `<tr class="tap" data-emp="${r.id}"><td><div class="name">${avatar(r, r.in_photo_url)}<div><b>${esc(U.displayName(r))}</b><small>${esc(subline(r))}</small></div></div></td>
         <td>${stPill(r)}${r.rejects ? ` <span class="pill gold plain" title="${esc(t('rejects_n', { n: r.rejects }))}">${U.n(r.rejects)}×</span>` : ''}${r.edited ? ' <span class="pill info plain">HR</span>' : ''}</td>
         <td class="num">${U.fmtTime(r.check_in, tz)}${r.shift_start && (r.shifts || []).length > 1 ? `<small class="muted" style="display:block" dir="ltr">${esc(r.shift_start)}–${esc(r.shift_end)}</small>` : ''}</td><td class="num">${r.last_in ? '—' : U.fmtTime(r.check_out, tz)}</td>
         <td class="num">${r.check_in ? esc(U.fmtMinutes(worked(r))) : '—'}</td><td class="num r">${r.in_distance != null ? esc(U.fmtDistance(r.in_distance)) : '—'}</td></tr>`).join('')}</tbody></table></div>
       <div class="pcards only-phone">${rows.map((r) => `<div class="pcard" data-emp="${r.id}">${avatar(r, r.in_photo_url)}<div class="main2"><b>${esc(U.displayName(r))}</b>
-        <small class="num">${r.check_in ? `${U.fmtTime(r.check_in, tz)} → ${r.last_in ? '…' : U.fmtTime(r.check_out, tz)} · ${esc(U.fmtMinutes(worked(r)))}` : esc(r.department || '')}</small></div>
+        <small class="num">${r.check_in ? `${U.fmtTime(r.check_in, tz)} → ${r.last_in ? '…' : U.fmtTime(r.check_out, tz)} · ${esc(U.fmtMinutes(worked(r)))}` : esc(subline(r))}</small></div>
         <div class="end">${stPill(r)}${r.rejects ? `<span class="pill gold plain">${U.n(r.rejects)}×</span>` : ''}</div></div>`).join('')}</div>`;
     $$('#tList [data-emp]').forEach((el) => { el.onclick = () => dayDetail(el.dataset.emp, o.date); });
   }
@@ -392,13 +397,13 @@
     const tz = state.tz, a = d.attendance;
     const hm = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz }) : '');
     U.sheet(`<div class="sheet-head">${avatar(d.employee)}<div style="flex:1;min-width:0"><span class="eyebrow">${esc(date)}</span><h3 style="margin-top:4px">${esc(U.displayName(d.employee))}</h3>
-        <div class="muted small">${esc(U.fmtDate(date, { year: 'numeric' }))} · ${a && a.shift_start ? `${esc(t('shift_word'))} <span class="num" dir="ltr">${esc(a.shift_start)}–${esc(a.shift_end)}</span>`
+        <div class="muted small">${esc(U.fmtDate(date, { year: 'numeric' }))} · ${d.employee.attendance_mode !== 'normal' && !(a && a.shift_start) ? esc(t(d.employee.attendance_mode === 'none' ? 'st_exempt' : 'st_flexible')) : a && a.shift_start ? `${esc(t('shift_word'))} <span class="num" dir="ltr">${esc(a.shift_start)}–${esc(a.shift_end)}</span>`
           : d.shifts && d.shifts.length ? `${esc(t('col_hours'))} <span class="num" dir="ltr">${d.shifts.map((x) => esc(x.start) + '–' + esc(x.end)).join(' / ')}</span>` : esc(t('st_off'))}</div></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
       <div class="stats3" style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:6px;margin-bottom:6px">
         <div><div class="tiny muted">${esc(t('col_in'))}</div><b class="num">${a ? U.fmtTime(a.check_in, tz) : '—'}</b></div>
         <div><div class="tiny muted">${esc(t('col_out'))}</div><b class="num">${a && !a.last_in ? U.fmtTime(a.check_out, tz) : '—'}</b></div>
         <div><div class="tiny muted">${esc(t('col_worked'))}</div><b class="num">${a ? esc(U.fmtMinutes(a.worked_minutes)) : '—'}</b></div>
-        <div><div class="tiny muted">${esc(t('col_state'))}</div>${a ? U.pill(a.status) : U.pill('absent')}</div></div>
+        <div><div class="tiny muted">${esc(t('col_state'))}</div>${U.pill(a ? a.status : U.exemptOn(d.employee, date) ? 'exempt' : d.employee.attendance_mode === 'flexible' && date === U.todayISO(tz) ? 'not_yet' : 'absent')}</div></div>
       ${a && a.edited ? `<div class="note">${U.ICONS.info}<span>${esc(t('edited_by_hr'))}${a.note ? ' · ' + esc(a.note) : ''}</span></div>` : ''}
       <h3 class="cap" style="margin-top:16px">${esc(t('dd_prints'))}</h3>
       ${d.punches.length ? `<div class="punches">${d.punches.map((p) => `<div class="pc">${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" data-zoom="${esc(p.photo_url)}" loading="lazy">` : `<div class="noimg">${esc(t('by_hr'))}</div>`}
@@ -445,6 +450,7 @@
     $('#eQ').oninput = (e) => { state.empQ = e.target.value; drawEmployees(); };
     drawEmployees();
   }
+  const modePill = (e) => (e.attendance_mode === 'flexible' ? ' ' + U.pill('flexible') : e.attendance_mode === 'none' ? ' ' + U.pill('exempt') : '');
   function drawEmployees() {
     const rows = state.list.employees.filter((e) => U.match(state.empQ, [e.name, e.name_en, e.national_id, e.phone, e.department, e.job_title, e.code]))
       .sort((a, b) => (b.active - a.active) || U.displayName(a).localeCompare(U.displayName(b), I.lang));
@@ -453,11 +459,11 @@
     if (!rows.length) { el.innerHTML = `<div class="empty">${U.ICONS.search}<h4>${esc(t('nobody'))}</h4></div>`; return; }
     el.innerHTML = `<div class="tbl-wrap only-desk"><table class="tbl"><thead><tr><th>${esc(t('col_emp'))}</th><th>${esc(t('col_id'))}</th><th>${esc(t('col_dept'))}</th><th>${esc(t('col_office'))}</th><th>${esc(t('col_pin'))}</th><th>${esc(t('col_status'))}</th></tr></thead>
       <tbody>${rows.map((e) => `<tr class="tap" data-edit="${e.id}"><td><div class="name">${avatar(e)}<div><b>${esc(U.displayName(e))}</b><small>${esc(e.job_title || '')}</small></div></div></td>
-        <td class="num ltr">${esc(e.national_id || '—')}</td><td>${esc(e.department || '—')}</td><td>${esc(U.officeName(state.list.offices.find((x) => x.id === e.office_id)) || t('any_office'))}${e.custom_hours || !e.office_id ? ` <small class="muted num" dir="ltr">${esc(e.shift_start)}–${esc(e.shift_end)}</small>` : ''}</td>
+        <td class="num ltr">${esc(e.national_id || '—')}</td><td>${esc(e.department || '—')}</td><td>${esc(U.officeName(state.list.offices.find((x) => x.id === e.office_id)) || t('any_office'))}${e.attendance_mode === 'normal' && (e.custom_hours || !e.office_id) ? ` <small class="muted num" dir="ltr">${esc(e.shift_start)}–${esc(e.shift_end)}</small>` : ''}</td>
         <td><button class="link-btn pin-cell num" data-pin="${esc(e.pin || '')}" title="${esc(t('pin_hidden'))}">••••</button></td>
-        <td>${e.active ? `<span class="pill ok">${esc(t('active'))}</span>` : `<span class="pill">${esc(t('inactive'))}</span>`}</td></tr>`).join('')}</tbody></table></div>
+        <td>${e.active ? `<span class="pill ok">${esc(t('active'))}</span>` : `<span class="pill">${esc(t('inactive'))}</span>`}${modePill(e)}</td></tr>`).join('')}</tbody></table></div>
       <div class="pcards only-phone">${rows.map((e) => `<div class="pcard" data-edit="${e.id}">${avatar(e)}<div class="main2"><b>${esc(U.displayName(e))}</b><small>${esc([e.job_title, U.officeName(state.list.offices.find((x) => x.id === e.office_id))].filter(Boolean).join(' · '))}</small></div>
-        <div class="end">${e.active ? '' : `<span class="pill">${esc(t('inactive'))}</span>`}<small class="num muted ltr">${esc(e.national_id || '')}</small></div></div>`).join('')}</div>`;
+        <div class="end">${e.active ? '' : `<span class="pill">${esc(t('inactive'))}</span>`}${modePill(e)}<small class="num muted ltr">${esc(e.national_id || '')}</small></div></div>`).join('')}</div>`;
     $$('#eList [data-pin]').forEach((b) => { b.onclick = (ev) => { ev.stopPropagation(); b.textContent = b.textContent === '••••' ? (b.dataset.pin || '—') : '••••'; }; });
     $$('#eList [data-edit]').forEach((r) => { r.onclick = () => employeeForm(state.list.employees.find((e) => e.id === r.dataset.edit)); });
   }
@@ -475,6 +481,8 @@
         <label class="field"><span>${esc(t('f_dept'))}</span><input class="input" id="fDept" list="deptList" value="${esc(e.department || '')}"><datalist id="deptList">${depts.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></label></div>
       <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_email'))}</span><input class="input ltr" id="fEmail" type="email" value="${esc(e.email || '')}"></label>
         <label class="field"><span>${esc(t('f_code'))}</span><input class="input ltr num" id="fCode" value="${esc(e.code || '')}" placeholder="${esc(t('f_code_auto'))}"></label></div>
+      <div class="field" role="radiogroup" aria-label="${esc(t('f_mode'))}"><span>${esc(t('f_mode'))}</span><div class="modes">${['normal', 'flexible', 'none'].map((m) => `<label class="mode"><input type="radio" name="fMode" value="${m}" ${(e.attendance_mode || 'normal') === m ? 'checked' : ''}>
+        <span><b>${esc(t('fm_' + m))}</b><small>${esc(t('fm_' + m + '_d'))}</small></span></label>`).join('')}</div></div>
       <label class="field"><span>${esc(t('f_office'))}</span><select class="input" id="fOffice"><option value="">${esc(t('any_office'))}</option>
         ${state.list.offices.map((x) => `<option value="${x.id}" ${e.office_id === x.id ? 'selected' : ''}>${esc(U.officeName(x))}</option>`).join('')}</select>
         <div class="field-hint" id="fOfficeSched"></div></label>
@@ -495,16 +503,17 @@
       const syncHours = () => {
         const off = state.list.offices.find((x) => x.id === $('#fOffice', el).value);
         $('#fOfficeSched', el).innerHTML = off ? schedSummary(off.schedule) + ((off.shifts || []).length > 1 ? `<div class="small" style="color:var(--gold-ink)">${esc(t('shift_opts', { s: off.shifts.map((v) => v.join('–')).join(' / ') }))}</div>` : '') : '';
-        const custom = !off || $('#fCustom', el).checked;
-        $('#fCustom', el).closest('label').classList.toggle('hidden', !off);
+        const normal = $('[name=fMode]:checked', el).value === 'normal', custom = normal && (!off || $('#fCustom', el).checked);
+        $('#fOfficeSched', el).classList.toggle('hidden', !normal);
+        $('#fCustom', el).closest('label').classList.toggle('hidden', !off || !normal);
         $('#fHours', el).classList.toggle('hidden', !custom);
       };
-      $('#fOffice', el).onchange = syncHours; $('#fCustom', el).onchange = syncHours; syncHours();
+      $('#fOffice', el).onchange = syncHours; $('#fCustom', el).onchange = syncHours; $$('[name=fMode]', el).forEach((r) => { r.onchange = syncHours; }); syncHours();
       $('#fSave', el).onclick = async (ev) => {
         const b = ev.currentTarget;
         const p = { name: $('#fName', el).value.trim(), name_en: $('#fNameEn', el).value.trim(), national_id: U.toDigits($('#fNid', el).value), phone: $('#fPhone', el).value.trim(),
           job_title: $('#fJob', el).value.trim(), department: $('#fDept', el).value.trim(), email: $('#fEmail', el).value.trim(), shift_start: $('#fStart', el).value, shift_end: $('#fEnd', el).value,
-          active: $('#fActive', el).checked, geofence_exempt: $('#fAnywhere', el).checked, office_id: $('#fOffice', el).value || null, custom_hours: $('#fCustom', el).checked };
+          active: $('#fActive', el).checked, geofence_exempt: $('#fAnywhere', el).checked, office_id: $('#fOffice', el).value || null, custom_hours: $('#fCustom', el).checked, attendance_mode: $('[name=fMode]:checked', el).value };
         if ($('#fCode', el).value.trim()) p.code = $('#fCode', el).value.trim();
         const pin = U.toDigits($('#fPin', el).value);
         if (isNew || pin !== String(e.pin || '')) p.pin = pin;

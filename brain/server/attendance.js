@@ -37,6 +37,7 @@ function localMinutes(iso, tz) {
 const clock = (iso, tz) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: tz || 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '');
 function parseSched(v) { try { const o = typeof v === 'string' ? JSON.parse(v) : v; return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (e) { return null; } }
 // Same rule as worker/worker.js → schedFor (office week, custom hours, company weekend).
+const exemptOn = (e, date) => e.attendance_mode === 'none' || (e.exempt_periods || []).some((x) => x[0] <= date && (!x[1] || x[1] >= date));
 function schedFor(e, office, weekendDays, date) {
   const wd = weekday(date);
   const sch = office ? parseSched(office.schedule) : null;
@@ -52,7 +53,7 @@ function schedFor(e, office, weekendDays, date) {
 /* ── labels (Excel files and lists) ── */
 const L = {
   ar: {
-    company: 'أسلوب العمران', present: 'في الوقت', late: 'متأخر', absent: 'غائب', excused: 'بعذر', off: 'إجازة أسبوعية', in: 'في المكتب', left: 'انصرف', not_yet: 'لم يبدأ دوامه', open: 'لم يسجل انصراف',
+    company: 'أسلوب العمران', present: 'في الوقت', late: 'متأخر', absent: 'غائب', excused: 'بعذر', off: 'إجازة أسبوعية', in: 'في المكتب', left: 'انصرف', not_yet: 'لم يبدأ دوامه', exempt: 'بدون تسجيل', open: 'لم يسجل انصراف',
     edited: 'معدّل من الموارد البشرية', pending: 'قيد المراجعة', approved: 'معتمد', rejected: 'مرفوض', sick: 'إجازة مرضية', other: 'عذر آخر', yes: 'نعم', no: 'لا', app: 'التطبيق', hr: 'الموارد البشرية',
     in_word: 'حضور', out_word: 'انصراف',
     h_code: 'الرقم الوظيفي', h_name: 'الاسم', h_name_en: 'الاسم (إنجليزي)', h_id: 'رقم الهوية', h_phone: 'الجوال', h_email: 'البريد', h_job: 'المسمى', h_dept: 'القسم', h_office: 'المكتب',
@@ -65,7 +66,7 @@ const L = {
     f_report: 'تقرير الحضور', f_payroll: 'ملف الرواتب', f_daily: 'سجل الحضور', f_employees: 'الموظفون', f_today: 'حضور', f_excuses: 'الأعذار', open_pdf: 'فتح',
   },
   en: {
-    company: 'Uslub Al-Umran', present: 'On time', late: 'Late', absent: 'Absent', excused: 'Excused', off: 'Weekend', in: 'In office', left: 'Left', not_yet: 'Not started', open: 'No check-out',
+    company: 'Uslub Al-Umran', present: 'On time', late: 'Late', absent: 'Absent', excused: 'Excused', off: 'Weekend', in: 'In office', left: 'Left', not_yet: 'Not started', exempt: 'No check-in needed', open: 'No check-out',
     edited: 'Corrected by HR', pending: 'Under review', approved: 'Approved', rejected: 'Rejected', sick: 'Sick leave', other: 'Other excuse', yes: 'Yes', no: 'No', app: 'App', hr: 'HR',
     in_word: 'Check-in', out_word: 'Check-out',
     h_code: 'Emp. no.', h_name: 'Name', h_name_en: 'Name (English)', h_id: 'ID number', h_phone: 'Mobile', h_email: 'Email', h_job: 'Job title', h_dept: 'Department', h_office: 'Office',
@@ -182,11 +183,14 @@ export function makeAttendance(H) {
       const st = { e, workdays: 0, present: 0, late: 0, lateMin: 0, early: 0, earlyMin: 0, absent: 0, excused: 0, open: 0, worked: 0, over: 0, rows: [] };
       for (const d of days) {
         const r = att.get(e.id + '|' + d);
-        const sched = schedFor(e, off, weekend, d);
+        const due = schedFor(e, off, weekend, d);
+        // checked in without set hours (flexible hours): never late, early or overtime
+        const free = !!r && !r.shift_start && (!!due || e.attendance_mode !== 'normal');
+        const sched = r && r.shift_start ? { start: r.shift_start, end: r.shift_end } : free ? null : due;
         const excused = exc.some((x) => x.employee_id === e.id && x.date_from <= d && x.date_to >= d);
         const row = { date: d, status: '', in: r && r.check_in, out: r && !r.last_in ? r.check_out : null, worked: 0, lateMin: 0, earlyMin: 0, note: r ? r.note || (r.edited ? 'edited' : '') : '', edited: r && r.edited };
         if (r && r.check_in) {
-          if (sched) st.workdays++;
+          if (due) st.workdays++;
           st.present++;
           row.worked = Number(r.worked_minutes || 0) + (r.last_in && d === today ? Math.max(0, (Date.now() - Date.parse(r.last_in)) / 60000) : 0);
           row.status = r.status;
@@ -198,15 +202,16 @@ export function makeAttendance(H) {
           }
           st.worked += row.worked;
           const span = sched ? (((hmToMin(sched.end) - hmToMin(sched.start)) + 1440) % 1440 || 1440) : 0;
-          st.over += sched ? Math.max(0, row.worked - span) : row.worked;
-        } else if (!sched) row.status = 'off';
+          st.over += free ? 0 : sched ? Math.max(0, row.worked - span) : row.worked;
+        } else if (!due) row.status = 'off';
         else if (d < hired) row.status = '';
         else if (excused) { row.status = 'excused'; st.excused++; st.workdays++; }
-        else if (d === today && nowMin < hmToMin(sched.end)) row.status = 'not_yet';
+        else if (exemptOn(e, d)) row.status = '';   // no check-in needed: not a workday, not an absence
+        else if (d === today && (e.attendance_mode === 'flexible' || nowMin < hmToMin(due.end))) row.status = 'not_yet';
         else { row.status = 'absent'; st.absent++; st.workdays++; }
         if (row.status) st.rows.push(row);
       }
-      st.rate = st.workdays ? Math.round((Math.min(st.present, st.workdays) / st.workdays) * 100) : 0;
+      st.rate = st.workdays ? Math.round((Math.min(st.present, st.workdays) / st.workdays) * 100) : e.attendance_mode === 'none' ? '' : 0;
       return st;
     });
   }
@@ -253,7 +258,8 @@ export function makeAttendance(H) {
     return { name: T.sh_employees, rtl: lang !== 'en', headers: [T.h_code, T.h_name, T.h_name_en, T.h_id, T.h_phone, T.h_email, T.h_job, T.h_dept, T.h_office, T.h_start, T.h_end, T.h_active],
       rows: emps.map((e) => [e.code, e.name, e.name_en || '', e.national_id || '', e.phone || '', e.email || '', e.job_title || '', e.department || '', officeName(offs, e.office_id, lang), e.shift_start, e.shift_end, e.active ? T.yes : T.no]) };
   }
-  const STATE_ORDER = ['absent', 'not_yet', 'in', 'left', 'excused', 'off'];
+  const STATE_ORDER = ['absent', 'not_yet', 'in', 'left', 'excused', 'off', 'exempt'];
+  const hoursOf = (e) => (e.attendance_mode === 'flexible' ? 'flexible (any time)' : e.attendance_mode === 'none' ? 'no check-in needed' : `${e.shift_start}–${e.shift_end}`);
 
   /* ── tools ── */
   const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -336,10 +342,10 @@ export function makeAttendance(H) {
         const c = (st) => rows.filter((r) => r.state === st).length;
         const late = rows.filter((r) => r.status === 'late').length;
         rows.sort((x, y) => STATE_ORDER.indexOf(x.state) - STATE_ORDER.indexOf(y.state) || String(x.name).localeCompare(String(y.name), 'ar'));
-        const line = `Employees: ${rows.length} · In office now: ${c('in')} · Left: ${c('left')} · Late arrivals: ${late} · Absent: ${c('absent')} · Not started yet: ${c('not_yet')} · Excused: ${c('excused')} · Day off: ${c('off')}`;
+        const line = `Employees: ${rows.length} · In office now: ${c('in')} · Left: ${c('left')} · Late arrivals: ${late} · Absent: ${c('absent')} · Not started yet: ${c('not_yet')} · Excused: ${c('excused')} · Day off: ${c('off')}${c('exempt') ? ` · No check-in needed: ${c('exempt')}` : ''}`;
         return ok(`# Attendance ${date === ov.today ? 'today' : ''} ${date} (${dayName(date, 'en')}, ${B.tz})${office ? ` — ${office.name}` : ''}\n${line}\nPending excuses: ${exc.pending || 0} · Refused check-in attempts that day: ${ov.rejects_today || 0}\n\n` +
           table(['No.', 'Name', 'State', 'Status', 'In', 'Out', 'Worked', 'Office', 'Schedule'], rows.map((r) => [r.code, r.name + (r.name_en ? ` (${r.name_en})` : ''), r.state, r.status || '', clock(r.check_in, B.tz), r.last_in ? '' : clock(r.check_out, B.tz),
-            r.check_in ? hhmm(r.worked_minutes) : '', officeName(B.offices, r.at_office || r.office_id, 'en'), r.sched ? `${r.sched.start}–${r.sched.end}` : 'off'])));
+            r.check_in ? hhmm(r.worked_minutes) : '', officeName(B.offices, r.at_office || r.office_id, 'en'), r.sched ? `${r.sched.start}–${r.sched.end}` : r.attendance_mode && r.attendance_mode !== 'normal' ? hoursOf(r) : 'off'])));
       }
       case 'attendance_employees': {
         const B = await base(env);
@@ -350,7 +356,7 @@ export function makeAttendance(H) {
         list.sort((x, y) => String(x.name).localeCompare(String(y.name), 'ar'));
         const cols = ['No.', 'Name', 'English name', ...(a.include_ids ? ['ID number'] : []), 'Job title', 'Department', 'Office', 'Mobile', 'Email', 'Hours', 'Active'];
         return ok(`${list.length} employee${list.length === 1 ? '' : 's'} (offices: ${B.offices.map((o) => `${o.name}${o.name_en ? ' / ' + o.name_en : ''}`).join(', ') || 'none'})\n\n` +
-          table(cols, list.map((e) => [e.code, e.name, e.name_en || '', ...(a.include_ids ? [e.national_id || ''] : []), e.job_title || '', e.department || '', officeName(B.offices, e.office_id, 'en'), e.phone || '', e.email || '', `${e.shift_start}–${e.shift_end}`, e.active ? 'yes' : 'no'])));
+          table(cols, list.map((e) => [e.code, e.name, e.name_en || '', ...(a.include_ids ? [e.national_id || ''] : []), e.job_title || '', e.department || '', officeName(B.offices, e.office_id, 'en'), e.phone || '', e.email || '', hoursOf(e), e.active ? 'yes' : 'no'])));
       }
       case 'attendance_report': {
         const { stats, from, to, emp, office, rep, B } = await reportData(env, a);

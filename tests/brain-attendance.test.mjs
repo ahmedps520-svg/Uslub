@@ -187,6 +187,22 @@ await test('make_excel, export_brain excel and contacts_import', async () => {
   assert.ok(wb.Contacts.some((row) => row.includes('م. فهد')));
 });
 
+await test('flexible hours and no-check-in employees are reported fairly', async () => {
+  const q = (sql, ...a) => attEnv.DB.sql.prepare(sql).run(...a);
+  const mk = (n, nm, mode) => { q("INSERT INTO employees (id, code, name, name_en, national_id, pin_hash, office_id, active, created_at, attendance_mode) VALUES (?,?,?,?,?,'x','o_jed',1,?,?)", 'em' + n, '9' + n, nm, nm, '20900000' + n, addDays(today, -40) + 'T05:00:00.000Z', mode); };
+  mk('01', 'Flexi Person', 'flexible'); mk('02', 'Records Only', 'none');
+  q("INSERT INTO attendance (id, employee_id, work_date, check_in, check_out, worked_minutes, status) VALUES ('fx1','em01',?,?,?,180,'present')", workday, workday + 'T11:00:00.000Z', workday + 'T14:00:00.000Z'); // 14:00–17:00
+  const cells = async (name) => { const r = await tool('attendance_report', { from: workday, to: workday, employee: name }); assert.ok(!r.isError, r.text); return r.text.split('\n').find((l) => l.includes(name) && l.startsWith('|')).split('|').map((x) => x.trim()).slice(1, -1); };
+  // No., Name, Office, Workdays, Present, Late, Late time, Left early, Absent, Excused, No check-out, Hours, Overtime, Rate %
+  assert.deepEqual((await cells('Flexi Person')).slice(3), ['1', '1', '0', '0:00', '0', '0', '0', '0', '3:00', '0:00', '100']);
+  assert.deepEqual((await cells('Records Only')).slice(3, 9), ['0', '0', '0', '0:00', '0', '0']);
+  const d = await tool('attendance_today', { date: workday });
+  assert.match(d.text, /No check-in needed: 1/);
+  const l = await tool('attendance_employees', { search: 'Flexi' });
+  assert.match(l.text, /flexible \(any time\)/);
+  q("DELETE FROM attendance WHERE employee_id = 'em01'"); q("DELETE FROM employees WHERE id IN ('em01','em02')");
+});
+
 await test('read-only access hides and refuses changes', async () => {
   await api('attendance_access', { level: 'read', current: 'Strong-Pass-1' }, session);
   const { tools } = await rpc('tools/list', {});

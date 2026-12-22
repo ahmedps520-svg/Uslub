@@ -127,10 +127,12 @@
     if ((settings.weekend_days || []).includes(wd)) return null;
     return { start: e.shift_start, end: e.shift_end };
   }
+  // A day on which this employee did not need to check in (see worker.js → attendance_mode).
+  const exemptOn = (e, date) => e.attendance_mode === 'none' || (e.exempt_periods || []).some((x) => x[0] <= date && (!x[1] || x[1] >= date));
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-  const PILL = { present: 'ok', late: 'warn', absent: 'bad', excused: 'info', leave: 'info', holiday: 'gold', off: '', in: 'ok', left: '', not_yet: '', open: 'warn', pending: 'warn', approved: 'ok', rejected: 'bad' };
+  const PILL = { present: 'ok', late: 'warn', absent: 'bad', excused: 'info', leave: 'info', holiday: 'gold', off: '', in: 'ok', left: '', not_yet: '', exempt: '', flexible: 'gold', open: 'warn', pending: 'warn', approved: 'ok', rejected: 'bad' };
   const pill = (key, cls) => `<span class="pill ${cls != null ? cls : PILL[key] || ''}">${esc(t(/^(pending|approved|rejected)$/.test(key) ? 'ex_' + key : 'st_' + key))}</span>`;
 
   function distanceM(lat1, lng1, lat2, lng2) {
@@ -304,7 +306,7 @@
     API_URL, rpc, errorText, ApiError, store, theme, t, I18N: I,
     get lang() { return I.lang; }, get locale() { return I.locale; },
     fmtTime, fmtDate, fmtHijri, fmtMinutes, fmtClock, fmtDistance, n, todayISO, addDays, weekdayOf, localMinutes, hmToMin,
-    initials, displayName, officeName, schedFor, esc, pill, distanceM, norm, match, toDigits,
+    initials, displayName, officeName, schedFor, exemptOn, esc, pill, distanceM, norm, match, toDigits,
     toast, sheet, confirmSheet, busy, countUp, vibrate, copyText, MARK, ICONS, native: N,
   };
 })();

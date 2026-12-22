@@ -130,8 +130,15 @@ function parseShifts(v) {
     return Array.isArray(a) ? a.filter((x) => Array.isArray(x) && validHm(String(x[0])) && validHm(String(x[1]))).slice(0, 4).map((x) => [String(x[0]), String(x[1])]) : [];
   } catch { return []; }
 }
-// Every shift the employee may pick on a date ([] = day off); the first one is the default.
+// 'normal' = set hours, 'flexible' = may check in at any time (never late), 'none' = in the records only.
+const MODES = ['normal', 'flexible', 'none'];
+const modeOf = (e) => (MODES.includes(e.attendance_mode) ? e.attendance_mode : 'normal');
+function parsePeriods(v) {
+  try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a.filter((x) => Array.isArray(x) && validDate(x[0]) && (x[1] === null || validDate(x[1]))) : []; } catch { return []; }
+}
+// Every shift the employee may pick on a date ([] = day off, or no set hours); the first one is the default.
 function shiftsFor(e, office, s, date) {
+  if (modeOf(e) !== 'normal') return [];
   const base = schedFor(e, office, s, date);
   if (!base) return [];
   if (office && !Number(e.custom_hours)) {
@@ -378,7 +385,7 @@ function empOut(e) {
     id: e.id, code: e.code, name: e.name, name_en: e.name_en || null, national_id: e.national_id || null, phone: e.phone || null,
     email: e.email || null, job_title: e.job_title || null, department: e.department || null,
     shift_start: e.shift_start, shift_end: e.shift_end, office_id: e.office_id || null, custom_hours: !!Number(e.custom_hours),
-    geofence_exempt: !!Number(e.geofence_exempt),
+    geofence_exempt: !!Number(e.geofence_exempt), attendance_mode: modeOf(e), exempt_periods: parsePeriods(e.exempt_periods),
     active: !!Number(e.active), created_at: e.created_at,
   };
 }
@@ -441,6 +448,17 @@ async function employeeRow(db, p, cur, all, s, offs) {
   }
   if (!cur || has('geofence_exempt')) row.geofence_exempt = p.geofence_exempt === true || p.geofence_exempt === 1 || p.geofence_exempt === '1' ? 1 : 0;
   if (!cur || has('custom_hours')) row.custom_hours = p.custom_hours === true || p.custom_hours === 1 || p.custom_hours === '1' ? 1 : 0;
+  if (has('attendance_mode')) {
+    const mode = String(p.attendance_mode), was = cur ? modeOf(cur) : 'normal';
+    if (!MODES.includes(mode)) throw new Fail('missing_fields');
+    row.attendance_mode = mode;
+    if ((mode === 'none') !== (was === 'none')) {
+      const today = localParts(s.timezone).date, list = parsePeriods(cur && cur.exempt_periods);
+      if (mode === 'none') list.push([today, null]);
+      else { const x = list.find((y) => y[1] === null); if (x) x[1] = addDays(today, -1); }
+      row.exempt_periods = JSON.stringify(list.filter((x) => x[1] === null || x[1] >= x[0]));
+    }
+  }
   if (!cur || has('active')) row.active = p.active === false || p.active === 'false' || p.active === 0 ? 0 : 1;
   const pin = has('pin') ? digits(p.pin) : '';
   if (has('pin') && String(p.pin).trim() && !/^\d{4,8}$/.test(pin)) throw new Fail('bad_pin');
@@ -715,18 +733,21 @@ const actions = {
     let working = 0;
     const rows = await Promise.all(emps.map(async (e) => {
       const r = attBy[e.id];
-      const opts = shiftsFor(e, officeOf(offs, e.office_id), s, date);
+      const office = officeOf(offs, e.office_id), mode = modeOf(e);
+      const opts = shiftsFor(e, office, s, date);
       const sched = opts[0] || null;
+      const due = mode !== 'none' && !!schedFor(e, office, s, date); // expected to check in on this date
       const hol = holidayOn(hols, e.office_id, date), lv = leaveOn(leaves, e.id, date);
-      if (sched && !hol) working++;
+      if (due && !hol) working++;
       let state;
       if (r && r.last_in) state = 'in';
       else if (r && r.check_in) state = 'left';
       else if (hol) state = 'holiday';
       else if (lv) state = 'leave';
       else if (excBy[e.id]) state = 'excused';
-      else if (!sched) state = 'off';
-      else if (isToday && local.minutes < lastStart(opts) + Number(s.grace_minutes)) state = 'not_yet';
+      else if (mode === 'none') state = 'exempt';
+      else if (!due) state = 'off';
+      else if (isToday && (mode === 'flexible' || local.minutes < lastStart(opts) + Number(s.grace_minutes))) state = 'not_yet';
       else state = 'absent';
       return {
         ...empOut(e), state, status: r ? r.status : null, excuse: excBy[e.id] || null, sched, shifts: opts,
@@ -745,7 +766,7 @@ const actions = {
       const g = (st) => Number((week.find((w) => w.work_date === d && w.status === st) || {}).n || 0);
       days.push({ d, present: g('present'), late: g('late'), weekend: weekendList(s).includes(weekday(d)) });
     }
-    return { date, today: local.date, timezone: s.timezone, weekend: emps.length > 0 && working === 0, rows, days, total: emps.length,
+    return { date, today: local.date, timezone: s.timezone, weekend: rows.some((r) => r.attendance_mode !== 'none') && working === 0, rows, days, total: emps.length,
       offices: offs.map(officeOut), rejects_today: rejects.filter((x) => localParts(s.timezone, new Date(x.at)).date === date).length, setup: setupState(db.env, s, offs) };
   },
 
@@ -827,7 +848,7 @@ const actions = {
     const s = await settings(db);
     const p = a.p || {};
     const id = str(p.id, 64);
-    const all = await db.all('SELECT id, code, national_id, phone_key FROM employees');
+    const all = await db.all('SELECT id, code, national_id, phone_key, attendance_mode, exempt_periods FROM employees');
     const cur = id ? await db.first('SELECT * FROM employees WHERE id = ?', id) : null;
     if (id && !cur) throw new Fail('not_found', 404);
     const row = await employeeRow(db, p, cur, all, s, await offices(db));
@@ -837,6 +858,10 @@ const actions = {
     else {
       await db.update('employees', row, 'id = ?', id);
       if (pin || row.active === 0) await db.run('DELETE FROM sessions WHERE employee_id = ?', id);
+      // no set hours any more: a check-in already made today is no longer late
+      if (row.attendance_mode && row.attendance_mode !== 'normal' && modeOf(cur) !== row.attendance_mode) {
+        await db.run("UPDATE attendance SET status = 'present', shift_start = NULL, shift_end = NULL WHERE employee_id = ? AND work_date = ?", id, localParts(s.timezone).date);
+      }
       saved = await db.first('SELECT * FROM employees WHERE id = ?', id);
     }
     return { ...empOut(saved), pin: pin || await decryptPin(db.env, saved.pin_enc) };
@@ -846,7 +871,7 @@ const actions = {
     await requireAdmin(db, a.p_token);
     const s = await settings(db);
     const rows = Array.isArray(a.p_rows) ? a.p_rows.slice(0, 60) : [];
-    const all = await db.all('SELECT id, code, national_id, phone_key FROM employees');
+    const all = await db.all('SELECT id, code, national_id, phone_key, attendance_mode, exempt_periods FROM employees');
     const results = [], inserts = [], updates = [], seen = new Set();
     for (let i = 0; i < rows.length; i++) {
       const p = rows[i] && typeof rows[i] === 'object' ? { ...rows[i] } : {};

@@ -58,7 +58,9 @@ CREATE TABLE IF NOT EXISTS employees (
   custom_hours INTEGER NOT NULL DEFAULT 0,  -- 1 = use shift_start/shift_end instead of the office times
   geofence_exempt INTEGER NOT NULL DEFAULT 0, -- 1 = may check in from anywhere (field visits, App Store review account)
   active INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  attendance_mode TEXT NOT NULL DEFAULT 'normal', -- normal | flexible (any time, never late) | none (no check-in needed)
+  exempt_periods TEXT              -- JSON [[from, to|null], …]: days spent in mode 'none'
 );
 
 -- One row per employee per day (summary). Several in/out pairs a day are allowed.

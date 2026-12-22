@@ -217,6 +217,45 @@ await t('sessions + delete employee', async () => {
   const l = await call('admin_list', { p_token: admin });
   assert.equal(l.employees.length, 1);
 });
+await t('flexible hours: any time, never late; a day without a check-in is still absent', async () => {
+  await call('admin_save_office', { p_token: admin, p: { name: 'مكتب جدة 2', name_en: 'Jeddah 2', lat: OFFICE.lat, lng: OFFICE.lng, radius: 250, schedule: ALLWEEK, shifts: [] } });
+  JED = (await call('admin_list', { p_token: admin })).offices.find((o) => o.name_en === 'Jeddah 2').id;
+  const p = { name: 'موظف مرن', national_id: '1055555555', pin: '5555', office_id: JED, custom_hours: true, shift_start: '00:00', shift_end: '00:01' };
+  const e = await call('admin_save_employee', { p_token: admin, p });
+  assert.equal(e.attendance_mode, 'normal');
+  const tk = (await call('emp_login', { p_id: p.national_id, p_pin: p.pin })).token;
+  assert.equal((await call('emp_punch', { p_token: tk, p_type: 'in', p_lat: OFFICE.lat, p_lng: OFFICE.lng, p_accuracy: 10, p_photo: jpeg })).status, 'late');
+  await call('admin_save_employee', { p_token: admin, p: { id: e.id, attendance_mode: 'flexible' } });
+  let me = await call('emp_me', { p_token: tk });                                      // today's late mark is lifted
+  assert.equal(me.today.status, 'present'); assert.equal(me.today.shift_start, null); assert.deepEqual(me.shifts, []); assert.equal(me.employee.attendance_mode, 'flexible');
+  await call('emp_punch', { p_token: tk, p_type: 'out', p_lat: OFFICE.lat, p_lng: OFFICE.lng, p_accuracy: 10, p_photo: jpeg });
+  const { today_date: today } = me, day = (n) => new Date(Date.parse(today) + n * 86400e3).toISOString().slice(0, 10);
+  const st = async (d) => (await call('admin_overview', { p_token: admin, p_date: d })).rows.find((r) => r.id === e.id).state;
+  assert.equal(await st(today), 'left'); assert.equal(await st(day(-1)), 'absent');
+  await call('admin_delete_day', { p_token: admin, p_employee: e.id, p_date: today });
+  assert.equal(await st(today), 'not_yet');                                             // never absent before the day is over
+  await call('admin_fix_day', { p_token: admin, p_employee: e.id, p_date: today, p_in: '14:00', p_out: '16:00' });
+  assert.equal((await call('admin_day', { p_token: admin, p_employee: e.id, p_date: today })).attendance.status, 'present');
+  await fails(call('emp_set_shift', { p_token: tk, p_shift: 0 }), 'no_shift');
+  await fails(call('emp_punch', { p_token: tk, p_type: 'in', p_lat: MAKKAH.lat, p_lng: MAKKAH.lng, p_accuracy: 10, p_photo: jpeg }), 'out_of_range'); // still only at the office
+  await call('admin_delete_employee', { p_token: admin, p_id: e.id });
+});
+await t('no check-in needed: in the records, never absent; the period is remembered', async () => {
+  const e = await call('admin_save_employee', { p_token: admin, p: { name: 'المدير', national_id: '1066666666', pin: '6666', office_id: JED, attendance_mode: 'none' } });
+  assert.equal(e.attendance_mode, 'none'); assert.equal(e.exempt_periods.length, 1); assert.equal(e.exempt_periods[0][1], null);
+  const today = e.exempt_periods[0][0], ago = (n) => new Date(Date.parse(today) - n * 86400e3).toISOString().slice(0, 10);
+  const st = async (d) => (await call('admin_overview', { p_token: admin, p_date: d })).rows.find((r) => r.id === e.id).state;
+  assert.equal(await st(today), 'exempt'); assert.equal(await st(ago(1)), 'exempt');
+  assert.ok((await call('admin_list', { p_token: admin })).employees.some((x) => x.id === e.id));
+  const tk = (await call('emp_login', { p_id: '1066666666', p_pin: '6666' })).token;    // can still sign in, e.g. to request leave
+  assert.equal((await call('emp_me', { p_token: tk })).employee.attendance_mode, 'none');
+  await call('admin_save_employee', { p_token: admin, p: { id: e.id, name: 'المدير العام' } }); // other edits keep the option
+  assert.equal((await call('admin_list', { p_token: admin })).employees.find((x) => x.id === e.id).attendance_mode, 'none');
+  let x = await call('admin_save_employee', { p_token: admin, p: { id: e.id, attendance_mode: 'normal' } });
+  assert.deepEqual(x.exempt_periods, []);                                                // switched on and off the same day: nothing to remember
+  await fails(call('admin_save_employee', { p_token: admin, p: { id: e.id, attendance_mode: 'whatever' } }), 'missing_fields');
+  await call('admin_delete_employee', { p_token: admin, p_id: e.id });
+});
 await t('rate limit on employee login', async () => {
   for (let i = 0; i < 6; i++) await fails(call('emp_login', { p_id: '2012345678', p_pin: '9' + i }), 'invalid_login');
   await fails(call('emp_login', { p_id: '2012345678', p_pin: '1' }), 'too_many_attempts');

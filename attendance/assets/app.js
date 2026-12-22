@@ -51,6 +51,8 @@
     geo_tap: ['اضغط للحل', 'Tap to fix'],
     geo_dist: ['{d} من {o} · الدقة ±{a} م', '{d} from {o} · ±{a} m'],
     geo_unset_s: ['سيُسجَّل موقعك مع البصمة', 'Your position is recorded with the check-in'],
+    any_time: ['أي وقت', 'Any time'], flex_hint: ['ساعاتك مرنة: سجّل حضورك في أي وقت، ولا يُحتسب عليك تأخير.', 'Your hours are flexible: check in at any time, and you are never marked late.'],
+    no_punch_t: ['لا تحتاج إلى تسجيل الحضور', 'You don’t need to check in'], no_punch_d: ['حسابك في السجلات فقط. يمكنك طلب الإجازات ومتابعة سجلّك كالمعتاد.', 'Your account is for the records only. You can still request leave and see your log.'],
     today_shift: ['دوام اليوم', "Today's hours"],
     not_yet: ['لم يُسجَّل بعد', 'Not yet'],
     today_prints: ['سجل اليوم', "Today's activity"],
@@ -207,7 +209,7 @@
   function showApp() {
     $('#login').classList.add('hidden');
     $('#app').classList.remove('hidden'); $('#tabbar').classList.remove('hidden');
-    startGeo();
+    if (!noPunch()) startGeo();   // no location prompt for someone who never checks in
     render();
   }
   $('#pinEye').onclick = () => {
@@ -281,7 +283,7 @@
     startGeo(); updateGeo();
     return freshPosition().then((p) => { updateGeo(); return p; });
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && state.me && state.geo !== 'ok') restartGeo(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && state.me && !noPunch() && state.geo !== 'ok') restartGeo(); });
 
   function device() {
     const ua = navigator.userAgent || '';
@@ -431,6 +433,8 @@
 
   // A day off by this employee's weekly schedule (office schedule, or company weekend).
   const isOff = (date) => { const w = state.me.week; return w ? !w[U.weekdayOf(date)] : (state.me.weekend_days || []).includes(U.weekdayOf(date)); };
+  // HR marked this employee as 'no check-in needed' (a check-in already open can still be closed).
+  const noPunch = () => state.me.employee.attendance_mode === 'none' && !(state.me.today && state.me.today.check_in);
   const punchState = () => (state.me.today && state.me.today.last_in ? 'out' : 'in');
   const workedMs = (td, n) => (td ? Number(td.worked_minutes || 0) * 60000 + (td.last_in ? Math.max(0, n - new Date(td.last_in)) : 0) : 0);
   const holidayOn = (date, list) => (list || state.me.holidays || []).find((h) => h.date_from <= date && h.date_to >= date) || null;
@@ -442,7 +446,7 @@
     if (leaveOn(date)) return 'leave';
     if ((me.excuses || []).some((x) => x.status === 'approved' && x.date_from <= date && x.date_to >= date)) return 'excused';
     if (isOff(date)) return 'off';
-    if (date >= me.today_date) return '';
+    if (date >= me.today_date || U.exemptOn(me.employee, date)) return '';
     return date >= (me.employee.created_at || '').slice(0, 10) ? 'absent' : '';
   }
 
@@ -468,24 +472,24 @@
         <h1>${esc(t('greet', { g: t(hour < 12 ? 'morning' : 'evening'), name: firstName }))}</h1></div>
       <section class="card presence">
         <div class="clock"><div class="time num" id="clockTime">--:--</div><div class="date" id="clockDate"></div><div class="hijri">${esc(U.fmtHijri(me.timezone))}</div></div>
-        <div class="punch-wrap">
+        ${noPunch() ? `<div class="no-punch"><div class="ico">${U.ICONS.check}</div><b>${esc(t('no_punch_t'))}</b><p class="muted small">${esc(t('no_punch_d'))}</p></div>` : `<div class="punch-wrap">
           <svg class="punch-ring" viewBox="0 0 196 196"><circle class="track" cx="98" cy="98" r="97"/><circle class="tick" cx="98" cy="98" r="91"/><circle class="arc" cx="98" cy="98" r="97"/></svg>
           <button class="punch ${ps}" id="punchBtn" type="button">
             <span class="fp-wrap">${U.ICONS.fingerprint.replace('<svg', '<svg class="fp"')}</span>
             <span class="lbl">${esc(lbl)}</span><span class="hint">${esc(t('punch_hint'))}</span>
           </button>
         </div>
-        <div class="geo" id="geo"></div>
+        <div class="geo" id="geo"></div>`}
       </section>
-      <section class="card">
+      ${noPunch() ? '' : `<section class="card">
         <div class="stats3">
           <div><div class="k">${esc(t('check_in'))}</div><div class="v num">${U.fmtTime(td.check_in, me.timezone)}</div></div>
           <div><div class="k">${esc(t('check_out'))}</div><div class="v num">${td.last_in ? '—' : U.fmtTime(td.check_out, me.timezone)}</div></div>
           <div><div class="k">${esc(t('worked'))}</div><div class="v num" id="worked">${td.check_in ? '' : '00:00:00'}</div></div>
         </div>
-      </section>
+      </section>`}
       ${hol || lv ? `<div class="note" style="margin:0 0 14px">${U.ICONS.calendar}<span>${esc(hol ? t('holiday_today', { n: I.lang === 'en' && hol.name_en ? hol.name_en : hol.name }) : t('leave_today'))}</span></div>` : ''}
-      <section class="card">${shiftCard(status)}</section>
+      ${noPunch() ? '' : `<section class="card">${shiftCard(status)}</section>`}
       ${prints.length ? `<div class="section-title"><h2>${esc(t('today_prints'))}</h2></div>
       <section class="card"><div class="timeline">${prints.map((p, i) => `<div class="tl ${p.type}" style="animation-delay:${i * 50}ms"><b>${esc(t(p.type === 'in' ? 'in_word' : 'out_word'))}</b>
         <span class="num">${U.fmtTime(p.at, me.timezone)}</span><span class="meta">${p.source === 'hr' ? esc(t('by_hr')) : p.distance != null ? esc(U.fmtDistance(p.distance)) : ''}</span></div>`).join('')}</div></section>` : ''}
@@ -504,9 +508,10 @@
   }
   function shiftCard(status) {
     const me = state.me, opts = me.shifts || [], td = me.today || {};
-    const i = chosenShift(), cur = opts[i];
+    const i = chosenShift(), cur = opts[i], flex = me.employee.attendance_mode === 'flexible' && !td.shift_start && !isOff(me.today_date);
     const head = `<div class="shift-row"><div class="ico">${U.ICONS.clock}</div><div style="flex:1"><div class="bold">${esc(t('today_shift'))}</div>
-      <div class="muted small num">${cur ? `<span dir="ltr">${esc(cur.start)} – ${esc(cur.end)}</span>` : esc(t('day_off'))}${me.office ? ' · ' + esc(U.officeName(me.office)) : ''}</div></div>${status}</div>`;
+      <div class="muted small num">${cur ? `<span dir="ltr">${esc(cur.start)} – ${esc(cur.end)}</span>` : esc(t(flex ? 'any_time' : 'day_off'))}${me.office ? ' · ' + esc(U.officeName(me.office)) : ''}</div></div>${status}</div>`;
+    if (flex) return `${head}<div class="tiny muted" style="margin-top:10px">${esc(t('flex_hint'))}</div>`;
     if (opts.length < 2) return head;
     let hint;
     if (td.check_in) {
@@ -547,6 +552,7 @@
     };
     tick();
     state.timers.push(setInterval(tick, 1000));
+    if (noPunch()) return;
     updateGeo();
     $('#punchBtn').addEventListener('click', onPunch);
   }
@@ -708,7 +714,7 @@
     for (let k = 1; k <= r.days; k++) {
       const date = `${state.month}-${String(k).padStart(2, '0')}`;
       const rec = by[date];
-      let cls = date > me.today_date ? 'future' : rec && rec.check_in ? (rec.status === 'late' ? 'late' : 'present') : holidayOn(date, md.holidays || []) ? 'holiday' : leaveOn(date, md.leaves || []) ? 'leave' : excusedOn(date) ? 'excused' : isOff(date) ? 'off' : date < me.today_date && date >= (me.employee.created_at || '').slice(0, 10) ? 'absent' : '';
+      let cls = date > me.today_date ? 'future' : rec && rec.check_in ? (rec.status === 'late' ? 'late' : 'present') : holidayOn(date, md.holidays || []) ? 'holiday' : leaveOn(date, md.leaves || []) ? 'leave' : excusedOn(date) ? 'excused' : isOff(date) ? 'off' : U.exemptOn(me.employee, date) ? '' : date < me.today_date && date >= (me.employee.created_at || '').slice(0, 10) ? 'absent' : '';
       if (cls === 'excused' || cls === 'leave') excused++;
       cells += `<button class="c ${cls} ${rec ? 'has' : ''} ${date === me.today_date ? 'today' : ''} num" data-date="${date}">${k}${rec && rec.edited ? '<i></i>' : ''}</button>`;
     }
@@ -876,9 +882,9 @@
         ${e.department ? `<div class="kv"><span class="k">${esc(t('me_dept'))}</span><span class="v">${esc(e.department)}</span></div>` : ''}
         <div class="kv"><span class="k">${esc(t('me_office'))}</span><span class="v">${o ? esc(t('me_office_v', { o: U.officeName(o), r: U.n(o.radius) })) : esc(t('me_any_office'))}</span></div>
       </section>
-      <section class="card"><div class="card-head"><h3 class="cap">${esc(t('me_week'))}</h3></div>
+      ${e.attendance_mode === 'none' ? '' : `<section class="card"><div class="card-head"><h3 class="cap">${esc(t('me_week'))}</h3></div>
         ${weekRows()}
-      </section>
+      </section>`}
       <section class="card"><div class="card-head"><h3 class="cap">${esc(t('me_prefs'))}</h3></div>
         <div class="set-row"><span>${esc(t('language'))}</span>${I.switchHtml()}</div>
         <div class="set-row"><span>${esc(t('theme'))}</span>${U.theme.seg()}</div></section>
@@ -889,10 +895,10 @@
       <p class="center tiny faint" style="margin-top:18px">${esc(t('company_full'))}</p>`;
   }
   function weekRows() {
-    const w = state.me.week || {};
+    const w = state.me.week || {}, flex = state.me.employee.attendance_mode === 'flexible';
     const order = I.lang === 'en' ? [0, 1, 2, 3, 4, 5, 6] : [6, 0, 1, 2, 3, 4, 5];
     return order.map((d) => `<div class="kv"><span class="k">${esc(new Date(Date.UTC(2026, 0, 4 + d, 12)).toLocaleDateString(I.locale, { weekday: 'long', timeZone: 'UTC' }))}</span>
-      <span class="v num">${w[d] ? `<span dir="ltr">${esc(w[d][0])} – ${esc(w[d][1])}</span>` : `<span class="faint">${esc(t('day_off'))}</span>`}</span></div>`).join('');
+      <span class="v num">${w[d] ? (flex ? esc(t('any_time')) : `<span dir="ltr">${esc(w[d][0])} – ${esc(w[d][1])}</span>`) : `<span class="faint">${esc(t('day_off'))}</span>`}</span></div>`).join('');
   }
   async function drawBioCard() {
     const el = $('#bioCard');

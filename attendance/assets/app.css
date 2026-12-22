@@ -200,3 +200,10 @@ html[dir="rtl"] .month-nav .icon-btn svg { transform: scaleX(-1); }
 .week .b.leave, .cal .c.leave { background: var(--info-soft); color: var(--info); font-weight: 600; }
 .week .b.holiday, .cal .c.holiday { background: var(--gold-soft); color: var(--gold-ink); font-weight: 600; }
 .kind-pick label { min-width: 0; }
+
+/* home: employee who does not need to check in */
+.no-punch { text-align: center; padding: 22px 18px 8px; max-width: 340px; margin: 0 auto; }
+.no-punch .ico { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--gold); color: var(--gold-ink); }
+.no-punch .ico svg { width: 24px; height: 24px; }
+.no-punch b { font-size: 17px; }
+.no-punch p { margin: 6px 0 0; }

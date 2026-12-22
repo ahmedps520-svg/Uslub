@@ -71,7 +71,9 @@
         const hol = hols.find((h) => h.date_from <= d && h.date_to >= d && (!h.office_id || h.office_id === e.office_id));
         const lv = leaves.find((l) => l.employee_id === e.id && l.date_from <= d && l.date_to >= d);
         // the shift actually picked that day (flexible shifts), else the default
-        const sched = r && r.shift_start ? { start: r.shift_start, end: r.shift_end } : base;
+        // checked in without set hours (flexible hours): the time worked counts, never late, early or overtime
+        const free = !!r && !r.shift_start && (!!base || e.attendance_mode !== 'normal');
+        const sched = r && r.shift_start ? { start: r.shift_start, end: r.shift_end } : free ? null : base;
         const lastStartMin = Math.max(U.hmToMin(base ? base.start : '00:00'), ...((off && !e.custom_hours && off.shifts) || []).map((x) => U.hmToMin(x[0])));
         const weekend = !base || !!hol;
         const excused = exc.some((x) => x.employee_id === e.id && x.date_from <= d && x.date_to >= d);
@@ -89,22 +91,24 @@
             if (om < endM && om > U.hmToMin(sched.start)) { row.earlyMin = endM - om; st.early++; st.earlyMin += row.earlyMin; }
           }
           st.worked += row.worked;
-          st.over += sched ? Math.max(0, row.worked - spanMin(sched)) : row.worked; // work on a day off counts as overtime
+          st.over += free ? 0 : sched ? Math.max(0, row.worked - spanMin(sched)) : row.worked; // work on a day off counts as overtime
         } else if (hol && base) { row.status = 'holiday'; st.holiday++; }
         else if (weekend) row.status = 'off';
         else if (d < hired) row.status = '';
         else if (lv) { row.status = 'leave'; st.leave++; st.workdays++; }
         else if (excused) { row.status = 'excused'; st.excused++; st.workdays++; }
-        else if (d === s.today && nowMin < lastStartMin + Number(s.grace || 0)) row.status = 'not_yet';
+        else if (U.exemptOn(e, d)) row.status = '';   // no check-in needed: not a workday, not an absence
+        else if (d === s.today && (e.attendance_mode === 'flexible' || nowMin < lastStartMin + Number(s.grace || 0))) row.status = 'not_yet';
         else { row.status = 'absent'; st.absent++; st.workdays++; }
         if (row.status) st.rows.push(row);
       }
       const expected = st.workdays - st.leave - st.excused;   // leave and approved excuses are not held against attendance
-      st.rate = expected > 0 ? Math.min(100, Math.round((Math.min(st.present, expected) / expected) * 100)) : 0;
+      st.rate = expected > 0 ? Math.min(100, Math.round((Math.min(st.present, expected) / expected) * 100)) : e.attendance_mode === 'none' ? '' : 0;
       return st;
     });
   }
 
+  const modeWord = (e) => (e.attendance_mode === 'flexible' ? t('st_flexible') : e.attendance_mode === 'none' ? t('st_exempt') : '');
   let cur = null; // { from, to, preset, emp, data, stats }
   function render(v) {
     if (!cur) { const p = presets().this; cur = { from: p[0], to: p[1], preset: 'this', emp: '', office: '' }; }
@@ -156,7 +160,7 @@
         ${tile('rk_late', esc(hhmm(sum('lateMin'))), 'warn')}${tile('rk_absent', U.n(sum('absent')), 'bad')}${tile('rk_excused', U.n(sum('excused') + sum('leave')), 'info')}</div>
       <section class="card" style="margin-top:14px">${stats.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${esc(t('col_emp'))}</th>
         ${['c_workdays', 'c_present', 'c_late', 'c_late_t', 'c_early', 'c_absent', 'c_leave', 'c_excused', 'c_open', 'c_hours', 'c_over'].map((k) => `<th class="r">${esc(t(k))}</th>`).join('')}</tr></thead>
-        <tbody>${stats.map((s) => `<tr class="tap" data-h="${s.e.id}"><td><div class="name">${A.avatar(s.e)}<div><b>${esc(empName(s.e))}</b><small>${esc([offName(s.e.office_id), s.e.department].filter(Boolean).join(' · '))}</small></div></div></td>
+        <tbody>${stats.map((s) => `<tr class="tap" data-h="${s.e.id}"><td><div class="name">${A.avatar(s.e)}<div><b>${esc(empName(s.e))}</b><small>${esc([offName(s.e.office_id), s.e.department, modeWord(s.e)].filter(Boolean).join(' · '))}</small></div></div></td>
           <td class="r num">${U.n(s.workdays)}</td><td class="r num">${U.n(s.present)}</td><td class="r num" style="${s.late ? 'color:var(--warn);font-weight:600' : ''}">${U.n(s.late)}</td>
           <td class="r num">${esc(hhmm(s.lateMin))}</td><td class="r num">${U.n(s.early)}</td><td class="r num" style="${s.absent ? 'color:var(--bad);font-weight:600' : ''}">${U.n(s.absent)}</td><td class="r num">${U.n(s.leave)}</td>
           <td class="r num">${U.n(s.excused)}</td><td class="r num" style="${s.open ? 'color:var(--warn)' : ''}">${U.n(s.open)}</td><td class="r num"><b>${esc(hhmm(s.worked))}</b></td><td class="r num">${esc(hhmm(s.over))}</td></tr>`).join('')}</tbody></table></div>`

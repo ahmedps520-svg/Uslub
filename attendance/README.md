@@ -4,6 +4,7 @@ Attendance and HR system for **Uslub Al-Umran Engineering Consultancy** (شرك�
 
 - **Employee app** (`index.html`): sign in with national ID / Iqama + PIN. Check-in and check-out need a live selfie and the phone's GPS position, and are accepted only **inside the office area** (geofence around the office pin; GPS accuracy is taken into account). Refused attempts are logged for HR. The app also has a monthly log and sick-leave and excuse uploads (photos become one PDF on the phone). Installable as a PWA.
 - **HR dashboard** (`admin.html`): today's attendance (clickable tiles), a 14-day chart, day details with photos, HR corrections, employees (add, edit, Excel import and export, PIN sharing), a photo log, reports (summary, payroll file, Excel, print), excuse approvals, and settings (office map and radius, hours, weekend, security, location issues).
+- **Attendance type per employee** (employee form): set hours (lateness counts), flexible hours (check in at any time, never late; a working day with no check-in is absent) or no check-in needed (records only, never late or absent).
 - Arabic-first (RTL) with an English toggle, plus light and dark modes.
 
 ## Stack

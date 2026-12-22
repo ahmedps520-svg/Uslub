@@ -23,7 +23,7 @@ npx --yes serve -l 5440 uslub
 | Jeddah office | Al Rawdah, Prince Saud Al Faisal St · 4451 · JERB4451 | profile cover + Google |
 | Jeddah phones | 059 999 7373 · 055 655 9209 | profile cover |
 | Email | work@uslub-sa.com | profile cover |
-| Jeddah hours | Sun–Thu 11:00 AM–5:30 PM, Fri–Sat closed | Google listing (see "confirm") |
+| Jeddah hours | Sun–Thu 10:00 AM–6:00 PM, Fri–Sat closed | Google listing, 22 Dec 2026 |
 | Jeddah map | 21.5629439, 39.166641 · place_id ChIJcZTFppXRwxURhdaQT2SsU-g | Google |
 | Makkah office | Al Awali, corner of Ibrahim Al Juffali St and Sheikh Mohammed bin Manea St · 9V4R+52 | Google |
 | Makkah phones | 012 550 6117 · 012 550 6118 | Google |
@@ -166,8 +166,6 @@ script on a new page leaves the film stopped.
 
 ## Things to confirm with Uslub Al-Umran
 
-- **Jeddah hours.** Google shows Sun–Thu 11:00 AM–5:30 PM, but Monday is listed as "11 AM–5:30 AM" (a typo).
-  The site uses 11:00 AM–5:30 PM for all five days. The 11:00 start is unusual for an office, so check it.
 - **"4451" in the Jeddah address** is taken as the building number from the national address (JERB4451). Confirm.
 - **WhatsApp:** no number is published, so there is no WhatsApp button. Both Jeddah numbers are mobiles; if one is
   on WhatsApp, a dock button is a one-line addition.

@@ -448,6 +448,13 @@ async function employeeRow(db, p, cur, all, s, offs) {
   }
   if (!cur || has('geofence_exempt')) row.geofence_exempt = p.geofence_exempt === true || p.geofence_exempt === 1 || p.geofence_exempt === '1' ? 1 : 0;
   if (!cur || has('custom_hours')) row.custom_hours = p.custom_hours === true || p.custom_hours === 1 || p.custom_hours === '1' ? 1 : 0;
+  // the salary belongs to the HR dashboard only: the Brain connector can neither read nor set it
+  if (!db.service && has('salary')) {
+    const raw = String(p.salary).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/[,٬\s]/g, '');
+    const n = raw === '' ? null : Number(raw);
+    if (n !== null && !(n >= 0 && n <= 1e6)) throw new Fail('bad_salary');
+    row.salary = n === null ? null : Math.round(n * 100) / 100;
+  }
   if (has('attendance_mode')) {
     const mode = String(p.attendance_mode), was = cur ? modeOf(cur) : 'normal';
     if (!MODES.includes(mode)) throw new Fail('missing_fields');
@@ -838,7 +845,7 @@ const actions = {
   async admin_list(db, a) {
     const [, emps, s, offs] = await Promise.all([requireAdmin(db, a.p_token), db.all('SELECT * FROM employees ORDER BY created_at'), settings(db, true), offices(db, true)]);
     return {
-      employees: await Promise.all(emps.map(async (e) => ({ ...empOut(e), pin: await decryptPin(db.env, e.pin_enc) }))),
+      employees: await Promise.all(emps.map(async (e) => ({ ...empOut(e), pin: await decryptPin(db.env, e.pin_enc), ...(db.service ? {} : { salary: e.salary == null ? null : Number(e.salary) }) }))),
       offices: offs.map((o) => ({ ...officeOut(o), employees: emps.filter((e) => e.office_id === o.id && Number(e.active)).length })),
       settings: settingsOut(s, offs),
     };

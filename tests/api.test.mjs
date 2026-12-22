@@ -256,6 +256,23 @@ await t('no check-in needed: in the records, never absent; the period is remembe
   await fails(call('admin_save_employee', { p_token: admin, p: { id: e.id, attendance_mode: 'whatever' } }), 'missing_fields');
   await call('admin_delete_employee', { p_token: admin, p_id: e.id });
 });
+await t('salary: HR dashboard only', async () => {
+  const e = await call('admin_save_employee', { p_token: admin, p: { name: 'راتب', national_id: '1077777777', pin: '7777', salary: '7,200.50' } });
+  const inList = async () => (await call('admin_list', { p_token: admin })).employees.find((x) => x.id === e.id);
+  assert.equal((await inList()).salary, 7200.5);
+  await call('admin_import_employees', { p_token: admin, p_rows: [{ national_id: '1077777777', salary: '٨٠٠٠' }] });
+  assert.equal((await inList()).salary, 8000);
+  await call('admin_import_employees', { p_token: admin, p_rows: [{ national_id: '1077777777', salary: '' }] });        // an empty cell changes nothing
+  assert.equal((await inList()).salary, 8000);
+  await fails(call('admin_save_employee', { p_token: admin, p: { id: e.id, salary: 'abc' } }), 'bad_salary');
+  await fails(call('admin_save_employee', { p_token: admin, p: { id: e.id, salary: '-5' } }), 'bad_salary');
+  const login = await call('emp_login', { p_id: '1077777777', p_pin: '7777' });
+  const seen = JSON.stringify([login, await call('emp_me', { p_token: login.token }), await call('admin_overview', { p_token: admin }), await call('admin_day', { p_token: admin, p_employee: e.id, p_date: '2026-12-22' })]);
+  assert.ok(!/salary|8000/.test(seen));
+  await call('admin_save_employee', { p_token: admin, p: { id: e.id, salary: '' } });
+  assert.equal((await inList()).salary, null);
+  await call('admin_delete_employee', { p_token: admin, p_id: e.id });
+});
 await t('rate limit on employee login', async () => {
   for (let i = 0; i < 6; i++) await fails(call('emp_login', { p_id: '2012345678', p_pin: '9' + i }), 'invalid_login');
   await fails(call('emp_login', { p_id: '2012345678', p_pin: '1' }), 'too_many_attempts');

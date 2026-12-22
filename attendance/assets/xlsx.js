@@ -49,7 +49,8 @@
 
   /* ───── writer ───── */
   function colName(i) { let s = ''; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; }
-  const textOf = (c) => (c && typeof c === 'object' ? c.text : c);
+  // a cell is a value, { text, url } for a link, or { f, v, money } for a formula with its result / a 2-decimal amount
+  const textOf = (c) => (c && typeof c === 'object' ? ('v' in c ? c.v : c.text) : c);
 
   function sheetXml(sheet, rtl) {
     const rows = [sheet.headers].concat(sheet.rows);
@@ -69,7 +70,7 @@
         if (v === '' || v == null) { if (ri === 0) cells.push(`<c r="${ref}" s="1"/>`); continue; }
         if (ri === 0) cells.push(`<c r="${ref}" t="inlineStr" s="1"><is><t xml:space="preserve">${esc(v)}</t></is></c>`);
         else if (c && typeof c === 'object' && c.url) { links.push({ ref, url: c.url }); cells.push(`<c r="${ref}" t="inlineStr" s="2"><is><t xml:space="preserve">${esc(v)}</t></is></c>`); }
-        else if (typeof v === 'number' && isFinite(v)) cells.push(`<c r="${ref}"><v>${v}</v></c>`);
+        else if (typeof v === 'number' && isFinite(v)) cells.push(`<c r="${ref}"${c && c.money ? ' s="3"' : ''}>${c && c.f ? `<f>${esc(c.f)}</f>` : ''}<v>${v}</v></c>`);
         else cells.push(`<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`);
       }
       return `<row r="${ri + 1}"${ri === 0 ? ' ht="22" customHeight="1"' : ''}>${cells.join('')}</row>`;
@@ -97,9 +98,10 @@
     '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF85653A"/><bgColor indexed="64"/></patternFill></fill></fills>' +
     '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
     '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
-    '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+    '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     '</styleSheet>';
 

@@ -20,6 +20,14 @@
     h_absent_days: ['أيام الغياب بدون عذر', 'Unexcused absent days'], h_excused_days: ['أيام الغياب بعذر', 'Excused days'], h_rate: ['نسبة الحضور %', 'Attendance %'],
     hist_title: ['سجل الحضور', 'Attendance history'], hist_export: ['تصدير Excel', 'Export Excel'],
     print_title: ['تقرير الحضور والانصراف', 'Attendance report'], print_period: ['الفترة', 'Period'], print_by: ['أُعدّ بتاريخ', 'Prepared on'],
+    tab_att: ['الحضور', 'Attendance'], tab_pay: ['الرواتب', 'Payroll'], py_title: ['الرواتب', 'Payroll'], py_sub: ['الراتب بعد خصم التأخير والغياب', 'Salaries after lateness and absence'],
+    py_month: ['الشهر', 'Month'], py_from: ['احتساب الحضور من', 'Count attendance from'], py_to: ['إلى', 'To'], py_export: ['تصدير Excel', 'Export Excel'],
+    py_salary: ['الراتب', 'Salary'], py_day: ['قيمة اليوم', 'Day value'], py_hour: ['قيمة الساعة', 'Hour value'], py_min: ['قيمة الدقيقة', 'Minute value'], py_dim: ['أيام الشهر', 'Days in month'],
+    py_late: ['مدة التأخير', 'Late time'], py_late_min: ['دقائق التأخير', 'Late minutes'], py_late_cut: ['خصم التأخير', 'Lateness deduction'], py_abs: ['أيام الغياب', 'Absent days'], py_abs_cut: ['خصم الغياب', 'Absence deduction'],
+    py_unpaid: ['إجازة بدون راتب (يوم)', 'Unpaid leave (days)'], py_unpaid_cut: ['خصم الإجازة بدون راتب', 'Unpaid leave deduction'], py_cut: ['إجمالي الخصم', 'Total deductions'], py_net: ['صافي الراتب', 'Net salary'],
+    py_total: ['الإجمالي', 'Total'], py_salaries: ['إجمالي الرواتب', 'Total salaries'], py_other_cut: ['خصم الغياب والإجازة بدون راتب', 'Absence and unpaid leave'], py_add: ['أضف الراتب', 'Add salary'], py_edit: ['تعديل الراتب', 'Edit salary'], py_missing: ['{n} موظف بدون راتب مسجّل، ولا يدخل في الإجمالي.', '{n} employee(s) have no salary entered and are left out of the totals.'],
+    py_rule: ['قيمة اليوم = الراتب ÷ {d} يوماً، والساعة = اليوم ÷ 8، والدقيقة = الساعة ÷ 60. يُخصم التأخير بالدقيقة من بداية الدوام إذا تجاوز {g} دقيقة سماح، ويُخصم الغياب باليوم. الخروج المبكر والساعات الإضافية لا تغيّر الراتب.', 'Day = salary ÷ {d} days, hour = day ÷ 8, minute = hour ÷ 60. Lateness past the {g}-minute grace is deducted by the minute from the shift start, and absence by the day. Leaving early and overtime do not change the salary.'],
+    py_partial: ['الشهر لم ينتهِ بعد: الأرقام حتى {d}.', 'The month is not over: figures are up to {d}.'], py_days_word: ['يوم', 'day(s)'],
     sig_hr: ['مدير الموارد البشرية', 'HR Manager'], sig_gm: ['المدير العام', 'General Manager'],
     no_data: ['لا توجد بيانات', 'No data'], src_app: ['التطبيق', 'App'], src_hr: ['الموارد البشرية', 'HR'],
     // import
@@ -64,7 +72,7 @@
     return emps.map((e) => {
       const hired = (e.created_at || '').slice(0, 10);
       const off = offs.find((o) => o.id === e.office_id) || null;
-      const st = { e, workdays: 0, present: 0, late: 0, lateMin: 0, early: 0, earlyMin: 0, absent: 0, excused: 0, leave: 0, holiday: 0, open: 0, worked: 0, over: 0, rows: [] };
+      const st = { e, workdays: 0, present: 0, late: 0, lateMin: 0, early: 0, earlyMin: 0, absent: 0, excused: 0, leave: 0, unpaid: 0, holiday: 0, open: 0, worked: 0, over: 0, rows: [] };
       for (const d of days) {
         const r = att.get(e.id + '|' + d);
         const base = U.schedFor(e, off, { weekend_days: s.weekend }, d);
@@ -95,7 +103,7 @@
         } else if (hol && base) { row.status = 'holiday'; st.holiday++; }
         else if (weekend) row.status = 'off';
         else if (d < hired) row.status = '';
-        else if (lv) { row.status = 'leave'; st.leave++; st.workdays++; }
+        else if (lv) { row.status = 'leave'; st.leave++; st.workdays++; if (lv.kind === 'unpaid') st.unpaid++; }
         else if (excused) { row.status = 'excused'; st.excused++; st.workdays++; }
         else if (U.exemptOn(e, d)) row.status = '';   // no check-in needed: not a workday, not an absence
         else if (d === s.today && (e.attendance_mode === 'flexible' || nowMin < lastStartMin + Number(s.grace || 0))) row.status = 'not_yet';
@@ -110,15 +118,19 @@
 
   const modeWord = (e) => (e.attendance_mode === 'flexible' ? t('st_flexible') : e.attendance_mode === 'none' ? t('st_exempt') : '');
   let cur = null; // { from, to, preset, emp, data, stats }
+  let tab = 'att'; // 'att' = attendance report, 'pay' = payroll
+  const tabs = () => `<div class="seg" id="rTabs" style="margin-bottom:14px">${['att', 'pay'].map((k) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${esc(t('tab_' + k))}</button>`).join('')}</div>`;
+  const bindTabs = (v) => $$('#rTabs [data-tab]').forEach((b) => { b.onclick = () => { if (tab !== b.dataset.tab) { tab = b.dataset.tab; render(v); } }; });
   function render(v) {
+    if (tab === 'pay') return renderPay(v);
     if (!cur) { const p = presets().this; cur = { from: p[0], to: p[1], preset: 'this', emp: '', office: '' }; }
     const offs = S().list.offices || [];
     const emps = S().list.employees.slice().sort((a, b) => empName(a).localeCompare(empName(b), I.lang));
     const today = U.todayISO(tz());
     v.innerHTML = A.head('Reports', t('rp_title'), esc(t('rp_sub')),
-      `<button class="btn ghost sm" id="xPrint">${U.ICONS.printer}${esc(t('x_print'))}</button><button class="btn ghost sm" id="xPay">${U.ICONS.excel}${esc(t('x_payroll'))}</button>
+      `<button class="btn ghost sm" id="xPrint">${U.ICONS.printer}${esc(t('x_print'))}</button>
        <button class="btn gold sm" id="xRep">${U.ICONS.download}${esc(t('x_report'))}</button>`)
-      + `<section class="card" style="margin-bottom:14px"><div class="chips" style="margin-bottom:12px">${['this', 'last', '3m', 'year', 'custom'].map((p) => `<button class="chip ${cur.preset === p ? 'on' : ''}" data-p="${p}">${esc(t('p_' + p))}</button>`).join('')}</div>
+      + tabs() + `<section class="card" style="margin-bottom:14px"><div class="chips" style="margin-bottom:12px">${['this', 'last', '3m', 'year', 'custom'].map((p) => `<button class="chip ${cur.preset === p ? 'on' : ''}" data-p="${p}">${esc(t('p_' + p))}</button>`).join('')}</div>
         <div class="toolbar" style="margin:0"><label class="field" style="margin:0;min-width:150px"><span>${esc(t('rec_from'))}</span><input class="input num" type="date" id="pFrom" value="${cur.from}" max="${today}"></label>
         <label class="field" style="margin:0;min-width:150px"><span>${esc(t('rec_to'))}</span><input class="input num" type="date" id="pTo" value="${cur.to}" max="${today}"></label>
         <label class="field" style="margin:0;flex:1;min-width:200px"><span>${esc(t('rec_emp'))}</span><select class="input" id="pEmp"><option value="">${esc(t('all_emps'))}</option>
@@ -136,7 +148,7 @@
     $('#pEmp').onchange = () => { cur.emp = $('#pEmp').value; draw(); };
     const po = $('#pOff'); if (po) po.onchange = () => { cur.office = po.value; draw(); };
     $('#xRep').onclick = (ev) => exportReport(ev.currentTarget);
-    $('#xPay').onclick = (ev) => exportPayroll(ev.currentTarget);
+    bindTabs(v);
     $('#xPrint').onclick = () => printReport();
     load();
   }
@@ -144,7 +156,7 @@
     try {
       if (!cur.data) cur.data = await A.call('admin_report', { p_from: cur.from, p_to: cur.to });
     } catch (e) { $('#pBody').innerHTML = `<div class="card empty">${esc(U.errorText(e))}</div>`; return; }
-    if (S().view === 'reports') draw();
+    if (S().view === 'reports' && tab === 'att') draw();
   }
   function people() {
     return S().list.employees.filter((e) => (cur.emp ? e.id === cur.emp : e.active || cur.data.days.some((d) => d.employee_id === e.id)) && (!cur.office || e.office_id === cur.office));
@@ -192,16 +204,96 @@
       xdl(fname('x_report'), [summarySheet(cur.stats), dailySheet(cur.stats), punches]);
     } catch (e) { A.fail(e); } finally { U.busy(btn, false); }
   }
-  function exportPayroll(btn) {
-    if (!cur.stats) return;
-    const sh = { name: t('sh_payroll'), headers: ['h_code', 'h_name', 'h_id', 'col_office', 'h_dept', 'h_job', 'c_workdays', 'c_present', 'h_absent_days', 'h_leave_days', 'h_excused_days', 'h_late_h', 'h_early_h', 'h_hours_dec', 'h_over_h'].map(t),
-      rows: cur.stats.map((s) => [s.e.code, empName(s.e), s.e.national_id || '', offName(s.e.office_id), s.e.department || '', s.e.job_title || '', s.workdays, s.present, s.absent, s.leave, s.excused, dec(s.lateMin), dec(s.earlyMin), dec(s.worked), dec(s.over)]) };
-    xdl(fname('x_payroll'), [sh]);
-    U.busy(btn, false);
+  /* ── payroll: salary ÷ days in the month ÷ 8 hours ÷ 60 = the value of a minute ── */
+  const WORK_HOURS = 8;
+  let pay = null; // { month, from, to, data, stats }
+  const money = (x) => Number(x || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const minus = (x) => `<span dir="ltr">−${money(x)}</span>`;
+  const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+  const daysIn = (ym) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
+  const hasPay = (s) => s.e.salary != null && s.e.salary > 0;
+  function payOf(s) {
+    const salary = Number(s.e.salary || 0), day = salary / daysIn(pay.month), hour = day / WORK_HOURS, minute = hour / 60;
+    const late = r2(s.lateMin * minute), absent = r2(s.absent * day), unpaid = r2(s.unpaid * day);
+    const cut = Math.min(salary, r2(late + absent + unpaid));
+    return { salary, day, hour, minute, late, absent, unpaid, cut, net: r2(salary - cut) };
+  }
+  function setMonth(ym) {
+    const today = U.todayISO(tz()), end = `${ym}-${String(daysIn(ym)).padStart(2, '0')}`;
+    pay = { month: ym, from: `${ym}-01`, to: end > today ? today : end };
+  }
+  function renderPay(v) {
+    const today = U.todayISO(tz());
+    if (!pay) setMonth(today.slice(0, 7));
+    const end = `${pay.month}-${String(daysIn(pay.month)).padStart(2, '0')}`, max = end > today ? today : end;
+    v.innerHTML = A.head('Payroll', t('py_title'), esc(t('py_sub')), `<button class="btn gold sm" id="yX">${U.ICONS.download}${esc(t('py_export'))}</button>`) + tabs()
+      + `<section class="card" style="margin-bottom:14px"><div class="toolbar" style="margin:0"><label class="field" style="margin:0;min-width:160px"><span>${esc(t('py_month'))}</span><input class="input num" type="month" id="yM" value="${pay.month}" max="${today.slice(0, 7)}"></label>
+        <label class="field" style="margin:0;min-width:160px"><span>${esc(t('py_from'))}</span><input class="input num" type="date" id="yF" value="${pay.from}" min="${pay.month}-01" max="${max}"></label>
+        <label class="field" style="margin:0;min-width:160px"><span>${esc(t('py_to'))}</span><input class="input num" type="date" id="yT" value="${pay.to}" min="${pay.month}-01" max="${max}"></label></div>
+        <p class="muted small" style="margin:12px 0 0;line-height:1.8">${esc(t('py_rule', { d: daysIn(pay.month), g: settings().grace_minutes }))}</p></section>
+      <div id="yBody">${A.skeleton()}</div>`;
+    bindTabs(v);
+    $('#yM').onchange = (e) => { if (/^\d{4}-\d\d$/.test(e.target.value) && e.target.value <= today.slice(0, 7)) { setMonth(e.target.value); render(v); } };
+    const range = () => { const f = $('#yF').value, to = $('#yT').value; if (!f || !to || f > to || f < `${pay.month}-01` || to > max) return render(v); pay.from = f; pay.to = to; pay.data = null; render(v); };
+    $('#yF').onchange = range; $('#yT').onchange = range;
+    $('#yX').onclick = () => exportPayroll();
+    loadPay();
+  }
+  async function loadPay() {
+    const p = pay;
+    try { if (!p.data) p.data = await A.call('admin_report', { p_from: p.from, p_to: p.to }); }
+    catch (e) { const el = $('#yBody'); if (el) el.innerHTML = `<div class="card empty">${esc(U.errorText(e))}</div>`; return; }
+    if (S().view === 'reports' && tab === 'pay' && p === pay) drawPay();
+  }
+  function drawPay() {
+    const list = S().list.employees.filter((e) => e.active || pay.data.days.some((d) => d.employee_id === e.id));
+    const stats = pay.stats = compute(pay.data, list).sort((a, b) => empName(a.e).localeCompare(empName(b.e), I.lang));
+    const paid = stats.filter(hasPay).map(payOf), sum = (k) => paid.reduce((x, r) => x + r[k], 0), missing = stats.length - paid.length;
+    const tile = (k, v, cls) => `<div class="kpi ${cls}" style="cursor:default"><div class="k"><i></i>${esc(t(k))}</div><div class="v num" style="font-size:22px">${money(v)}</div></div>`;
+    const cut = (x) => `<td class="r num" style="${x ? 'color:var(--bad);font-weight:600' : ''}">${x ? minus(x) : '—'}</td>`;
+    $('#yBody').innerHTML = `${pay.to < `${pay.month}-${String(daysIn(pay.month)).padStart(2, '0')}` ? `<div class="note" style="margin-bottom:14px">${U.ICONS.info}<span>${esc(t('py_partial', { d: U.fmtDate(pay.to) }))}</span></div>` : ''}
+      ${missing ? `<div class="note warn" style="margin-bottom:14px">${U.ICONS.alert}<span>${esc(t('py_missing', { n: U.n(missing) }))}</span></div>` : ''}
+      <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${tile('py_salaries', sum('salary'), '')}${tile('py_late_cut', sum('late'), 'warn')}${tile('py_other_cut', sum('absent') + sum('unpaid'), 'bad')}${tile('py_net', sum('net'), 'ok')}</div>
+      <section class="card" style="margin-top:14px">${stats.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${esc(t('col_emp'))}</th>
+        ${['py_salary', 'py_hour', 'py_late', 'py_late_cut', 'py_abs', 'py_abs_cut', 'py_net'].map((k) => `<th class="r">${esc(t(k))}</th>`).join('')}</tr></thead>
+        <tbody>${stats.map((s) => { const r = payOf(s), ok = hasPay(s); return `<tr class="tap" data-pay="${s.e.id}"><td><div class="name">${A.avatar(s.e)}<div><b>${esc(empName(s.e))}</b><small>${esc([s.e.job_title, modeWord(s.e)].filter(Boolean).join(' · '))}</small></div></div></td>
+          ${ok ? `<td class="r num">${money(r.salary)}</td><td class="r num">${money(r.hour)}</td>` : `<td class="r"><span class="link-btn small">${esc(t('py_add'))}</span></td><td class="r num">—</td>`}
+          <td class="r num">${s.lateMin ? esc(hhmm(s.lateMin)) : '—'}</td>${ok ? cut(r.late) : '<td class="r num">—</td>'}<td class="r num">${s.absent + s.unpaid ? U.n(s.absent + s.unpaid) : '—'}</td>${ok ? cut(r.absent + r.unpaid) : '<td class="r num">—</td>'}
+          <td class="r num"><b>${ok ? money(r.net) : '—'}</b></td></tr>`; }).join('')}</tbody></table></div>` : `<div class="empty">${esc(t('no_data'))}</div>`}</section>`;
+    $$('#yBody [data-pay]').forEach((el) => { el.onclick = () => { const s = stats.find((x) => x.e.id === el.dataset.pay); if (hasPay(s)) paySheet(s); else A.employeeForm(s.e); }; });
+  }
+  // One employee's salary, worked out line by line.
+  function paySheet(s) {
+    const r = payOf(s), line = (k, how, v, cls) => `<div class="pay-line ${cls || ''}"><span><b>${esc(t(k))}</b>${how ? `<small class="num" dir="ltr">${esc(how)}</small>` : ''}</span><span class="num">${v}</span></div>`;
+    U.sheet(`<div class="sheet-head">${A.avatar(s.e)}<div style="flex:1;min-width:0"><span class="eyebrow">Payroll · ${esc(pay.month)}</span><h3 style="margin-top:4px">${esc(empName(s.e))}</h3><div class="muted small">${esc(U.fmtDate(pay.from))} – ${esc(U.fmtDate(pay.to))}</div></div>
+      <button class="icon-btn x" data-close>${U.ICONS.x}</button></div><div class="pay-lines">
+      ${line('py_salary', '', money(r.salary))}${line('py_day', `${money(r.salary)} ÷ ${daysIn(pay.month)}`, money(r.day))}${line('py_hour', `${money(r.day)} ÷ ${WORK_HOURS}`, money(r.hour))}${line('py_min', `${money(r.hour)} ÷ 60`, r.minute.toFixed(3))}
+      ${line('py_late_cut', `${s.lateMin} min × ${r.minute.toFixed(3)}`, r.late ? minus(r.late) : money(0), r.late ? 'cut' : '')}${line('py_abs_cut', `${s.absent} × ${money(r.day)}`, r.absent ? minus(r.absent) : money(0), r.absent ? 'cut' : '')}
+      ${s.unpaid ? line('py_unpaid_cut', `${s.unpaid} × ${money(r.day)}`, minus(r.unpaid), 'cut') : ''}${line('py_net', '', money(r.net), 'net')}</div>
+      <div class="grid-2" style="margin-top:16px"><button class="btn ghost" id="yHist">${U.ICONS.calendar}${esc(t('hist_title'))}</button><button class="btn ghost" id="yEdit">${U.ICONS.edit}${esc(t('py_edit'))}</button></div>`, (el, close) => {
+      $('#yHist', el).onclick = () => { close(); historySheet(s.e, pay.from, pay.to); };
+      $('#yEdit', el).onclick = () => { close(); A.employeeForm(s.e); };
+    });
+  }
+  function exportPayroll() {
+    if (!pay || !pay.stats) return;
+    const H = ['h_code', 'h_name', 'h_id', 'h_job', 'py_salary', 'py_dim', 'py_day', 'py_hour', 'c_workdays', 'c_present', 'py_late_min', 'py_late_cut', 'py_abs', 'py_abs_cut', 'py_unpaid', 'py_unpaid_cut', 'py_cut', 'py_net', 'h_leave_days', 'h_excused_days', 'h_early_h', 'h_hours_dec', 'h_over_h'];
+    const m = (f, v) => ({ f, v, money: true });
+    const rows = pay.stats.map((s, i) => {
+      const n = i + 2, ok = hasPay(s), r = payOf(s), c = (f, v) => (ok ? m(f, v) : '');
+      return [s.e.code, empName(s.e), s.e.national_id || '', s.e.job_title || '', ok ? { v: r.salary, money: true } : '', daysIn(pay.month), c(`E${n}/F${n}`, r.day), c(`G${n}/${WORK_HOURS}`, r.hour), s.workdays, s.present,
+        s.lateMin, c(`ROUND(K${n}*H${n}/60,2)`, r.late), s.absent, c(`ROUND(M${n}*G${n},2)`, r.absent), s.unpaid, c(`ROUND(O${n}*G${n},2)`, r.unpaid), c(`MIN(E${n},L${n}+N${n}+P${n})`, r.cut), c(`ROUND(E${n}-Q${n},2)`, r.net),
+        s.leave, s.excused, dec(s.earlyMin), dec(s.worked), dec(s.over)];
+    });
+    if (rows.length) {
+      const last = rows.length + 1, paid = pay.stats.filter(hasPay).map(payOf), tot = (col, k) => m(`SUM(${col}2:${col}${last})`, r2(paid.reduce((x, r) => x + r[k], 0)));
+      rows.push(['', t('py_total'), '', '', tot('E', 'salary'), '', '', '', '', '', '', tot('L', 'late'), '', tot('N', 'absent'), '', tot('P', 'unpaid'), tot('Q', 'cut'), tot('R', 'net'), '', '', '', '', '']);
+    }
+    xdl(`${t('company')} - ${t('x_payroll')} ${pay.month}.xlsx`.replace(/[\\/:*?"<>|]/g, '-'), [{ name: t('sh_payroll'), headers: H.map(t), rows }]);
   }
   function exportEmployees() {
     const list = S().list.employees;
-    xdl(`${t('company')} - ${t('emp_title')}.xlsx`, [{ name: t('emp_title'), headers: TPL.map((c) => c[1]), rows: list.map((e) => [e.name, e.name_en || '', e.national_id || '', e.phone || '', e.email || '', e.job_title || '', e.department || '', e.code, offName(e.office_id), e.shift_start, e.shift_end, e.pin || '', e.active ? 1 : 0]) }]);
+    xdl(`${t('company')} - ${t('emp_title')}.xlsx`, [{ name: t('emp_title'), headers: TPL.filter((c) => c[0] !== 'salary').map((c) => c[1]), rows: list.map((e) => [e.name, e.name_en || '', e.national_id || '', e.phone || '', e.email || '', e.job_title || '', e.department || '', e.code, offName(e.office_id), e.shift_start, e.shift_end, e.pin || '', e.active ? 1 : 0]) }]);
   }
 
   /* ── print ── */
@@ -263,13 +355,14 @@
   const TPL = [['name', 'الاسم (عربي) / Name (Arabic)', /اسم|name/i], ['name_en', 'الاسم (إنجليزي) / Name (English)', /انجليزي|إنجليزي|english|name_en/i],
     ['national_id', 'رقم الهوية / National ID', /هوي|اقام|إقام|national|iqama|\bid\b/i], ['phone', 'الجوال / Mobile', /جوال|هاتف|mobile|phone/i], ['email', 'البريد / Email', /بريد|ايميل|إيميل|email/i],
     ['job_title', 'المسمى / Job title', /مسمى|وظيف(?!ي)|job|title/i], ['department', 'القسم / Department', /قسم|ادار|إدار|depart/i], ['code', 'الرقم الوظيفي / Emp. no.', /رقم وظيفي|الرقم الوظيفي|code|emp/i], ['office', 'المكتب / Office', /مكتب|فرع|office|branch/i],
-    ['shift_start', 'بداية الدوام / Shift start', /بداي|start/i], ['shift_end', 'نهاية الدوام / Shift end', /نهاي|end/i], ['pin', 'الرمز السري / PIN', /رمز|pin/i], ['active', 'نشط / Active', /نشط|active/i]];
+    ['shift_start', 'بداية الدوام / Shift start', /بداي|start/i], ['shift_end', 'نهاية الدوام / Shift end', /نهاي|end/i], ['pin', 'الرمز السري / PIN', /رمز|pin/i], ['active', 'نشط / Active', /نشط|active/i],
+    ['salary', 'الراتب الشهري / Monthly salary', /راتب|أجر|salary|wage/i]];
   function mapColumns(header) {
     const used = new Set(), map = {};
     const norm = header.map((h) => String(h || '').trim());
     // exact template headers first, then keyword matches (name_en before name, etc.)
     TPL.forEach(([k, label]) => { const i = norm.indexOf(label); if (i >= 0) { map[k] = i; used.add(i); } });
-    ['name_en', 'national_id', 'phone', 'email', 'code', 'office', 'shift_start', 'shift_end', 'pin', 'job_title', 'department', 'active', 'name'].forEach((k) => {
+    ['salary', 'name_en', 'national_id', 'phone', 'email', 'code', 'office', 'shift_start', 'shift_end', 'pin', 'job_title', 'department', 'active', 'name'].forEach((k) => {
       if (map[k] != null) return;
       const re = TPL.find((x) => x[0] === k)[2];
       const i = norm.findIndex((h, j) => !used.has(j) && re.test(h));

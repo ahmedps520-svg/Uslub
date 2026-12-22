@@ -196,6 +196,12 @@ await test('flexible hours and no-check-in employees are reported fairly', async
   // No., Name, Office, Workdays, Present, Late, Late time, Left early, Absent, Excused, No check-out, Hours, Overtime, Rate %
   assert.deepEqual((await cells('Flexi Person')).slice(3), ['1', '1', '0', '0:00', '0', '0', '0', '0', '3:00', '0:00', '100']);
   assert.deepEqual((await cells('Records Only')).slice(3, 9), ['0', '0', '0', '0:00', '0', '0']);
+  q("UPDATE employees SET salary = 98765 WHERE id = 'em01'");                              // salaries never reach the connector
+  const raw = await attApi({ action: 'admin_list', p_token: 'svc_test_key_1234567890' });
+  assert.equal(raw.status, 200); assert.ok(raw.json.employees.length > 0);
+  assert.ok(!/salary|98765/.test(JSON.stringify(raw)));
+  await attApi({ action: 'admin_save_employee', p_token: 'svc_test_key_1234567890', p: { id: 'em01', salary: 1 } });
+  assert.equal(attEnv.DB.sql.prepare("SELECT salary FROM employees WHERE id = 'em01'").get().salary, 98765);
   const d = await tool('attendance_today', { date: workday });
   assert.match(d.text, /No check-in needed: 1/);
   const l = await tool('attendance_employees', { search: 'Flexi' });

@@ -81,6 +81,7 @@
     'e.bad_phone': ['رقم الجوال غير صحيح', 'Invalid mobile number'],
     'e.duplicate_phone': ['رقم الجوال مسجّل لموظف آخر', 'This mobile number belongs to another employee'],
     'e.duplicate_code': ['الرقم الوظيفي مستخدم', 'This employee number is already used'],
+    'e.bad_salary': ['الراتب غير صحيح', 'Invalid salary'],
     'e.bad_pin': ['الرمز السري من 4 إلى 8 أرقام', 'The PIN must be 4 to 8 digits'],
     'e.bad_email': ['صيغة البريد الإلكتروني غير صحيحة', 'Invalid email address'],
     'e.weak_password': ['كلمة المرور 8 أحرف على الأقل', 'The password must be at least 8 characters'],

@@ -76,6 +76,7 @@
     map_std: ['خريطة', 'Map'], map_sat: ['قمر صناعي', 'Satellite'], f_office: ['المكتب', 'Office'], any_office: ['أي مكتب', 'Any office'],
     f_anywhere: ['يُسمح له بتسجيل الحضور من أي مكان', 'May check in from anywhere'],
     f_anywhere_hint: ['للزيارات الميدانية أو حساب مراجعة App Store. يُسجَّل الموقع والمسافة كالمعتاد.', 'For field visits or the App Store review account. Location and distance are still recorded.'],
+    f_salary: ['الراتب الشهري (ريال)', 'Monthly salary (SAR)'], f_salary_hint: ['لحساب الرواتب فقط، ولا يظهر للموظف في التطبيق.', 'For payroll only. Employees never see it in the app.'],
     f_mode: ['نظام الحضور', 'Attendance'],
     fm_normal: ['دوام محدد', 'Set hours'], fm_normal_d: ['يُحتسب التأخير من بداية الدوام.', 'Lateness counts from the start of the shift.'],
     fm_flexible: ['ساعات مرنة', 'Flexible hours'], fm_flexible_d: ['يسجّل حضوره في أي وقت، ولا يُحتسب عليه تأخير أو خروج مبكر. يوم العمل بدون أي تسجيل يُحتسب غياباً.', 'Checks in at any time and is never late or leaving early. A working day with no check-in still counts as absent.'],
@@ -481,6 +482,7 @@
         <label class="field"><span>${esc(t('f_dept'))}</span><input class="input" id="fDept" list="deptList" value="${esc(e.department || '')}"><datalist id="deptList">${depts.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></label></div>
       <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('f_email'))}</span><input class="input ltr" id="fEmail" type="email" value="${esc(e.email || '')}"></label>
         <label class="field"><span>${esc(t('f_code'))}</span><input class="input ltr num" id="fCode" value="${esc(e.code || '')}" placeholder="${esc(t('f_code_auto'))}"></label></div>
+      <label class="field"><span>${esc(t('f_salary'))}</span><input class="input ltr num" id="fSalary" inputmode="decimal" autocomplete="off" value="${e.salary == null ? '' : esc(e.salary)}"><small class="field-hint">${esc(t('f_salary_hint'))}</small></label>
       <div class="field" role="radiogroup" aria-label="${esc(t('f_mode'))}"><span>${esc(t('f_mode'))}</span><div class="modes">${['normal', 'flexible', 'none'].map((m) => `<label class="mode"><input type="radio" name="fMode" value="${m}" ${(e.attendance_mode || 'normal') === m ? 'checked' : ''}>
         <span><b>${esc(t('fm_' + m))}</b><small>${esc(t('fm_' + m + '_d'))}</small></span></label>`).join('')}</div></div>
       <label class="field"><span>${esc(t('f_office'))}</span><select class="input" id="fOffice"><option value="">${esc(t('any_office'))}</option>
@@ -513,7 +515,7 @@
         const b = ev.currentTarget;
         const p = { name: $('#fName', el).value.trim(), name_en: $('#fNameEn', el).value.trim(), national_id: U.toDigits($('#fNid', el).value), phone: $('#fPhone', el).value.trim(),
           job_title: $('#fJob', el).value.trim(), department: $('#fDept', el).value.trim(), email: $('#fEmail', el).value.trim(), shift_start: $('#fStart', el).value, shift_end: $('#fEnd', el).value,
-          active: $('#fActive', el).checked, geofence_exempt: $('#fAnywhere', el).checked, office_id: $('#fOffice', el).value || null, custom_hours: $('#fCustom', el).checked, attendance_mode: $('[name=fMode]:checked', el).value };
+          active: $('#fActive', el).checked, geofence_exempt: $('#fAnywhere', el).checked, office_id: $('#fOffice', el).value || null, custom_hours: $('#fCustom', el).checked, attendance_mode: $('[name=fMode]:checked', el).value, salary: $('#fSalary', el).value.trim() };
         if ($('#fCode', el).value.trim()) p.code = $('#fCode', el).value.trim();
         const pin = U.toDigits($('#fPin', el).value);
         if (isNew || pin !== String(e.pin || '')) p.pin = pin;

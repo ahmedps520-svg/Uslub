@@ -244,3 +244,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .mode input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--gold); flex: none; }
 .mode b { display: block; font-size: 14.5px; font-weight: 600; }
 .mode small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+
+/* payroll: one salary worked out line by line */
+.pay-line { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line-2); font-size: 14.5px; }
+.pay-line b { font-weight: 500; display: block; }
+.pay-line small { color: var(--muted); font-size: 12.5px; }
+.pay-line.cut > .num { color: var(--bad); font-weight: 600; }
+.pay-line.net { border-bottom: 0; font-size: 17px; }
+.pay-line.net b, .pay-line.net > .num { font-weight: 700; }

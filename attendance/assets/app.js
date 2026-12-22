@@ -435,6 +435,7 @@
   const isOff = (date) => { const w = state.me.week; return w ? !w[U.weekdayOf(date)] : (state.me.weekend_days || []).includes(U.weekdayOf(date)); };
   // HR marked this employee as 'no check-in needed' (a check-in already open can still be closed).
   const noPunch = () => state.me.employee.attendance_mode === 'none' && !(state.me.today && state.me.today.check_in);
+  const countFrom = () => state.me.count_from || (state.me.employee.created_at || '').slice(0, 10); // earlier days are never absent
   const punchState = () => (state.me.today && state.me.today.last_in ? 'out' : 'in');
   const workedMs = (td, n) => (td ? Number(td.worked_minutes || 0) * 60000 + (td.last_in ? Math.max(0, n - new Date(td.last_in)) : 0) : 0);
   const holidayOn = (date, list) => (list || state.me.holidays || []).find((h) => h.date_from <= date && h.date_to >= date) || null;
@@ -447,7 +448,7 @@
     if ((me.excuses || []).some((x) => x.status === 'approved' && x.date_from <= date && x.date_to >= date)) return 'excused';
     if (isOff(date)) return 'off';
     if (date >= me.today_date || U.exemptOn(me.employee, date)) return '';
-    return date >= (me.employee.created_at || '').slice(0, 10) ? 'absent' : '';
+    return date >= countFrom() ? 'absent' : '';
   }
 
   function homeView() {
@@ -714,7 +715,7 @@
     for (let k = 1; k <= r.days; k++) {
       const date = `${state.month}-${String(k).padStart(2, '0')}`;
       const rec = by[date];
-      let cls = date > me.today_date ? 'future' : rec && rec.check_in ? (rec.status === 'late' ? 'late' : 'present') : holidayOn(date, md.holidays || []) ? 'holiday' : leaveOn(date, md.leaves || []) ? 'leave' : excusedOn(date) ? 'excused' : isOff(date) ? 'off' : U.exemptOn(me.employee, date) ? '' : date < me.today_date && date >= (me.employee.created_at || '').slice(0, 10) ? 'absent' : '';
+      let cls = date > me.today_date ? 'future' : rec && rec.check_in ? (rec.status === 'late' ? 'late' : 'present') : holidayOn(date, md.holidays || []) ? 'holiday' : leaveOn(date, md.leaves || []) ? 'leave' : excusedOn(date) ? 'excused' : isOff(date) ? 'off' : U.exemptOn(me.employee, date) ? '' : date < me.today_date && date >= countFrom() ? 'absent' : '';
       if (cls === 'excused' || cls === 'leave') excused++;
       cells += `<button class="c ${cls} ${rec ? 'has' : ''} ${date === me.today_date ? 'today' : ''} num" data-date="${date}">${k}${rec && rec.edited ? '<i></i>' : ''}</button>`;
     }

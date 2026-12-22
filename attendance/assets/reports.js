@@ -20,6 +20,15 @@
     h_absent_days: ['أيام الغياب بدون عذر', 'Unexcused absent days'], h_excused_days: ['أيام الغياب بعذر', 'Excused days'], h_rate: ['نسبة الحضور %', 'Attendance %'],
     hist_title: ['سجل الحضور', 'Attendance history'], hist_export: ['تصدير Excel', 'Export Excel'],
     print_title: ['تقرير الحضور والانصراف', 'Attendance report'], print_period: ['الفترة', 'Period'], print_by: ['أُعدّ بتاريخ', 'Prepared on'],
+    rs_title: ['البدء من جديد', 'Start fresh'], rs_btn: ['تصفير السجلات', 'Reset records'],
+    rs_desc: ['يحذف كل سجلات الحضور والتأخير والغياب والصور، ويبدأ الاحتساب من تاريخ تختاره. بيانات الموظفين تبقى كما هي.', 'Deletes every attendance, lateness and absence record with its photos, and starts counting from a date you choose. Employee details stay as they are.'],
+    rs_since: ['يُحتسب الحضور منذ {d}', 'Attendance is counted since {d}'],
+    rs_del: ['سيُحذف نهائياً', 'Deleted for good'], rs_del_l: ['الحضور والانصراف، التأخير، الغياب، صور السيلفي، والمحاولات المرفوضة', 'Check-ins and check-outs, lateness, absence, selfies and refused attempts'],
+    rs_keep: ['سيبقى كما هو', 'Kept'], rs_keep_l: ['الموظفون (الاسم، الهوية، الرمز السري، الراتب، المكتب)، المكاتب، الإجازات الرسمية، والإعدادات', 'Employees (name, ID, PIN, salary, office), offices, official holidays and settings'],
+    rs_from: ['ابدأ الاحتساب من', 'Start counting from'], rs_from_h: ['لا يُحتسب أي تأخير أو غياب قبل هذا اليوم. اختر أول يوم سيستخدم فيه الموظفون التطبيق.', 'Nothing before this day counts as late or absent. Pick the first day staff will use the app.'],
+    rs_leaves: ['حذف طلبات الإجازة والأعذار الطبية أيضاً', 'Also delete leave requests and sick notes'], rs_backup: ['تنزيل نسخة احتياطية أولاً (Excel)', 'Download a backup first (Excel)'],
+    rs_go: ['حذف السجلات والبدء من جديد', 'Delete records and start fresh'], rs_done: ['تم التصفير. يبدأ الاحتساب من {d}', 'Done. Counting starts from {d}'], rs_pw: ['كلمة مرور لوحة الموارد البشرية', 'HR dashboard password'],
+    rs_warn: ['لا يمكن التراجع عن هذه الخطوة. حضور اليوم سيُحذف أيضاً.', 'This cannot be undone. Today’s check-ins are deleted too.'],
     tab_att: ['الحضور', 'Attendance'], tab_pay: ['الرواتب', 'Payroll'], py_title: ['الرواتب', 'Payroll'], py_sub: ['الراتب بعد خصم التأخير والغياب', 'Salaries after lateness and absence'],
     py_month: ['الشهر', 'Month'], py_from: ['احتساب الحضور من', 'Count attendance from'], py_to: ['إلى', 'To'], py_export: ['تصدير Excel', 'Export Excel'],
     py_salary: ['الراتب', 'Salary'], py_day: ['قيمة اليوم', 'Day value'], py_hour: ['قيمة الساعة', 'Hour value'], py_min: ['قيمة الدقيقة', 'Minute value'], py_dim: ['أيام الشهر', 'Days in month'],
@@ -66,7 +75,8 @@
     const att = new Map(data.days.map((d) => [d.employee_id + '|' + d.work_date, d]));
     const exc = data.excuses || [];
     const days = [];
-    for (let d = data.from; d <= data.to && d <= s.today; d = U.addDays(d, 1)) days.push(d);
+    // nothing before the "start fresh" date counts
+    for (let d = [data.from, data.start_date || ''].sort()[1]; d <= data.to && d <= s.today; d = U.addDays(d, 1)) days.push(d);
     const offs = data.offices || [];
     const hols = data.holidays || [], leaves = data.leaves || [];
     return emps.map((e) => {
@@ -120,7 +130,7 @@
   let cur = null; // { from, to, preset, emp, data, stats }
   let tab = 'att'; // 'att' = attendance report, 'pay' = payroll
   const tabs = () => `<div class="seg" id="rTabs" style="margin-bottom:14px">${['att', 'pay'].map((k) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${esc(t('tab_' + k))}</button>`).join('')}</div>`;
-  const bindTabs = (v) => $$('#rTabs [data-tab]').forEach((b) => { b.onclick = () => { if (tab !== b.dataset.tab) { tab = b.dataset.tab; render(v); } }; });
+  const bindTabs = (v) => $$('#rTabs [data-tab]').forEach((b) => { b.onclick = () => { if (tab !== b.dataset.tab) { tab = b.dataset.tab; render(v); } }; $('#rsOpen').onclick = resetSheet; });
   function render(v) {
     if (tab === 'pay') return renderPay(v);
     if (!cur) { const p = presets().this; cur = { from: p[0], to: p[1], preset: 'this', emp: '', office: '' }; }
@@ -137,7 +147,7 @@
         ${emps.map((e) => `<option value="${e.id}" ${cur.emp === e.id ? 'selected' : ''}>${esc(empName(e))}</option>`).join('')}</select></label>
         ${offs.length > 1 ? `<label class="field" style="margin:0;min-width:170px"><span>${esc(t('col_office'))}</span><select class="input" id="pOff"><option value="">${esc(t('all_offices'))}</option>
           ${offs.map((o) => `<option value="${o.id}" ${cur.office === o.id ? 'selected' : ''}>${esc(U.officeName(o))}</option>`).join('')}</select></label>` : ''}</div></section>
-      <div id="pBody">${A.skeleton()}</div>`;
+      <div id="pBody">${A.skeleton()}</div>${resetCard()}`;
     $$('.chip[data-p]').forEach((b) => { b.onclick = () => {
       cur.preset = b.dataset.p;
       if (cur.preset !== 'custom') { const p = presets()[cur.preset]; cur.from = p[0]; cur.to = p[1]; }
@@ -204,6 +214,50 @@
       xdl(fname('x_report'), [summarySheet(cur.stats), dailySheet(cur.stats), punches]);
     } catch (e) { A.fail(e); } finally { U.busy(btn, false); }
   }
+  /* ── start fresh: delete the attendance records, keep the employees ── */
+  function resetCard() {
+    const since = settings().start_date;
+    return `<section class="card reset-card"><div style="flex:1;min-width:220px"><h3 style="font-size:16px">${esc(t('rs_title'))}</h3><p class="muted small" style="margin-top:4px">${esc(t('rs_desc'))}</p>
+      ${since ? `<p class="small" style="margin-top:6px;color:var(--gold-ink)">${esc(t('rs_since', { d: U.fmtDate(since, { year: 'numeric' }) }))}</p>` : ''}</div><button class="btn danger-ghost" id="rsOpen">${U.ICONS.trash}${esc(t('rs_btn'))}</button></section>`;
+  }
+  async function backup(btn) {
+    U.busy(btn, true);
+    try {
+      const today = U.todayISO(tz()), full = await A.call('admin_report', { p_from: U.addDays(today, -399), p_to: today, p_punches: true });
+      const list = S().list.employees, emps = new Map(list.map((e) => [e.id, e])), stats = compute(full, list);
+      const punches = { name: t('sh_punches'), headers: ['h_code', 'h_name', 'h_date', 'h_type', 'h_time', 'col_office', 'h_dist', 'h_source'].map(t),
+        rows: (full.punches || []).map((p) => { const e = emps.get(p.employee_id) || {}; return [e.code || '', empName(e), p.work_date, t(p.type === 'in' ? 'in_word' : 'out_word'), clock(p.at), offName(p.office_id), p.distance == null ? '' : p.distance, t(p.source === 'hr' ? 'src_hr' : 'src_app')]; }) };
+      xdl(`${t('company')} - backup ${today}.xlsx`, [summarySheet(stats), dailySheet(stats), punches]);
+    } catch (e) { A.fail(e); } finally { U.busy(btn, false); }
+  }
+  function resetSheet() {
+    const today = U.todayISO(tz());
+    // once the workday has begun, start tomorrow: otherwise everyone would be absent today straight away
+    const first = Math.min(...[settings().default_start].concat(...(S().list.offices || []).map((o) => Object.values(o.schedule || {}).map((x) => x[0]))).filter(Boolean).map(U.hmToMin));
+    const start = U.localMinutes(new Date().toISOString(), tz()) < first ? today : U.addDays(today, 1);
+    U.sheet(`<div class="sheet-head"><div style="flex:1"><span class="eyebrow">Reset</span><h3 style="margin-top:4px">${esc(t('rs_title'))}</h3></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      <div class="rs-lists"><div class="del"><b>${esc(t('rs_del'))}</b><p>${esc(t('rs_del_l'))}</p></div><div class="keep"><b>${esc(t('rs_keep'))}</b><p>${esc(t('rs_keep_l'))}</p></div></div>
+      <button class="btn ghost block" id="rsBackup" style="margin-bottom:16px">${U.ICONS.download}${esc(t('rs_backup'))}</button>
+      <label class="field"><span>${esc(t('rs_from'))}</span><input class="input num" type="date" id="rsFrom" value="${start}" min="${today}" max="${U.addDays(today, 60)}"><small class="field-hint">${esc(t('rs_from_h'))}</small></label>
+      <label class="check" style="margin-bottom:16px"><input type="checkbox" id="rsLeaves">${esc(t('rs_leaves'))}</label>
+      <label class="field"><span>${esc(t('rs_pw'))}</span><input class="input ltr" type="password" id="rsPw" autocomplete="off"></label>
+      <div class="note warn" style="margin-bottom:14px">${U.ICONS.alert}<span>${esc(t('rs_warn'))}</span></div>
+      <button class="btn danger block" id="rsGo">${U.ICONS.trash}${esc(t('rs_go'))}</button>`, (el, close) => {
+      $('#rsBackup', el).onclick = (ev) => backup(ev.currentTarget);
+      $('#rsGo', el).onclick = async (ev) => {
+        const b = ev.currentTarget, pw = $('#rsPw', el).value;
+        if (!pw) { $('#rsPw', el).focus(); return; }
+        U.busy(b, true);
+        try {
+          const r = await A.call('admin_reset_records', { p_password: pw, p_from: $('#rsFrom', el).value, p_leaves: $('#rsLeaves', el).checked });
+          for (let left = r.files_left, i = 0; left > 0 && i < 20; i++) { const n = (await A.call('admin_purge_files')).files_left; if (n >= left) break; left = n; }
+          S().ov = null; cur = null; pay = null; await A.ensureList(true);
+          close(); U.toast(t('rs_done', { d: U.fmtDate(r.start_date) }), 'ok'); A.render();
+        } catch (e) { U.busy(b, false); A.fail(e); }
+      };
+    });
+  }
+
   /* ── payroll: salary ÷ days in the month ÷ 8 hours ÷ 60 = the value of a minute ── */
   const WORK_HOURS = 8;
   let pay = null; // { month, from, to, data, stats }
@@ -220,7 +274,8 @@
   }
   function setMonth(ym) {
     const today = U.todayISO(tz()), end = `${ym}-${String(daysIn(ym)).padStart(2, '0')}`;
-    pay = { month: ym, from: `${ym}-01`, to: end > today ? today : end };
+    const to = end > today ? today : end, start = settings().start_date || '';
+    pay = { month: ym, from: start > `${ym}-01` && start <= to ? start : `${ym}-01`, to };
   }
   function renderPay(v) {
     const today = U.todayISO(tz());
@@ -231,7 +286,7 @@
         <label class="field" style="margin:0;min-width:160px"><span>${esc(t('py_from'))}</span><input class="input num" type="date" id="yF" value="${pay.from}" min="${pay.month}-01" max="${max}"></label>
         <label class="field" style="margin:0;min-width:160px"><span>${esc(t('py_to'))}</span><input class="input num" type="date" id="yT" value="${pay.to}" min="${pay.month}-01" max="${max}"></label></div>
         <p class="muted small" style="margin:12px 0 0;line-height:1.8">${esc(t('py_rule', { d: daysIn(pay.month), g: settings().grace_minutes }))}</p></section>
-      <div id="yBody">${A.skeleton()}</div>`;
+      <div id="yBody">${A.skeleton()}</div>${resetCard()}`;
     bindTabs(v);
     $('#yM').onchange = (e) => { if (/^\d{4}-\d\d$/.test(e.target.value) && e.target.value <= today.slice(0, 7)) { setMonth(e.target.value); render(v); } };
     const range = () => { const f = $('#yF').value, to = $('#yT').value; if (!f || !to || f > to || f < `${pay.month}-01` || to > max) return render(v); pay.from = f; pay.to = to; pay.data = null; render(v); };

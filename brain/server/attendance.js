@@ -53,7 +53,7 @@ function schedFor(e, office, weekendDays, date) {
 /* ── labels (Excel files and lists) ── */
 const L = {
   ar: {
-    company: 'أسلوب العمران', present: 'في الوقت', late: 'متأخر', absent: 'غائب', excused: 'بعذر', off: 'إجازة أسبوعية', in: 'في المكتب', left: 'انصرف', not_yet: 'لم يبدأ دوامه', exempt: 'بدون تسجيل', open: 'لم يسجل انصراف',
+    company: 'أسلوب العمران', present: 'في الوقت', late: 'متأخر', absent: 'غائب', excused: 'بعذر', off: 'إجازة أسبوعية', in: 'في المكتب', left: 'انصرف', not_yet: 'لم يبدأ دوامه', exempt: 'بدون تسجيل', before: 'لم يبدأ الاحتساب', open: 'لم يسجل انصراف',
     edited: 'معدّل من الموارد البشرية', pending: 'قيد المراجعة', approved: 'معتمد', rejected: 'مرفوض', sick: 'إجازة مرضية', other: 'عذر آخر', yes: 'نعم', no: 'لا', app: 'التطبيق', hr: 'الموارد البشرية',
     in_word: 'حضور', out_word: 'انصراف',
     h_code: 'الرقم الوظيفي', h_name: 'الاسم', h_name_en: 'الاسم (إنجليزي)', h_id: 'رقم الهوية', h_phone: 'الجوال', h_email: 'البريد', h_job: 'المسمى', h_dept: 'القسم', h_office: 'المكتب',
@@ -66,7 +66,7 @@ const L = {
     f_report: 'تقرير الحضور', f_payroll: 'ملف الرواتب', f_daily: 'سجل الحضور', f_employees: 'الموظفون', f_today: 'حضور', f_excuses: 'الأعذار', open_pdf: 'فتح',
   },
   en: {
-    company: 'Uslub Al-Umran', present: 'On time', late: 'Late', absent: 'Absent', excused: 'Excused', off: 'Weekend', in: 'In office', left: 'Left', not_yet: 'Not started', exempt: 'No check-in needed', open: 'No check-out',
+    company: 'Uslub Al-Umran', present: 'On time', late: 'Late', absent: 'Absent', excused: 'Excused', off: 'Weekend', in: 'In office', left: 'Left', not_yet: 'Not started', exempt: 'No check-in needed', before: 'Not counted yet', open: 'No check-out',
     edited: 'Corrected by HR', pending: 'Under review', approved: 'Approved', rejected: 'Rejected', sick: 'Sick leave', other: 'Other excuse', yes: 'Yes', no: 'No', app: 'App', hr: 'HR',
     in_word: 'Check-in', out_word: 'Check-out',
     h_code: 'Emp. no.', h_name: 'Name', h_name_en: 'Name (English)', h_id: 'ID number', h_phone: 'Mobile', h_email: 'Email', h_job: 'Job title', h_dept: 'Department', h_office: 'Office',
@@ -176,7 +176,7 @@ export function makeAttendance(H) {
     const att = new Map((rep.days || []).map((d) => [d.employee_id + '|' + d.work_date, d]));
     const exc = rep.excuses || [];
     const days = [];
-    for (let d = rep.from; d <= rep.to && d <= today; d = addDays(d, 1)) days.push(d);
+    for (let d = [rep.from, rep.start_date || ''].sort()[1]; d <= rep.to && d <= today; d = addDays(d, 1)) days.push(d); // nothing before "start fresh" counts
     return emps.map((e) => {
       const hired = (e.created_at || '').slice(0, 10);
       const off = offs.find((o) => o.id === e.office_id) || null;
@@ -258,7 +258,7 @@ export function makeAttendance(H) {
     return { name: T.sh_employees, rtl: lang !== 'en', headers: [T.h_code, T.h_name, T.h_name_en, T.h_id, T.h_phone, T.h_email, T.h_job, T.h_dept, T.h_office, T.h_start, T.h_end, T.h_active],
       rows: emps.map((e) => [e.code, e.name, e.name_en || '', e.national_id || '', e.phone || '', e.email || '', e.job_title || '', e.department || '', officeName(offs, e.office_id, lang), e.shift_start, e.shift_end, e.active ? T.yes : T.no]) };
   }
-  const STATE_ORDER = ['absent', 'not_yet', 'in', 'left', 'excused', 'off', 'exempt'];
+  const STATE_ORDER = ['absent', 'not_yet', 'in', 'left', 'excused', 'off', 'before', 'exempt'];
   const hoursOf = (e) => (e.attendance_mode === 'flexible' ? 'flexible (any time)' : e.attendance_mode === 'none' ? 'no check-in needed' : `${e.shift_start}–${e.shift_end}`);
 
   /* ── tools ── */

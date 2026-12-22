@@ -474,6 +474,14 @@ async function employeeRow(db, p, cur, all, s, offs) {
   return row;
 }
 
+// Deletes a batch of files left over from a reset; whatever fails (daily storage limit) stays listed for the next try.
+async function purgeTrash(db) {
+  const rows = await db.all('SELECT path FROM file_trash LIMIT 200');
+  const gone = (await Promise.all(rows.map((r) => blobs(db.env).del([r.path]).then(() => r.path, () => null)))).filter(Boolean);
+  for (let i = 0; i < gone.length; i += 50) { const part = gone.slice(i, i + 50); await db.run(`DELETE FROM file_trash WHERE path IN (${part.map(() => '?').join(',')})`, ...part); }
+  return Number((await db.first('SELECT COUNT(*) AS n FROM file_trash')).n);
+}
+
 /* ───────── actions ───────── */
 const actions = {
   /* ── employee ── */
@@ -515,6 +523,7 @@ const actions = {
       employee: empOut(e), server_now: nowIso(), today_date: today,
       company: { ar: s.company_ar, en: s.company_en }, timezone: s.timezone, grace_minutes: Number(s.grace_minutes),
       weekend_days: weekendList(s), week, office: own ? officeOut(own) : null, offices: offs.map(officeOut),
+      count_from: [String(e.created_at || '').slice(0, 10), s.start_date || ''].sort()[1], // days before this are never absent
       today: hist.find((h) => h.work_date === today) || null, today_punches: prints, history: hist, excuses: exc,
     };
   },
@@ -663,6 +672,7 @@ const actions = {
     }
     await clearFails(db, 'admin');
     const token = await newSession(db, 'admin', null, 7 * 86400e3, a.__meta);
+    try { await purgeTrash(db); } catch (e) { console.error('purge', e && e.message); }
     return { token, must_change_password: !!Number(s.must_change_password) };
   },
   async admin_logout(db, a) {
@@ -704,6 +714,29 @@ const actions = {
     const code = newRecoveryCode();
     await saveSettings(db, { recovery_hash: await hashSecret(cleanCode(code)) });
     return { ok: true, recovery_code: code };
+  },
+  // Start fresh: deletes every attendance record (check-ins, lateness, photos, refused attempts) and counts from p_from on.
+  // Employees, PINs, salaries, offices and holidays stay; leave and sick notes go only when asked. Needs the password.
+  async admin_reset_records(db, a) {
+    await requireAdmin(db, a.p_token);
+    await checkRate(db, 'admin_pw', 8, 15 * 60e3);
+    const s = await settings(db, true);
+    if (!(await verifySecret(String(a.p_password || ''), s.admin_pass_hash))) { await recordFail(db, 'admin_pw'); throw new Fail('wrong_password', 401); }
+    const today = localParts(s.timezone).date, from = a.p_from === undefined ? today : a.p_from;
+    if (!validDate(from) || from < today || from > addDays(today, 60)) throw new Fail('bad_dates');
+    const n = await db.first('SELECT (SELECT COUNT(*) FROM attendance) AS days, (SELECT COUNT(*) FROM punches) AS punches');
+    const trash = (col, table) => [`INSERT OR IGNORE INTO file_trash (path) SELECT ${col} FROM ${table} WHERE ${col} IS NOT NULL AND ${col} != ''`];
+    await db.batch([
+      trash('photo', 'punches'), trash('in_photo', 'attendance'), trash('out_photo', 'attendance'), ...(a.p_leaves ? [trash('path', 'excuses')] : []),
+      ...['punches', 'attendance', 'geo_rejects', 'client_logs', ...(a.p_leaves ? ['excuses', 'leaves'] : [])].map((t) => [`DELETE FROM ${t}`]),
+      ["DELETE FROM login_attempts WHERE ident = 'admin_pw'"],
+    ]);
+    await saveSettings(db, { start_date: from });
+    return { ok: true, start_date: from, days: Number(n.days), punches: Number(n.punches), files_left: await purgeTrash(db) };
+  },
+  async admin_purge_files(db, a) {
+    await requireAdmin(db, a.p_token);
+    return { files_left: await purgeTrash(db) };
   },
   async admin_sessions(db, a) {
     await requireAdmin(db, a.p_token);
@@ -754,6 +787,7 @@ const actions = {
       else if (excBy[e.id]) state = 'excused';
       else if (mode === 'none') state = 'exempt';
       else if (!due) state = 'off';
+      else if (s.start_date && date < s.start_date) state = 'before';
       else if (isToday && (mode === 'flexible' || local.minutes < lastStart(opts) + Number(s.grace_minutes))) state = 'not_yet';
       else state = 'absent';
       return {
@@ -955,7 +989,7 @@ const actions = {
       db.all(`SELECT id, employee_id, kind, date_from, date_to, status FROM excuses WHERE status = 'approved' AND date_to >= ? AND date_from <= ?${empFilter}`, a.p_from, a.p_to, ...args),
       a.p_punches ? db.all(`SELECT employee_id, work_date, type, at, distance, source, office_id FROM punches WHERE work_date BETWEEN ? AND ?${empFilter} ORDER BY at`, a.p_from, a.p_to, ...args) : Promise.resolve(null),
     ]);
-    return { from: a.p_from, to: a.p_to, today: localParts(s.timezone).date, timezone: s.timezone, grace_minutes: Number(s.grace_minutes), weekend_days: weekendList(s), offices: offs.map(officeOut), leaves, holidays: hols, days, excuses: exc, punches };
+    return { from: a.p_from, to: a.p_to, start_date: s.start_date || null, today: localParts(s.timezone).date, timezone: s.timezone, grace_minutes: Number(s.grace_minutes), weekend_days: weekendList(s), offices: offs.map(officeOut), leaves, holidays: hols, days, excuses: exc, punches };
   },
 
   /* ── admin: leave & holidays ── */
@@ -1174,7 +1208,7 @@ function settingsOut(s, offs) {
     company_ar: s.company_ar, company_en: s.company_en, timezone: s.timezone, grace_minutes: Number(s.grace_minutes),
     weekend_days: weekendList(s), default_start: s.default_start, default_end: s.default_end,
     company_phone: s.company_phone || '', admin_username: s.admin_username,
-    has_recovery_code: !!s.recovery_hash, must_change_password: !!Number(s.must_change_password),
+    start_date: s.start_date || null, has_recovery_code: !!s.recovery_hash, must_change_password: !!Number(s.must_change_password),
     setup: setupState(s, offs),
   };
 }

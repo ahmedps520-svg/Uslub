@@ -365,7 +365,7 @@
       .filter(([f, n]) => f === 'all' || n || state.filter === f);
     $('#tChips').innerHTML = chips.map(([f, n]) => `<button class="chip ${state.filter === f ? 'on' : ''}" data-c="${f}">${esc(t(f === 'present' ? 'k_present' : 'f_' + f))} <b class="num">${n}</b></button>`).join('');
     $$('#tChips .chip').forEach((b) => { b.onclick = () => { state.filter = b.dataset.c; $$('.kpi').forEach((k) => k.classList.toggle('on', k.dataset.f === state.filter)); drawTodayList(); }; });
-    const ORDER = { in: 0, left: 1, not_yet: 2, absent: 3, leave: 4, excused: 5, holiday: 6, off: 7, exempt: 8 };
+    const ORDER = { in: 0, left: 1, not_yet: 2, absent: 3, leave: 4, excused: 5, holiday: 6, off: 7, before: 8, exempt: 9 };
     const rows = base.filter(FILTERS[state.filter] || FILTERS.all).sort((a, b) => (ORDER[a.state] - ORDER[b.state]) || String(a.check_in || '').localeCompare(String(b.check_in || '')) || U.displayName(a).localeCompare(U.displayName(b), I.lang));
     if (!o.rows.length) {
       $('#tList').innerHTML = `<div class="empty">${U.ICONS.users}<h4>${esc(t('no_emps'))}</h4><button class="btn gold sm" id="addFirst" style="margin-top:12px">${U.ICONS.plus}${esc(t('add_first'))}</button></div>`;
@@ -404,7 +404,7 @@
         <div><div class="tiny muted">${esc(t('col_in'))}</div><b class="num">${a ? U.fmtTime(a.check_in, tz) : '—'}</b></div>
         <div><div class="tiny muted">${esc(t('col_out'))}</div><b class="num">${a && !a.last_in ? U.fmtTime(a.check_out, tz) : '—'}</b></div>
         <div><div class="tiny muted">${esc(t('col_worked'))}</div><b class="num">${a ? esc(U.fmtMinutes(a.worked_minutes)) : '—'}</b></div>
-        <div><div class="tiny muted">${esc(t('col_state'))}</div>${U.pill(a ? a.status : U.exemptOn(d.employee, date) ? 'exempt' : d.employee.attendance_mode === 'flexible' && date === U.todayISO(tz) ? 'not_yet' : 'absent')}</div></div>
+        <div><div class="tiny muted">${esc(t('col_state'))}</div>${U.pill(a ? a.status : U.exemptOn(d.employee, date) ? 'exempt' : date < (state.list.settings.start_date || '') ? 'before' : d.employee.attendance_mode === 'flexible' && date === U.todayISO(tz) ? 'not_yet' : 'absent')}</div></div>
       ${a && a.edited ? `<div class="note">${U.ICONS.info}<span>${esc(t('edited_by_hr'))}${a.note ? ' · ' + esc(a.note) : ''}</span></div>` : ''}
       <h3 class="cap" style="margin-top:16px">${esc(t('dd_prints'))}</h3>
       ${d.punches.length ? `<div class="punches">${d.punches.map((p) => `<div class="pc">${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" data-zoom="${esc(p.photo_url)}" loading="lazy">` : `<div class="noimg">${esc(t('by_hr'))}</div>`}

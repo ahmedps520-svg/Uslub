@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS settings (
   email_code_hash TEXT, email_code_expires TEXT, email_code_tries INTEGER NOT NULL DEFAULT 0, -- unused
   recovery_hash TEXT,
   digest_enabled INTEGER NOT NULL DEFAULT 1,       -- unused
-  last_digest TEXT                                 -- unused
+  last_digest TEXT,                                -- unused
+  start_date TEXT                                  -- attendance counts from this date (set by "Start fresh"); NULL = since each employee was added
 );
 INSERT OR IGNORE INTO settings (id) VALUES (1);
 
@@ -177,5 +178,8 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS login_attempts_idx ON login_attempts (ident, at);
+
+-- Photos and PDFs waiting to be deleted from storage after a reset.
+CREATE TABLE IF NOT EXISTS file_trash (path TEXT PRIMARY KEY);
 
 CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, at TEXT NOT NULL);

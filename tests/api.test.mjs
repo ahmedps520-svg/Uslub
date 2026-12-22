@@ -293,5 +293,34 @@ await t('no email features; a forgotten HR password is reset with the recovery c
   assert.ok((await call('admin_login', { p_username: 'admin', p_password: 'Third-Pass-3' })).token);
 });
 
+await t('start fresh: records go, employees stay, nothing earlier counts', async () => {
+  const tk = (await call('admin_login', { p_username: 'admin', p_password: 'Third-Pass-3' })).token;
+  const e = await call('admin_save_employee', { p_token: tk, p: { name: 'بداية', national_id: '1088888888', pin: '8888', salary: 5000, office_id: JED } });
+  const et = (await call('emp_login', { p_id: '1088888888', p_pin: '8888' })).token;
+  await call('emp_punch', { p_token: et, p_type: 'in', p_lat: OFFICE.lat, p_lng: OFFICE.lng, p_accuracy: 10, p_photo: jpeg });
+  const today = (await call('emp_me', { p_token: et })).today_date, day = (n) => new Date(Date.parse(today) + n * 86400e3).toISOString().slice(0, 10);
+  const leave = await call('emp_request_leave', { p_token: et, p_kind: 'annual', p_from: day(10), p_to: day(11) });
+  const photo = (await call('admin_day', { p_token: tk, p_employee: e.id, p_date: today })).punches[0].photo_url;
+  assert.equal((await fetch(photo)).status, 200);
+  const before = (await call('admin_list', { p_token: tk })).employees;
+  await fails(call('admin_reset_records', { p_token: tk, p_password: 'wrong' }), 'wrong_password');
+  await fails(call('admin_reset_records', { p_token: et, p_password: 'Third-Pass-3' }), 'unauthorized');                     // not with an employee session
+  await fails(call('admin_reset_records', { p_token: tk, p_password: 'Third-Pass-3', p_from: day(-1) }), 'bad_dates');
+  assert.ok((await call('emp_me', { p_token: et })).today);                                                                 // nothing touched by the refused tries
+  const r = await call('admin_reset_records', { p_token: tk, p_password: 'Third-Pass-3', p_from: day(3) });
+  assert.ok(r.days >= 1 && r.punches >= 1); assert.equal(r.files_left, 0); assert.equal(r.start_date, day(3));
+  assert.deepEqual((await call('admin_list', { p_token: tk })).employees, before);                                          // names, IDs, PINs, salaries, offices: identical
+  assert.equal((await fetch(photo)).status, 404);                                                                           // the selfie is gone from storage
+  const rep = await call('admin_report', { p_token: tk, p_from: day(-30), p_to: today, p_punches: true });
+  assert.equal(rep.days.length, 0); assert.equal(rep.punches.length, 0); assert.equal(rep.start_date, day(3));
+  const me = await call('emp_me', { p_token: et });                                                                         // employees stay signed in
+  assert.equal(me.today, null); assert.equal(me.count_from, day(3)); assert.equal(me.leaves.length, 1);                     // leave is kept unless asked
+  assert.equal((await call('admin_overview', { p_token: tk, p_date: today })).rows.find((x) => x.id === e.id).state, 'before');
+  assert.ok(leave.id);
+  await call('admin_reset_records', { p_token: tk, p_password: 'Third-Pass-3', p_leaves: true });
+  assert.equal((await call('emp_me', { p_token: et })).leaves.length, 0);
+  assert.equal((await call('admin_list', { p_token: tk })).settings.start_date, today);
+});
+
 console.log(`\n${ok} passed`);
 server.close();

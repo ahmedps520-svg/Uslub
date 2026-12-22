@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'submit = set up the listing and submit for review (public, manual release) · release = release an approved version · status = list builds · review = review states'
+        description: 'submit = set up the listing and submit for review (unlisted, manual release) · release = release an approved version (only after Apple approves the unlisted request) · status = list builds · review = review states · cancel = take the version out of review'
         type: choice
-        options: [submit, release, status, review]
+        options: [submit, release, status, review, cancel]
         default: submit
 
 permissions:
@@ -36,5 +36,6 @@ jobs:
             submit)  "$RUNNER_TEMP/venv/bin/python" .github/scripts/asc.py appstore ;;
             release) "$RUNNER_TEMP/venv/bin/python" .github/scripts/asc.py release ;;
             review)  "$RUNNER_TEMP/venv/bin/python" .github/scripts/asc.py review ;;
+            cancel)  "$RUNNER_TEMP/venv/bin/python" .github/scripts/asc.py cancel ;;
             *)       "$RUNNER_TEMP/venv/bin/python" .github/scripts/asc.py status ;;
           esac

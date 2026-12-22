@@ -14,13 +14,7 @@ targets:
     type: application
     platform: iOS
     sources:
-      - path: Uslub
-        excludes:
-          - "Welcome/**"
-      # the bundled welcome page, kept as a folder (Welcome/index.html + Welcome/fonts/) in the app
-      - path: Uslub/Welcome
-        type: folder
-        buildPhase: resources
+      - Uslub
     scheme: {}
     settings:
       base:

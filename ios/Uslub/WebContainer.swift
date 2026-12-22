@@ -9,38 +9,7 @@ final class WebModel: ObservableObject {
     @Published var offline = false
     @Published var background = Color("Paper")
     @Published var colorScheme: ColorScheme? = nil
-    /// Whether an employee is signed in to the web app (it keeps its session in localStorage); see `sessionJS`.
-    /// Remembered between launches so signed-in people go straight past the welcome page.
-    @Published var signedIn: Bool = UserDefaults.standard.bool(forKey: "usl.signedIn") {
-        didSet { UserDefaults.standard.set(signedIn, forKey: "usl.signedIn") }
-    }
     weak var webView: WKWebView?
-
-    /// While the welcome page covers the web app, Face ID sign-in waits until the employee taps Sign in.
-    var welcomeShowing = !UserDefaults.standard.bool(forKey: "usl.signedIn") {
-        didSet { if !welcomeShowing { let run = afterWelcome; afterWelcome = []; run.forEach { $0() } } }
-    }
-    var afterWelcome: [() -> Void] = []
-    private var pendingLang: String?
-
-    /// Switches the web app to the language picked on the welcome page (again once the page has loaded).
-    func setLanguage(_ lang: String) {
-        let l = lang == "en" ? "en" : "ar"
-        UserDefaults.standard.set(l, forKey: "usl.lang")
-        pendingLang = loaded ? nil : l
-        applyLanguage(l)
-    }
-
-    func pageLoaded() {
-        if let l = pendingLang { pendingLang = nil; applyLanguage(l) }
-    }
-
-    private func applyLanguage(_ l: String) {
-        webView?.evaluateJavaScript("""
-        (function (l) { try { localStorage.setItem('usl.lang', l); } catch (e) {}
-          if (window.I18N && window.I18N.set) window.I18N.set(l); })('\(l)');
-        """, completionHandler: nil)
-    }
 
     func reload() {
         offline = false
@@ -67,7 +36,6 @@ struct WebContainer: UIViewRepresentable {
         let ucc = config.userContentController
         ucc.add(WeakHandler(context.coordinator), name: "usl")
         ucc.addUserScript(WKUserScript(source: Self.bridgeJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        ucc.addUserScript(WKUserScript(source: Self.sessionJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
@@ -131,24 +99,6 @@ struct WebContainer: UIViewRepresentable {
     })();
     """
 
-    /// Tells the app whether someone is signed in (the web app's session token in localStorage), on every page load
-    /// and whenever the token is saved or removed, so the welcome page hides on sign-in and comes back on sign-out.
-    static let sessionJS = """
-    (function () {
-      var K = 'usl.emp.token';
-      function tell() {
-        var on = false; try { on = !!localStorage.getItem(K); } catch (e) {}
-        try { window.webkit.messageHandlers.usl.postMessage({ id: 0, op: 'session', args: { signedIn: on } }); } catch (e) {}
-      }
-      try {
-        var set = Storage.prototype.setItem, del = Storage.prototype.removeItem;
-        Storage.prototype.setItem = function (k) { var r = set.apply(this, arguments); if (k === K) tell(); return r; };
-        Storage.prototype.removeItem = function (k) { var r = del.apply(this, arguments); if (k === K) tell(); return r; };
-      } catch (e) {}
-      tell();
-    })();
-    """
-
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         weak var webView: WKWebView?
         let model: WebModel
@@ -181,8 +131,7 @@ struct WebContainer: UIViewRepresentable {
             case "bio.status":
                 reply(id, Biometrics.status())
             case "bio.login":
-                let run = { [weak self] in Biometrics.load { r in self?.reply(id, r) } }
-                if model.welcomeShowing { model.afterWelcome.append(run) } else { run() }
+                Biometrics.load { [weak self] r in self?.reply(id, r) }
             case "bio.save":
                 reply(id, ["ok": Biometrics.save(id: a["id"] as? String ?? "", pin: a["pin"] as? String ?? "")])
             case "bio.offer":
@@ -212,12 +161,6 @@ struct WebContainer: UIViewRepresentable {
             case "open":
                 if let s = a["url"] as? String, let url = URL(string: s) { openInside(url) }
                 reply(id, true)
-            case "session":
-                let on = a["signedIn"] as? Bool ?? false
-                DispatchQueue.main.async { [weak self] in
-                    guard let model = self?.model, model.signedIn != on else { return }
-                    model.signedIn = on
-                }
             default:
                 reply(id, NSNull())
             }
@@ -313,7 +256,6 @@ struct WebContainer: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             model.offline = false
             model.loaded = true
-            model.pageLoaded()
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

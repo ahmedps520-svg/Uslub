@@ -32,6 +32,15 @@
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300..600&family=Zain:wght@300;400;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/style.css?v=1222b">
 <script>
+  // The public site moved to www.uslub-sa.com (repo: uslub-site). Forward visitors, but only once their network can reach it:
+  // the old hosting server doesn't have this file, so anyone still on the old DNS record keeps seeing the site here.
+  if (location.hostname === 'projects.mamar.site') {
+    var probe = new Image();
+    probe.onload = function () { location.replace('https://www.uslub-sa.com/' + location.search + location.hash); };
+    probe.src = 'https://www.uslub-sa.com/assets/img/icon-180.png?from=old';
+  }
+</script>
+<script>
   (function () {
     var d = document.documentElement; d.className = d.className.replace('no-js', 'js');
     try { if (localStorage.getItem('uslub-lang') === 'en') { d.lang = 'en'; d.dir = 'ltr'; } } catch (e) {}

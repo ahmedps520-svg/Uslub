@@ -19,6 +19,29 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/app.css">
+  <style>html:not([data-css]) body { visibility: hidden }</style>
+  <script>
+  /* Never show the page without its styles: a stylesheet that did not arrive (weak signal) is fetched again, in place. */
+  (function () {
+    var h = document.documentElement, need = { '--css-style': 'assets/style.css', '--css-app': 'assets/app.css' }, n = 0;
+    function check() {
+      var cs = getComputedStyle(h), miss = Object.keys(need).filter(function (k) { return cs.getPropertyValue(k).trim() !== '1'; });
+      if (!miss.length) { h.setAttribute('data-css', '1'); var e = document.getElementById('cssErr'); if (e) e.remove(); return; }
+      if (n % 5 === 0) miss.forEach(function (k) {
+        var old = document.querySelector('link[href^="' + need[k] + '"]'), l = document.createElement('link');
+        l.rel = 'stylesheet'; l.href = need[k] + '?r=' + Date.now(); old.parentNode.insertBefore(l, old); old.remove();
+      });
+      if (n === 30 && document.body) {
+        var d = document.createElement('div'); d.id = 'cssErr';
+        d.style.cssText = 'visibility:visible;position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#f6f5f1;color:#1f2022;font:16px -apple-system,sans-serif;text-align:center;padding:24px';
+        d.innerHTML = '<div>الاتصال ضعيف، جارٍ المحاولة…<br>Weak connection, still trying…</div><button style="font:inherit;padding:12px 24px;border:0;border-radius:12px;background:#1f2022;color:#fff" onclick="location.reload()">إعادة المحاولة · Retry</button>';
+        document.body.appendChild(d);
+      }
+      n++; setTimeout(check, 300);
+    }
+    check();
+  })();
+  </script>
 </head>
 <body>
   <div class="shell">

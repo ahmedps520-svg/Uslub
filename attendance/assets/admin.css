@@ -261,3 +261,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .rs-lists p { margin: 2px 0 0; color: var(--muted); }
 .rs-lists .del b { color: var(--bad); }
 .rs-lists .keep b { color: var(--ok); }
+
+/* tells the page that this file arrived (see the check in the html head) */
+:root { --css-admin: 1; }

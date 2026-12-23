@@ -264,3 +264,6 @@ html[dir="rtl"] select.input { background-position: 13px 21px, 18px 21px; }
   body { background: #fff; color: #000; }
   .no-print { display: none !important; }
 }
+
+/* tells the page that this file arrived (see the check in the html head) */
+:root { --css-style: 1; }

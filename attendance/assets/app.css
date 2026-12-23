@@ -207,3 +207,6 @@ html[dir="rtl"] .month-nav .icon-btn svg { transform: scaleX(-1); }
 .no-punch .ico svg { width: 24px; height: 24px; }
 .no-punch b { font-size: 17px; }
 .no-punch p { margin: 6px 0 0; }
+
+/* tells the page that this file arrived (see the check in the html head) */
+:root { --css-app: 1; }

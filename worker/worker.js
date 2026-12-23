@@ -150,7 +150,29 @@ function shiftsFor(e, office, s, date) {
 const pickShift = (opts, i) => opts[Math.max(0, Math.min(opts.length - 1, Number(i) || 0))] || null;
 // The latest a shift may start today: until then an employee without a check-in is "not yet", not absent.
 const lastStart = (opts) => opts.reduce((m, o) => Math.max(m, hmToMin(o.start)), 0);
-const lateFor = (minutes, shift, grace) => (shift && minutes > hmToMin(shift.start) + Number(grace) ? 'late' : 'present');
+// Approved permissions (استئذان) and work missions (مهمة عمل) of an employee on a date; their hours never count as late or absent.
+const permitsOn = (list, empId, date) => list.filter((p) => p.employee_id === empId && p.status === 'approved' && p.date_from <= date && p.date_to >= date);
+// minutes of [a, b) that fall inside those hours
+function coveredMin(a, b, list) {
+  const iv = list.map((p) => [Math.max(a, hmToMin(p.time_from)), Math.min(b, hmToMin(p.time_to))]).filter((x) => x[1] > x[0]).sort((x, y) => x[0] - y[0]);
+  let n = 0, end = a;
+  for (const [f, t] of iv) { const s = Math.max(f, end); if (t > s) { n += t - s; end = t; } }
+  return n;
+}
+const lateFor = (minutes, shift, grace, permits = []) => (shift && minutes - hmToMin(shift.start) - coveredMin(hmToMin(shift.start), minutes, permits) > Number(grace) ? 'late' : 'present');
+const MISSION_RADIUS = 500; // m around the mission's location where check-in is accepted
+const dayPermits = (db, empId, date) => db.all("SELECT * FROM permits WHERE employee_id = ? AND status = 'approved' AND date_from <= ? AND date_to >= ?", empId, date, date);
+// After HR's answer: lateness of days already checked in is worked out again.
+async function recheckLate(db, s, empId, from, to) {
+  const [rows, list] = await Promise.all([
+    db.all('SELECT id, work_date, check_in, status, shift_start, shift_end FROM attendance WHERE employee_id = ? AND work_date BETWEEN ? AND ? AND check_in IS NOT NULL AND shift_start IS NOT NULL', empId, from, to),
+    db.all("SELECT * FROM permits WHERE employee_id = ? AND status = 'approved' AND date_from <= ? AND date_to >= ?", empId, to, from),
+  ]);
+  for (const r of rows) {
+    const status = lateFor(localParts(s.timezone, new Date(r.check_in)).minutes, { start: r.shift_start }, s.grace_minutes, permitsOn(list, empId, r.work_date));
+    if (status !== r.status) await db.run('UPDATE attendance SET status = ? WHERE id = ?', status, r.id);
+  }
+}
 
 // Public holidays / long weekends (for everyone, or one office) and approved leave.
 const holidayOn = (hols, officeId, date) => hols.find((h) => h.date_from <= date && h.date_to >= date && (!h.office_id || h.office_id === officeId)) || null;
@@ -511,14 +533,16 @@ const actions = {
     const own = officeOf(offs, e.office_id);
     const week = {};
     for (let i = 0; i < 7; i++) { const d = addDays(today, i); const x = schedFor(e, own, s, d); week[weekday(d)] = x ? [x.start, x.end] : null; }
-    const [hist, prints, exc, leaves, hols] = await Promise.all([
+    const [hist, prints, exc, leaves, hols, permits] = await Promise.all([
       db.all('SELECT work_date, check_in, check_out, last_in, worked_minutes, status, edited, shift_start, shift_end FROM attendance WHERE employee_id = ? AND work_date > ? ORDER BY work_date DESC', e.id, from),
       db.all('SELECT type, at, distance, source FROM punches WHERE employee_id = ? AND work_date = ? ORDER BY at', e.id, today),
       db.all("SELECT id, kind, date_from, date_to, status FROM excuses WHERE employee_id = ? AND date_to >= ? AND status != 'rejected' ORDER BY date_from DESC", e.id, from),
       db.all("SELECT id, kind, date_from, date_to, status FROM leaves WHERE employee_id = ? AND date_to >= ? AND status != 'rejected' ORDER BY date_from", e.id, from),
       db.all('SELECT id, name, name_en, date_from, date_to, office_id FROM holidays WHERE date_to >= ? AND (office_id IS NULL OR office_id = ?) ORDER BY date_from', from, e.office_id || ''),
+      db.all("SELECT id, kind, date_from, date_to, time_from, time_to, place, lat, lng, status FROM permits WHERE employee_id = ? AND date_to >= ? AND status != 'rejected' ORDER BY date_from", e.id, from),
     ]);
     return {
+      permits, mission_radius: MISSION_RADIUS,
       shifts: shiftsFor(e, own, s, today), holidays: hols, leaves,
       employee: empOut(e), server_now: nowIso(), today_date: today,
       company: { ar: s.company_ar, en: s.company_en }, timezone: s.timezone, grace_minutes: Number(s.grace_minutes),
@@ -539,6 +563,12 @@ const actions = {
     let f = fence(offs, e, lat, lng, accuracy);
     // Employees HR allows to work away from the office: accepted anywhere, distance still recorded.
     if (!f.ok && Number(e.geofence_exempt)) f = { ok: true, distance: f.distance, office: null, exempt: true };
+    // On an approved work mission: also accepted at the mission's location.
+    const permits = await dayPermits(db, e.id, localParts(s.timezone).date);
+    if (!f.ok) for (const m of permits.filter((p) => p.kind === 'mission' && p.lat != null)) {
+      const d = Math.round(distanceM(Number(m.lat), Number(m.lng), lat, lng));
+      if (d <= MISSION_RADIUS + Math.min(accuracy || 0, ACC_TOLERANCE)) { f = { ok: true, distance: d, office: null, mission: true }; break; }
+    }
     if (!f.ok) {
       await db.insert('geo_rejects', { id: uuid(), employee_id: e.id, at: nowIso(), type, lat, lng, accuracy, distance: f.distance, reason: f.reason, device: str(a.__meta.ua, 300), office_id: f.office.id });
       throw new Fail(f.reason, 403, { distance: f.distance, accuracy: f.accuracy, radius: f.radius, office_name: f.office_name, office_name_en: f.office_name_en });
@@ -559,7 +589,7 @@ const actions = {
     let day;
     if (type === 'in' && !rec) {
       const shift = pickShift(shiftsFor(e, officeOf(offs, e.office_id) || f.office, s, local.date), a.p_shift);
-      const status = lateFor(local.minutes, shift, s.grace_minutes);
+      const status = lateFor(local.minutes, shift, s.grace_minutes, permits);
       day = ['INSERT INTO attendance (id, employee_id, work_date, check_in, last_in, worked_minutes, status, in_photo, in_distance, office_id, shift_start, shift_end) VALUES (?,?,?,?,?,0,?,?,?,?,?,?)',
         uuid(), e.id, local.date, at, at, status, path, f.distance, officeId, shift ? shift.start : null, shift ? shift.end : null];
     } else if (type === 'in') {
@@ -587,7 +617,7 @@ const actions = {
     const shift = pickShift(opts, a.p_shift);
     if (!shift) throw new Fail('no_shift');
     if (!rec || !rec.check_in) return { ok: true, shift };
-    const status = lateFor(localParts(s.timezone, new Date(rec.check_in)).minutes, shift, s.grace_minutes);
+    const status = lateFor(localParts(s.timezone, new Date(rec.check_in)).minutes, shift, s.grace_minutes, await dayPermits(db, e.id, local.date));
     await db.update('attendance', { shift_start: shift.start, shift_end: shift.end, status }, 'id = ?', rec.id);
     return { ok: true, shift, status };
   },
@@ -637,6 +667,43 @@ const actions = {
   async emp_cancel_leave(db, a) {
     const e = await requireEmployee(db, a.p_token);
     const r = await db.run("DELETE FROM leaves WHERE id = ? AND employee_id = ? AND status = 'pending'", str(a.p_id, 64), e.id);
+    if (!r || !r.meta || !r.meta.changes) throw new Fail('not_found', 404);
+    return { ok: true };
+  },
+
+  // Permission for part of a day (استئذان), or a work mission outside the office with its location (مهمة عمل). HR approves or rejects.
+  async emp_request_permit(db, a) {
+    const [e, s] = await Promise.all([requireEmployee(db, a.p_token), settings(db)]);
+    const kind = a.p_kind, today = localParts(s.timezone).date, from = a.p_from, to = kind === 'mission' ? a.p_to || from : from;
+    if (kind !== 'permission' && kind !== 'mission') throw new Fail('missing_fields');
+    if (!validDate(from) || !validDate(to) || to < from || to < addDays(today, -7) || from > addDays(today, 90) || (Date.parse(to) - Date.parse(from)) / 86400e3 > 30) throw new Fail('bad_dates');
+    const t1 = String(a.p_time_from || ''), t2 = String(a.p_time_to || '');
+    if (!validHm(t1) || !validHm(t2) || hmToMin(t2) <= hmToMin(t1)) throw new Fail('bad_time');
+    const row = { id: uuid(), employee_id: e.id, kind, date_from: from, date_to: to, time_from: t1, time_to: t2, place: null, lat: null, lng: null, accuracy: null,
+      reason: str(a.p_reason, 300), status: 'pending', created_at: nowIso() };
+    if (kind === 'permission' && !row.reason) throw new Fail('reason_required');
+    if (kind === 'mission') {
+      row.place = str(a.p_place, 120);
+      if (!row.place) throw new Fail('place_required');
+      let c = null;
+      if (a.p_map_link) c = await resolveMap(a.p_map_link);
+      else { const lat = num(a.p_lat), lng = num(a.p_lng); if (lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) { c = { lat, lng }; row.accuracy = num(a.p_accuracy) === null ? null : Math.round(num(a.p_accuracy)) || null; } }
+      if (!c) throw new Fail('location_required');
+      row.lat = Math.round(c.lat * 1e6) / 1e6; row.lng = Math.round(c.lng * 1e6) / 1e6;
+    }
+    const recent = await db.first('SELECT COUNT(*) AS n FROM permits WHERE employee_id = ? AND created_at >= ?', e.id, addMs(-86400e3));
+    if (recent && recent.n >= 10) throw new Fail('too_many_attempts', 429);
+    if (await db.first("SELECT id FROM permits WHERE employee_id = ? AND status != 'rejected' AND date_from <= ? AND date_to >= ? AND time_from < ? AND time_to > ?", e.id, to, from, t2, t1)) throw new Fail('permit_overlap');
+    await db.insert('permits', row);
+    return row;
+  },
+  async emp_permits(db, a) {
+    const e = await requireEmployee(db, a.p_token);
+    return db.all('SELECT * FROM permits WHERE employee_id = ? ORDER BY date_from DESC, time_from DESC LIMIT 60', e.id);
+  },
+  async emp_cancel_permit(db, a) {
+    const e = await requireEmployee(db, a.p_token);
+    const r = await db.run("DELETE FROM permits WHERE id = ? AND employee_id = ? AND status = 'pending'", str(a.p_id, 64), e.id);
     if (!r || !r.meta || !r.meta.changes) throw new Fail('not_found', 404);
     return { ok: true };
   },
@@ -728,7 +795,7 @@ const actions = {
     const trash = (col, table) => [`INSERT OR IGNORE INTO file_trash (path) SELECT ${col} FROM ${table} WHERE ${col} IS NOT NULL AND ${col} != ''`];
     await db.batch([
       trash('photo', 'punches'), trash('in_photo', 'attendance'), trash('out_photo', 'attendance'), ...(a.p_leaves ? [trash('path', 'excuses')] : []),
-      ...['punches', 'attendance', 'geo_rejects', 'client_logs', ...(a.p_leaves ? ['excuses', 'leaves'] : [])].map((t) => [`DELETE FROM ${t}`]),
+      ...['punches', 'attendance', 'geo_rejects', 'client_logs', ...(a.p_leaves ? ['excuses', 'leaves', 'permits'] : [])].map((t) => [`DELETE FROM ${t}`]),
       ["DELETE FROM login_attempts WHERE ident = 'admin_pw'"],
     ]);
     await saveSettings(db, { start_date: from });
@@ -758,7 +825,7 @@ const actions = {
     const [, s, offs] = await Promise.all([requireAdmin(db, a.p_token), settings(db), offices(db)]);
     const local = localParts(s.timezone);
     const date = validDate(a.p_date) ? a.p_date : local.date;
-    const [emps, att, week, exc, rejects, leaves, hols] = await Promise.all([
+    const [emps, att, week, exc, rejects, leaves, hols, permits] = await Promise.all([
       db.all('SELECT * FROM employees WHERE active = 1 ORDER BY name'),
       db.all('SELECT * FROM attendance WHERE work_date = ?', date),
       db.all("SELECT a.work_date, a.status, COUNT(*) AS n FROM attendance a JOIN employees e ON e.id = a.employee_id AND e.active = 1 WHERE a.work_date BETWEEN ? AND ? GROUP BY a.work_date, a.status", addDays(date, -13), date),
@@ -766,6 +833,7 @@ const actions = {
       db.all('SELECT employee_id, at, distance, reason FROM geo_rejects WHERE at >= ? ORDER BY at DESC', localToIso(s.timezone, date, '00:00')),
       db.all("SELECT * FROM leaves WHERE status = 'approved' AND date_from <= ? AND date_to >= ?", date, date),
       db.all('SELECT * FROM holidays WHERE date_from <= ? AND date_to >= ?', date, date),
+      db.all("SELECT * FROM permits WHERE status = 'approved' AND date_from <= ? AND date_to >= ?", date, date),
     ]);
     const attBy = Object.fromEntries(att.map((r) => [r.employee_id, r]));
     const excBy = {}; exc.forEach((x) => { if (!excBy[x.employee_id] || x.status === 'approved') excBy[x.employee_id] = x; });
@@ -777,7 +845,7 @@ const actions = {
       const opts = shiftsFor(e, office, s, date);
       const sched = opts[0] || null;
       const due = mode !== 'none' && !!schedFor(e, office, s, date); // expected to check in on this date
-      const hol = holidayOn(hols, e.office_id, date), lv = leaveOn(leaves, e.id, date);
+      const hol = holidayOn(hols, e.office_id, date), lv = leaveOn(leaves, e.id, date), pm = permitsOn(permits, e.id, date);
       if (due && !hol) working++;
       let state;
       if (r && r.last_in) state = 'in';
@@ -788,11 +856,14 @@ const actions = {
       else if (mode === 'none') state = 'exempt';
       else if (!due) state = 'off';
       else if (s.start_date && date < s.start_date) state = 'before';
-      else if (isToday && (mode === 'flexible' || local.minutes < lastStart(opts) + Number(s.grace_minutes))) state = 'not_yet';
+      else if (pm.some((p) => p.kind === 'mission')) state = 'mission';
+      else if (sched && coveredMin(hmToMin(sched.start), hmToMin(sched.end), pm) >= hmToMin(sched.end) - hmToMin(sched.start)) state = 'permission'; // the whole day
+      else if (isToday && (mode === 'flexible' || local.minutes - lastStart(opts) - coveredMin(lastStart(opts), local.minutes, pm) < Number(s.grace_minutes))) state = 'not_yet';
       else state = 'absent';
       return {
         ...empOut(e), state, status: r ? r.status : null, excuse: excBy[e.id] || null, sched, shifts: opts,
         holiday: hol ? { name: hol.name, name_en: hol.name_en } : null, leave: lv ? { kind: lv.kind, date_from: lv.date_from, date_to: lv.date_to } : null,
+        permits: pm.map((p) => ({ kind: p.kind, time_from: p.time_from, time_to: p.time_to, place: p.place })),
         shift_start: r ? r.shift_start : null, shift_end: r ? r.shift_end : null,
         at_office: r ? r.office_id || null : null,
         attendance_id: r ? r.id : null, check_in: r ? r.check_in : null, check_out: r ? r.check_out : null, last_in: r ? r.last_in : null,
@@ -825,6 +896,7 @@ const actions = {
     ]);
     if (!emp) throw new Fail('not_found', 404);
     return {
+      permits: await dayPermits(db, id, a.p_date),
       employee: empOut(emp), date: a.p_date, sched: schedFor(emp, officeOf(offs, emp.office_id), s, a.p_date), shifts: shiftsFor(emp, officeOf(offs, emp.office_id), s, a.p_date), offices: offs.map(officeOut),
       attendance: rec ? { id: rec.id, check_in: rec.check_in, check_out: rec.check_out, last_in: rec.last_in, worked_minutes: Number(rec.worked_minutes || 0), status: rec.status, edited: !!rec.edited, note: rec.note,
         shift_start: rec.shift_start, shift_end: rec.shift_end } : null,
@@ -847,7 +919,7 @@ const actions = {
     if (outIso && outIso <= inIso) throw new Fail('bad_time');
     const note = str(a.p_note, 200);
     const shift = pickShift(shiftsFor(emp, officeOf(offs, emp.office_id), s, date), a.p_shift);
-    const status = lateFor(hmToMin(inHm), shift, s.grace_minutes);
+    const status = lateFor(hmToMin(inHm), shift, s.grace_minutes, await dayPermits(db, id, date));
     const worked = outIso ? Math.round((Date.parse(outIso) - Date.parse(inIso)) / 60000) : 0;
     const rec = await db.first('SELECT id FROM attendance WHERE employee_id = ? AND work_date = ?', id, date);
     const stmts = [];
@@ -953,7 +1025,7 @@ const actions = {
     if (!id) throw new Fail('missing_fields');
     const [prints, exc] = await Promise.all([db.all('SELECT photo FROM punches WHERE employee_id = ?', id), db.all('SELECT path FROM excuses WHERE employee_id = ?', id)]);
     await db.removeFiles([...prints.map((p) => p.photo), ...exc.map((x) => x.path)]);
-    await db.batch(['sessions', 'punches', 'attendance', 'excuses', 'leaves', 'geo_rejects', 'client_logs'].map((t) => [`DELETE FROM ${t} WHERE employee_id = ?`, id])
+    await db.batch(['sessions', 'punches', 'attendance', 'excuses', 'leaves', 'permits', 'geo_rejects', 'client_logs'].map((t) => [`DELETE FROM ${t} WHERE employee_id = ?`, id])
       .concat([['DELETE FROM employees WHERE id = ?', id]]));
     return { ok: true };
   },
@@ -980,16 +1052,17 @@ const actions = {
     if ((Date.parse(a.p_to) - Date.parse(a.p_from)) / 86400e3 > 400) throw new Fail('range_too_long');
     const empFilter = a.p_employee ? ' AND employee_id = ?' : '';
     const args = a.p_employee ? [String(a.p_employee)] : [];
-    const [leaves, hols] = await Promise.all([
+    const [leaves, hols, permits] = await Promise.all([
       db.all(`SELECT id, employee_id, kind, date_from, date_to, status FROM leaves WHERE status = 'approved' AND date_to >= ? AND date_from <= ?${empFilter}`, a.p_from, a.p_to, ...args),
       db.all('SELECT * FROM holidays WHERE date_to >= ? AND date_from <= ?', a.p_from, a.p_to),
+      db.all(`SELECT id, employee_id, kind, date_from, date_to, time_from, time_to, place, status FROM permits WHERE status = 'approved' AND date_to >= ? AND date_from <= ?${empFilter}`, a.p_from, a.p_to, ...args),
     ]);
     const [days, exc, punches] = await Promise.all([
       db.all(`SELECT employee_id, work_date, check_in, check_out, last_in, worked_minutes, status, edited, note, office_id, shift_start, shift_end FROM attendance WHERE work_date BETWEEN ? AND ?${empFilter} ORDER BY work_date`, a.p_from, a.p_to, ...args),
       db.all(`SELECT id, employee_id, kind, date_from, date_to, status FROM excuses WHERE status = 'approved' AND date_to >= ? AND date_from <= ?${empFilter}`, a.p_from, a.p_to, ...args),
       a.p_punches ? db.all(`SELECT employee_id, work_date, type, at, distance, source, office_id FROM punches WHERE work_date BETWEEN ? AND ?${empFilter} ORDER BY at`, a.p_from, a.p_to, ...args) : Promise.resolve(null),
     ]);
-    return { from: a.p_from, to: a.p_to, start_date: s.start_date || null, today: localParts(s.timezone).date, timezone: s.timezone, grace_minutes: Number(s.grace_minutes), weekend_days: weekendList(s), offices: offs.map(officeOut), leaves, holidays: hols, days, excuses: exc, punches };
+    return { from: a.p_from, to: a.p_to, start_date: s.start_date || null, today: localParts(s.timezone).date, timezone: s.timezone, grace_minutes: Number(s.grace_minutes), weekend_days: weekendList(s), offices: offs.map(officeOut), leaves, permits, holidays: hols, days, excuses: exc, punches };
   },
 
   /* ── admin: leave & holidays ── */
@@ -1027,6 +1100,31 @@ const actions = {
   async admin_delete_leave(db, a) {
     await requireAdmin(db, a.p_token);
     await db.run('DELETE FROM leaves WHERE id = ?', str(a.p_id, 64));
+    return { ok: true };
+  },
+  async admin_permits(db, a) {
+    await requireAdmin(db, a.p_token);
+    const st = ['pending', 'approved', 'rejected'].includes(a.p_status) ? a.p_status : null;
+    const [items, pending] = await Promise.all([
+      db.all(`SELECT p.*, e.name, e.name_en, e.office_id FROM permits p JOIN employees e ON e.id = p.employee_id ${st ? 'WHERE p.status = ?' : ''} ORDER BY ${st === 'pending' ? 'p.date_from, p.time_from' : 'p.date_from DESC, p.time_from DESC'} LIMIT 200`, ...(st ? [st] : [])),
+      db.first("SELECT COUNT(*) AS n FROM permits WHERE status = 'pending'"),
+    ]);
+    return { items, pending: pending ? pending.n : 0 };
+  },
+  async admin_review_permit(db, a) {
+    await requireAdmin(db, a.p_token);
+    const p = await db.first('SELECT * FROM permits WHERE id = ?', str(a.p_id, 64));
+    if (!p) throw new Fail('not_found', 404);
+    if (!['approved', 'rejected', 'pending'].includes(a.p_status)) throw new Fail('missing_fields');
+    if (a.p_status === 'rejected' && !str(a.p_note, 300)) throw new Fail('reason_required');
+    await db.update('permits', { status: a.p_status, review_note: str(a.p_note, 300), reviewed_at: a.p_status === 'pending' ? null : nowIso() }, 'id = ?', p.id);
+    await recheckLate(db, await settings(db), p.employee_id, p.date_from, p.date_to);
+    return { ok: true };
+  },
+  async admin_delete_permit(db, a) {
+    await requireAdmin(db, a.p_token);
+    const p = await db.first('SELECT * FROM permits WHERE id = ?', str(a.p_id, 64));
+    if (p) { await db.run('DELETE FROM permits WHERE id = ?', p.id); await recheckLate(db, await settings(db), p.employee_id, p.date_from, p.date_to); }
     return { ok: true };
   },
   async admin_holidays(db, a) {
@@ -1168,26 +1266,32 @@ const actions = {
   // Turns a pasted Google Maps link (also short maps.app.goo.gl links) into coordinates.
   async admin_resolve_map(db, a) {
     await requireAdmin(db, a.p_token);
-    let url = String(a.p_url || '').trim();
-    const direct = coordsIn(url);
-    if (direct) return direct;
-    if (!/^https:\/\/(maps\.app\.goo\.gl|goo\.gl|maps\.google\.[a-z.]+|www\.google\.[a-z.]+|google\.[a-z.]+)\//i.test(url)) throw new Fail('bad_map_link');
-    for (let i = 0; i < 5; i++) {
-      const res = await fetch(url, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 (compatible; UslubAttendance/1.0)' } });
-      const loc = res.headers.get('location');
-      if (!loc) {
-        const body = res.status === 200 ? (await res.text()).slice(0, 400000) : '';
-        const c = coordsIn(body);
-        if (c) return c;
-        break;
-      }
-      url = new URL(loc, url).toString();
-      const c = coordsIn(decodeURIComponent(url));
-      if (c) return c;
-    }
-    throw new Fail('bad_map_link');
+    return resolveMap(a.p_url);
   },
 };
+
+async function resolveMap(link) {
+  let url = String(link || '').trim();
+  const direct = coordsIn(url);
+  if (direct) return direct;
+  const google = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl|([a-z0-9-]+\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2}))\//i; // only ever fetch Google's own pages
+  if (!google.test(url)) throw new Fail('bad_map_link');
+  for (let i = 0; i < 5; i++) {
+    const res = await fetch(url, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 (compatible; UslubAttendance/1.0)' } });
+    const loc = res.headers.get('location');
+    if (!loc) {
+      const body = res.status === 200 ? (await res.text()).slice(0, 400000) : '';
+      const c = coordsIn(body);
+      if (c) return c;
+      break;
+    }
+    url = new URL(loc, url).toString();
+    const c = coordsIn(decodeURIComponent(url));
+    if (c) return c;
+    if (!google.test(url)) break;
+  }
+  throw new Fail('bad_map_link');
+}
 
 function coordsIn(text) {
   const t = String(text || '');

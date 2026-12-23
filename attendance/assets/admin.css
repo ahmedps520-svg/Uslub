@@ -207,9 +207,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .wdays label:has(input:checked) { border-color: var(--gold); background: var(--gold-soft); color: var(--gold-ink); font-weight: 600; }
 .wdays input { display: none; }
 .code-box { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 22px; letter-spacing: .12em; text-align: center; padding: 18px; border: 1.5px dashed var(--gold-line); border-radius: 14px; background: var(--gold-soft); direction: ltr; margin: 10px 0 14px; }
-.note { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--info-soft); color: var(--ink-2); font-size: 13.5px; margin-bottom: 14px; }
-.note svg { width: 18px; height: 18px; flex: none; color: var(--info); margin-top: 2px; }
-.note.warn { background: var(--warn-soft); } .note.warn svg { color: var(--warn); }
 .pin-cell { font-family: 'SF Mono', Menlo, Consolas, monospace; letter-spacing: .1em; }
 .leaflet-container { font-family: var(--font) !important; }
 :root[data-theme="dark"] .leaflet-tile-pane { filter: none; }
@@ -261,6 +258,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .rs-lists p { margin: 2px 0 0; color: var(--muted); }
 .rs-lists .del b { color: var(--bad); }
 .rs-lists .keep b { color: var(--ok); }
+
+/* mission location in a request */
+.pm-map { margin: 10px 0 6px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); height: 170px; max-width: 460px; }
+.pm-map iframe { width: 100%; height: 100%; border: 0; display: block; }
+.lv-tabs { max-width: 100%; overflow-x: auto; }
+.lv-tabs button { white-space: nowrap; }
 
 /* tells the page that this file arrived (see the check in the html head) */
 :root { --css-admin: 1; }

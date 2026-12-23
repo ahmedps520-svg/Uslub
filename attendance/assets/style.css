@@ -265,5 +265,10 @@ html[dir="rtl"] select.input { background-position: 13px 21px, 18px 21px; }
   .no-print { display: none !important; }
 }
 
+/* notices (app and dashboard) */
+.note { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--info-soft); color: var(--ink-2); font-size: 13.5px; margin-bottom: 14px; }
+.note svg { width: 18px; height: 18px; flex: none; color: var(--info); margin-top: 2px; }
+.note.warn { background: var(--warn-soft); } .note.warn svg { color: var(--warn); }
+
 /* tells the page that this file arrived (see the check in the html head) */
 :root { --css-style: 1; }

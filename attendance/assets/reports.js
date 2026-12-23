@@ -10,6 +10,7 @@
     rk_rate: ['نسبة الحضور', 'Attendance rate'], rk_late: ['ساعات التأخير', 'Late hours'], rk_absent: ['أيام الغياب', 'Absent days'], rk_excused: ['أيام إجازة / عذر', 'Leave / excused days'], rk_hours: ['ساعات العمل', 'Hours worked'],
     c_workdays: ['أيام العمل', 'Workdays'], c_present: ['حضور', 'Present'], c_late: ['تأخير', 'Late'], c_late_t: ['مدة التأخير', 'Late time'], c_early: ['خروج مبكر', 'Left early'],
     c_absent: ['غياب', 'Absent'], c_excused: ['بعذر', 'Excused'], c_leave: ['إجازة', 'Leave'], h_shift: ['الدوام', 'Shift'], h_leave_days: ['أيام الإجازة', 'Leave days'], c_open: ['بلا انصراف', 'No check-out'], c_hours: ['الساعات', 'Hours'], c_over: ['إضافي', 'Overtime'],
+    c_mission: ['أيام مهمات العمل', 'Mission days'], c_permit: ['أيام فيها استئذان', 'Days with permission'],
     x_report: ['تقرير Excel', 'Excel report'], x_payroll: ['ملف الرواتب', 'Payroll file'], x_print: ['طباعة', 'Print'],
     sh_summary: ['الملخص', 'Summary'], sh_daily: ['التفاصيل اليومية', 'Daily detail'], sh_punches: ['كل البصمات', 'All check-ins'], sh_payroll: ['الرواتب', 'Payroll'],
     h_code: ['الرقم الوظيفي', 'Emp. no.'], h_name: ['الاسم', 'Name'], h_id: ['رقم الهوية', 'ID number'], h_dept: ['القسم', 'Department'], h_job: ['المسمى', 'Job title'],
@@ -26,7 +27,7 @@
     rs_del: ['سيُحذف نهائياً', 'Deleted for good'], rs_del_l: ['الحضور والانصراف، التأخير، الغياب، صور السيلفي، والمحاولات المرفوضة', 'Check-ins and check-outs, lateness, absence, selfies and refused attempts'],
     rs_keep: ['سيبقى كما هو', 'Kept'], rs_keep_l: ['الموظفون (الاسم، الهوية، الرمز السري، الراتب، المكتب)، المكاتب، الإجازات الرسمية، والإعدادات', 'Employees (name, ID, PIN, salary, office), offices, official holidays and settings'],
     rs_from: ['ابدأ الاحتساب من', 'Start counting from'], rs_from_h: ['لا يُحتسب أي تأخير أو غياب قبل هذا اليوم. اختر أول يوم سيستخدم فيه الموظفون التطبيق.', 'Nothing before this day counts as late or absent. Pick the first day staff will use the app.'],
-    rs_leaves: ['حذف طلبات الإجازة والأعذار الطبية أيضاً', 'Also delete leave requests and sick notes'], rs_backup: ['تنزيل نسخة احتياطية أولاً (Excel)', 'Download a backup first (Excel)'],
+    rs_leaves: ['حذف طلبات الإجازة والاستئذان والمهمات والأعذار الطبية أيضاً', 'Also delete leave, permission and mission requests, and sick notes'], rs_backup: ['تنزيل نسخة احتياطية أولاً (Excel)', 'Download a backup first (Excel)'],
     rs_go: ['حذف السجلات والبدء من جديد', 'Delete records and start fresh'], rs_done: ['تم التصفير. يبدأ الاحتساب من {d}', 'Done. Counting starts from {d}'], rs_pw: ['كلمة مرور لوحة الموارد البشرية', 'HR dashboard password'],
     rs_warn: ['لا يمكن التراجع عن هذه الخطوة. حضور اليوم سيُحذف أيضاً.', 'This cannot be undone. Today’s check-ins are deleted too.'],
     tab_att: ['الحضور', 'Attendance'], tab_pay: ['الرواتب', 'Payroll'], py_title: ['الرواتب', 'Payroll'], py_sub: ['الراتب بعد خصم التأخير والغياب', 'Salaries after lateness and absence'],
@@ -78,11 +79,11 @@
     // nothing before the "start fresh" date counts
     for (let d = [data.from, data.start_date || ''].sort()[1]; d <= data.to && d <= s.today; d = U.addDays(d, 1)) days.push(d);
     const offs = data.offices || [];
-    const hols = data.holidays || [], leaves = data.leaves || [];
+    const hols = data.holidays || [], leaves = data.leaves || [], permits = data.permits || [];
     return emps.map((e) => {
       const hired = (e.created_at || '').slice(0, 10);
       const off = offs.find((o) => o.id === e.office_id) || null;
-      const st = { e, workdays: 0, present: 0, late: 0, lateMin: 0, early: 0, earlyMin: 0, absent: 0, excused: 0, leave: 0, unpaid: 0, holiday: 0, open: 0, worked: 0, over: 0, rows: [] };
+      const st = { e, workdays: 0, present: 0, late: 0, lateMin: 0, early: 0, earlyMin: 0, absent: 0, excused: 0, leave: 0, unpaid: 0, mission: 0, permit: 0, holiday: 0, open: 0, worked: 0, over: 0, rows: [] };
       for (const d of days) {
         const r = att.get(e.id + '|' + d);
         const base = U.schedFor(e, off, { weekend_days: s.weekend }, d);
@@ -95,6 +96,7 @@
         const lastStartMin = Math.max(U.hmToMin(base ? base.start : '00:00'), ...((off && !e.custom_hours && off.shifts) || []).map((x) => U.hmToMin(x[0])));
         const weekend = !base || !!hol;
         const excused = exc.some((x) => x.employee_id === e.id && x.date_from <= d && x.date_to >= d);
+        const pm = U.permitsOn(permits, e.id, d);   // approved permission / mission hours never count as late, early or absent
         const row = { date: d, status: '', in: r && r.check_in, out: r && !r.last_in ? r.check_out : null, worked: 0, lateMin: 0, earlyMin: 0,
           shift: r && r.shift_start ? `${r.shift_start}–${r.shift_end}` : '', note: r ? r.note || (r.edited ? t('edited_by_hr') : '') : hol ? (I.lang === 'en' && hol.name_en ? hol.name_en : hol.name) : lv ? t('lv_' + lv.kind) : '' };
         if (r && r.check_in) {
@@ -102,11 +104,11 @@
           st.present++;
           row.worked = Number(r.worked_minutes || 0) + (r.last_in && d === s.today ? Math.max(0, (Date.now() - Date.parse(r.last_in)) / 60000) : 0);
           row.status = r.status;
-          if (r.status === 'late' && sched) { row.lateMin = Math.max(0, U.localMinutes(r.check_in, tz()) - U.hmToMin(sched.start)); st.late++; st.lateMin += row.lateMin; }
+          if (r.status === 'late' && sched) { row.lateMin = Math.max(0, U.localMinutes(r.check_in, tz()) - U.hmToMin(sched.start) - U.coveredMin(U.hmToMin(sched.start), U.localMinutes(r.check_in, tz()), pm)); st.late++; st.lateMin += row.lateMin; }
           if (r.last_in && d < s.today) { row.status = 'open'; st.open++; }
           if (row.out && sched) {
             const om = U.localMinutes(row.out, tz()), endM = U.hmToMin(sched.end);
-            if (om < endM && om > U.hmToMin(sched.start)) { row.earlyMin = endM - om; st.early++; st.earlyMin += row.earlyMin; }
+            if (om < endM && om > U.hmToMin(sched.start)) { row.earlyMin = endM - om - U.coveredMin(om, endM, pm); if (row.earlyMin) { st.early++; st.earlyMin += row.earlyMin; } }
           }
           st.worked += row.worked;
           st.over += free ? 0 : sched ? Math.max(0, row.worked - spanMin(sched)) : row.worked; // work on a day off counts as overtime
@@ -116,11 +118,14 @@
         else if (lv) { row.status = 'leave'; st.leave++; st.workdays++; if (lv.kind === 'unpaid') st.unpaid++; }
         else if (excused) { row.status = 'excused'; st.excused++; st.workdays++; }
         else if (U.exemptOn(e, d)) row.status = '';   // no check-in needed: not a workday, not an absence
-        else if (d === s.today && (e.attendance_mode === 'flexible' || nowMin < lastStartMin + Number(s.grace || 0))) row.status = 'not_yet';
+        else if (pm.some((p) => p.kind === 'mission')) { row.status = 'mission'; st.mission++; st.workdays++; }
+        else if (U.coveredMin(U.hmToMin(base.start), U.hmToMin(base.end), pm) >= U.hmToMin(base.end) - U.hmToMin(base.start)) { row.status = 'permission'; st.excused++; st.workdays++; }
+        else if (d === s.today && (e.attendance_mode === 'flexible' || nowMin - lastStartMin - U.coveredMin(lastStartMin, nowMin, pm) < Number(s.grace || 0))) row.status = 'not_yet';
         else { row.status = 'absent'; st.absent++; st.workdays++; }
+        if (row.status && pm.length) { row.note = [row.note, ...pm.map(U.permitText)].filter(Boolean).join(' | '); if (pm.some((p) => p.kind === 'permission')) st.permit++; }
         if (row.status) st.rows.push(row);
       }
-      const expected = st.workdays - st.leave - st.excused;   // leave and approved excuses are not held against attendance
+      const expected = st.workdays - st.leave - st.excused - st.mission;   // leave and approved excuses are not held against attendance
       st.rate = expected > 0 ? Math.min(100, Math.round((Math.min(st.present, expected) / expected) * 100)) : e.attendance_mode === 'none' ? '' : 0;
       return st;
     });
@@ -175,7 +180,7 @@
     const stats = compute(cur.data, people()).sort((a, b) => empName(a.e).localeCompare(empName(b.e), I.lang));
     cur.stats = stats;
     const sum = (k) => stats.reduce((x, s) => x + s[k], 0);
-    const wd = stats.reduce((x, s) => x + s.workdays - s.leave - s.excused, 0), pr = stats.reduce((x, s) => x + Math.min(s.present, s.workdays - s.leave - s.excused), 0);
+    const due = (s) => s.workdays - s.leave - s.excused - s.mission, wd = stats.reduce((x, s) => x + due(s), 0), pr = stats.reduce((x, s) => x + Math.min(s.present, due(s)), 0);
     const tile = (k, v, cls) => `<div class="kpi ${cls}" style="cursor:default"><div class="k"><i></i>${esc(t(k))}</div><div class="v num">${v}</div></div>`;
     $('#pBody').innerHTML = `<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
         ${tile('rk_rate', (wd ? Math.round((pr / wd) * 100) : 0) + '<small>%</small>', 'ok')}${tile('rk_hours', esc(hhmm(sum('worked'))), '')}
@@ -199,8 +204,8 @@
     return { name: t('sh_daily'), headers: ['h_code', 'h_name', 'col_office', 'h_date', 'h_day', 'h_status', 'h_shift', 'h_in', 'h_out', 'h_worked', 'h_late_min', 'h_early_min', 'h_note'].map(t), rows };
   }
   function summarySheet(stats) {
-    return { name: t('sh_summary'), headers: ['h_code', 'h_name', 'col_office', 'h_dept', 'c_workdays', 'c_present', 'c_late', 'c_late_t', 'c_early', 'c_absent', 'c_leave', 'c_excused', 'c_open', 'c_hours', 'c_over', 'h_rate'].map(t),
-      rows: stats.map((s) => [s.e.code, empName(s.e), offName(s.e.office_id), s.e.department || '', s.workdays, s.present, s.late, hhmm(s.lateMin), s.early, s.absent, s.leave, s.excused, s.open, hhmm(s.worked), hhmm(s.over), s.rate]) };
+    return { name: t('sh_summary'), headers: ['h_code', 'h_name', 'col_office', 'h_dept', 'c_workdays', 'c_present', 'c_late', 'c_late_t', 'c_early', 'c_absent', 'c_leave', 'c_excused', 'c_mission', 'c_permit', 'c_open', 'c_hours', 'c_over', 'h_rate'].map(t),
+      rows: stats.map((s) => [s.e.code, empName(s.e), offName(s.e.office_id), s.e.department || '', s.workdays, s.present, s.late, hhmm(s.lateMin), s.early, s.absent, s.leave, s.excused, s.mission, s.permit, s.open, hhmm(s.worked), hhmm(s.over), s.rate]) };
   }
   const fname = (k) => `${t('company')} - ${t(k)} ${cur.from}_${cur.to}.xlsx`.replace(/[\\/:*?"<>|]/g, '-');
   async function exportReport(btn) {

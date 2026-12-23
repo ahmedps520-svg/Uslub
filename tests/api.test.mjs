@@ -293,6 +293,41 @@ await t('no email features; a forgotten HR password is reset with the recovery c
   assert.ok((await call('admin_login', { p_username: 'admin', p_password: 'Third-Pass-3' })).token);
 });
 
+await t('permission and work mission: request, approve or reject, lateness and check-in place follow', async () => {
+  const tk = (await call('admin_login', { p_username: 'admin', p_password: 'Third-Pass-3' })).token;
+  const e = await call('admin_save_employee', { p_token: tk, p: { name: 'مهمة', national_id: '1099999999', pin: '9999', office_id: JED, custom_hours: true, shift_start: '10:00', shift_end: '18:00' } });
+  const et = (await call('emp_login', { p_id: '1099999999', p_pin: '9999' })).token, today = (await call('emp_me', { p_token: et })).today_date;
+  const day = (n) => new Date(Date.parse(today) + n * 86400e3).toISOString().slice(0, 10), st = async (d) => (await call('admin_overview', { p_token: tk, p_date: d })).rows.find((x) => x.id === e.id);
+  const ask = (a) => call('emp_request_permit', { p_token: et, p_kind: 'permission', p_from: day(-1), p_time_from: '10:00', p_time_to: '12:00', p_reason: 'موعد', ...a });
+  const review = (id, p_status, p_note) => call('admin_review_permit', { p_token: tk, p_id: id, p_status, p_note });
+  // permission: in at 12:10 on a 10:00 shift
+  await call('admin_fix_day', { p_token: tk, p_employee: e.id, p_date: day(-1), p_in: '12:10', p_out: '18:00' });
+  assert.equal((await st(day(-1))).status, 'late');
+  await fails(ask({ p_time_to: '09:00' }), 'bad_time'); await fails(ask({ p_reason: ' ' }), 'reason_required'); await fails(ask({ p_from: day(-30) }), 'bad_dates');
+  const p = await ask({}); assert.equal(p.status, 'pending');
+  await fails(ask({ p_time_from: '11:00', p_time_to: '13:00' }), 'permit_overlap');
+  assert.equal((await call('admin_permits', { p_token: tk, p_status: 'pending' })).pending, 1);
+  assert.equal((await st(day(-1))).status, 'late');                                       // nothing changes until HR answers
+  await review(p.id, 'approved'); assert.equal((await st(day(-1))).status, 'present');       // 10 minutes past the permission: inside the grace
+  await fails(review(p.id, 'rejected', ''), 'reason_required');
+  await review(p.id, 'rejected', 'ضغط عمل'); assert.equal((await st(day(-1))).status, 'late');
+  assert.equal((await call('emp_permits', { p_token: et }))[0].review_note, 'ضغط عمل');
+  // mission, 65 km from the office
+  const SITE = { p_lat: MAKKAH.lat, p_lng: MAKKAH.lng, p_accuracy: 12 }, mission = { p_kind: 'mission', p_from: day(-2), p_to: today, p_reason: null };
+  await fails(ask({ ...mission, ...SITE }), 'place_required'); await fails(ask({ ...mission, p_place: 'موقع' }), 'location_required'); await fails(ask({ ...mission, p_place: 'موقع', p_map_link: 'https://evil.example/somewhere' }), 'bad_map_link');
+  const m = await ask({ ...mission, p_place: 'موقع مشروع مكة', p_time_to: '18:00', ...SITE });
+  const punch = (type, c) => call('emp_punch', { p_token: et, p_type: type, p_lat: c.lat, p_lng: c.lng, p_accuracy: 10, p_photo: jpeg });
+  await fails(punch('in', MAKKAH), 'out_of_range'); assert.equal((await st(day(-2))).state, 'absent');
+  await review(m.id, 'approved');
+  assert.equal((await st(day(-2))).state, 'mission');                                      // on a mission: not absent
+  await fails(punch('in', { lat: 24.7136, lng: 46.6753 }), 'out_of_range');                  // approved for that place only
+  const r = await punch('in', MAKKAH); assert.equal(r.office_id, null); assert.ok(r.distance < 5);
+  await punch('out', OFFICE);                                                              // the office keeps working too
+  const rep = await call('admin_report', { p_token: tk, p_from: day(-2), p_to: today }); assert.equal(rep.permits.filter((x) => x.employee_id === e.id).length, 1);
+  const other = await ask({ p_from: day(5), p_reason: 'x' }); await call('emp_cancel_permit', { p_token: et, p_id: other.id }); await fails(call('emp_cancel_permit', { p_token: et, p_id: m.id }), 'not_found'); // only a pending one
+  const link = await ask({ ...mission, p_from: day(9), p_to: day(9), p_place: 'أبحر', p_map_link: 'https://www.google.com/maps/@21.7,39.1,15z' }); assert.equal(link.lat, 21.7);
+  await call('admin_delete_employee', { p_token: tk, p_id: e.id }); assert.equal((await call('admin_permits', { p_token: tk })).items.length, 0);
+});
 await t('start fresh: records go, employees stay, nothing earlier counts', async () => {
   const tk = (await call('admin_login', { p_username: 'admin', p_password: 'Third-Pass-3' })).token;
   const e = await call('admin_save_employee', { p_token: tk, p: { name: 'بداية', national_id: '1088888888', pin: '8888', salary: 5000, office_id: JED } });

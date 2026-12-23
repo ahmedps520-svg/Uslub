@@ -7,6 +7,7 @@ Attendance and HR system for **Uslub Al-Umran Engineering Consultancy** (شرك�
 - **Attendance type per employee** (employee form): set hours (lateness counts), flexible hours (check in at any time, never late; a working day with no check-in is absent) or no check-in needed (records only, never late or absent).
 - **Payroll** (Reports → Payroll): monthly salary ÷ days in the month ÷ 8 hours ÷ 60 = the value of a minute. Lateness past the grace period is deducted by the minute, absence and unpaid leave by the day; exports an Excel file with live formulas. Salaries are visible in the HR dashboard only, never in the employee app or Uslub Brain.
 - **Start fresh** (bottom of Reports, needs the HR password): deletes every attendance record and photo, keeps employees, PINs, salaries, offices and holidays, and counts from a chosen date (`settings.start_date`); earlier days are never late or absent.
+- **Permission and work missions** (Requests in the app, Leave → Permission & missions for HR): permission for part of a day, or a mission with its place and GPS location; HR approves, or rejects with a reason. Approved hours never count as late, early or absent, and on a mission check-in is also accepted within 500 m of its location.
 - Arabic-first (RTL) with an English toggle, plus light and dark modes.
 
 ## Stack

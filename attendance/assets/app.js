@@ -21,6 +21,12 @@
     holiday_today: ['اليوم إجازة: {n}', 'Today is a holiday: {n}'], leave_today: ['أنت في إجازة اليوم', 'You are on leave today'],
     rq_leave: ['طلبات الإجازة', 'Leave requests'], rq_new_leave: ['طلب إجازة', 'Request leave'], rq_sick: ['الأعذار الطبية', 'Sick notes'],
     rq_leave_intro: ['اطلب إجازة لأيام محددة، وسيصلك رد الموارد البشرية هنا.', 'Ask for days off; HR’s answer appears here.'],
+    pm_title: ['الاستئذان ومهمات العمل', 'Permission & work missions'], pm_intro: ['اطلب استئذاناً لساعات محددة، أو أرسل مهمة عمل خارج المكتب مع موقعها. يصلك رد الموارد البشرية هنا.', 'Ask to be away for a few hours, or send a work mission outside the office with its location. HR’s answer appears here.'],
+    pm_date: ['التاريخ', 'Date'], pm_t1: ['من الساعة', 'From'], pm_t2: ['إلى الساعة', 'To'], pm_place: ['مكان المهمة', 'Where is it?'], pm_place_ph: ['مثال: موقع مشروع أبحر', 'e.g. Obhur project site'],
+    pm_loc: ['موقع المهمة على الخريطة', 'Mission location'], pm_here: ['استخدم موقعي الحالي', 'Use my current location'], pm_loc_ok: ['تم تحديد الموقع · الدقة ±{a} م', 'Location added · ±{a} m'], pm_view: ['عرض على الخريطة', 'View on map'],
+    pm_link: ['أو الصق رابط الموقع من خرائط Google', 'Or paste a Google Maps link'], pm_details: ['تفاصيل المهمة', 'Details'], pm_send_p: ['إرسال الاستئذان', 'Send permission request'], pm_send_m: ['إرسال المهمة', 'Send mission'],
+    pm_sent: ['أُرسل الطلب إلى الموارد البشرية', 'Sent to HR'], pm_none: ['لا توجد طلبات', 'No requests yet'], pm_cancel_q: ['إلغاء هذا الطلب؟', 'Cancel this request?'], pm_no_loc: ['تعذّر تحديد موقعك. فعّل الموقع أو الصق الرابط.', 'Could not get your location. Turn it on or paste a link.'],
+    pm_today_ok: ['معتمد اليوم', 'Approved today'], pm_mission_hint: ['يمكنك تسجيل الحضور من موقع المهمة.', 'You can check in at the mission location.'], geo_mission: ['داخل موقع المهمة', 'Inside the mission location'], pm_wait: ['بانتظار الموافقة', 'Waiting for approval'],
     rq_kind: ['نوع الإجازة', 'Leave type'], rq_reason: ['السبب', 'Reason'], rq_send: ['إرسال الطلب', 'Send request'], rq_sent: ['تم إرسال طلب الإجازة', 'Leave request sent'],
     rq_cancel: ['إلغاء الطلب', 'Cancel request'], rq_cancel_q: ['إلغاء طلب الإجازة؟', 'Cancel this leave request?'], rq_none: ['لا توجد طلبات إجازة', 'No leave requests'],
     rq_by_hr: ['أُضيفت من الموارد البشرية', 'Added by HR'], rq_holidays: ['الإجازات الرسمية القادمة', 'Upcoming holidays'],
@@ -337,6 +343,8 @@
     const vars = { o: name };
     if (state.me.employee.geofence_exempt && !n.inside) return { cls: 'ok', key: 'geo_anywhere', ok: true, sub, d, acc, o, vars };
     if (n.inside) return { cls: 'ok', key: 'geo_in', ok: true, sub, d, acc, o, vars };
+    const ms = todayPermits('approved').find((p) => p.kind === 'mission' && p.lat != null && U.distanceM(p.lat, p.lng, state.pos.lat, state.pos.lng) <= (state.me.mission_radius || 500) + Math.min(acc, 75));
+    if (ms) return { cls: 'ok', key: 'geo_mission', ok: true, sub: ms.place || '', d, acc, o, vars };
     if (acc > 150 && d - acc <= o.radius) return { cls: 'warn', key: 'geo_weak', ok: false, sub, d, acc, weak: true, o, vars };
     return { cls: 'bad', key: 'geo_out', ok: false, sub, d, acc, out: true, o, vars };
   }
@@ -436,6 +444,8 @@
   // HR marked this employee as 'no check-in needed' (a check-in already open can still be closed).
   const noPunch = () => state.me.employee.attendance_mode === 'none' && !(state.me.today && state.me.today.check_in);
   const countFrom = () => state.me.count_from || (state.me.employee.created_at || '').slice(0, 10); // earlier days are never absent
+  const todayPermits = (status) => (state.me.permits || []).filter((p) => p.date_from <= state.me.today_date && p.date_to >= state.me.today_date && (!status || p.status === status));
+  const missionOn = (date) => U.permitsOn(state.me.permits, null, date).some((p) => p.kind === 'mission');
   const punchState = () => (state.me.today && state.me.today.last_in ? 'out' : 'in');
   const workedMs = (td, n) => (td ? Number(td.worked_minutes || 0) * 60000 + (td.last_in ? Math.max(0, n - new Date(td.last_in)) : 0) : 0);
   const holidayOn = (date, list) => (list || state.me.holidays || []).find((h) => h.date_from <= date && h.date_to >= date) || null;
@@ -447,6 +457,7 @@
     if (leaveOn(date)) return 'leave';
     if ((me.excuses || []).some((x) => x.status === 'approved' && x.date_from <= date && x.date_to >= date)) return 'excused';
     if (isOff(date)) return 'off';
+    if (missionOn(date)) return 'excused';
     if (date >= me.today_date || U.exemptOn(me.employee, date)) return '';
     return date >= countFrom() ? 'absent' : '';
   }
@@ -489,7 +500,8 @@
           <div><div class="k">${esc(t('worked'))}</div><div class="v num" id="worked">${td.check_in ? '' : '00:00:00'}</div></div>
         </div>
       </section>`}
-      ${hol || lv ? `<div class="note" style="margin:0 0 14px">${U.ICONS.calendar}<span>${esc(hol ? t('holiday_today', { n: I.lang === 'en' && hol.name_en ? hol.name_en : hol.name }) : t('leave_today'))}</span></div>` : ''}
+      ${hol || lv ? `<div class="note" style="margin:14px 0">${U.ICONS.calendar}<span>${esc(hol ? t('holiday_today', { n: I.lang === 'en' && hol.name_en ? hol.name_en : hol.name }) : t('leave_today'))}</span></div>` : ''}
+      ${todayPermits().map((p) => `<div class="note" style="margin:14px 0">${p.kind === 'mission' ? U.ICONS.pin : U.ICONS.clock}<span><b>${esc(U.permitText(p))}</b><br>${esc(t(p.status === 'approved' ? 'pm_today_ok' : 'pm_wait'))}${p.kind === 'mission' && p.status === 'approved' ? ' · ' + esc(t('pm_mission_hint')) : ''}</span></div>`).join('')}
       ${noPunch() ? '' : `<section class="card">${shiftCard(status)}</section>`}
       ${prints.length ? `<div class="section-title"><h2>${esc(t('today_prints'))}</h2></div>
       <section class="card"><div class="timeline">${prints.map((p, i) => `<div class="tl ${p.type}" style="animation-delay:${i * 50}ms"><b>${esc(t(p.type === 'in' ? 'in_word' : 'out_word'))}</b>
@@ -715,7 +727,7 @@
     for (let k = 1; k <= r.days; k++) {
       const date = `${state.month}-${String(k).padStart(2, '0')}`;
       const rec = by[date];
-      let cls = date > me.today_date ? 'future' : rec && rec.check_in ? (rec.status === 'late' ? 'late' : 'present') : holidayOn(date, md.holidays || []) ? 'holiday' : leaveOn(date, md.leaves || []) ? 'leave' : excusedOn(date) ? 'excused' : isOff(date) ? 'off' : U.exemptOn(me.employee, date) ? '' : date < me.today_date && date >= countFrom() ? 'absent' : '';
+      let cls = date > me.today_date ? 'future' : rec && rec.check_in ? (rec.status === 'late' ? 'late' : 'present') : holidayOn(date, md.holidays || []) ? 'holiday' : leaveOn(date, md.leaves || []) ? 'leave' : excusedOn(date) ? 'excused' : isOff(date) ? 'off' : missionOn(date) ? 'excused' : U.exemptOn(me.employee, date) ? '' : date < me.today_date && date >= countFrom() ? 'absent' : '';
       if (cls === 'excused' || cls === 'leave') excused++;
       cells += `<button class="c ${cls} ${rec ? 'has' : ''} ${date === me.today_date ? 'today' : ''} num" data-date="${date}">${k}${rec && rec.edited ? '<i></i>' : ''}</button>`;
     }
@@ -750,6 +762,9 @@
     const today = state.me.today_date;
     const hols = (state.me.holidays || []).filter((h) => h.date_to >= today);
     return `<div class="greet"><span class="eyebrow">Requests</span><h1>${esc(t('tab_excuses'))}</h1></div>
+      <section class="card"><div class="card-head"><h3>${esc(t('pm_title'))}</h3></div><p class="muted small" style="margin:-6px 0 14px">${esc(t('pm_intro'))}</p>
+        <div class="grid-2"><button class="btn" id="pmP">${U.ICONS.clock}${esc(t('pk_permission'))}</button><button class="btn gold" id="pmM">${U.ICONS.pin}${esc(t('pk_mission'))}</button></div>
+        <div id="pmList" style="margin-top:12px"><div class="skel" style="height:48px"></div></div></section>
       <section class="card"><div class="card-head"><h3>${esc(t('rq_leave'))}</h3></div><p class="muted small" style="margin:-6px 0 14px">${esc(t('rq_leave_intro'))}</p>
         <button class="btn block" id="lvNew">${U.ICONS.calendar}${esc(t('rq_new_leave'))}</button>
         <div id="lvList" style="margin-top:12px"><div class="skel" style="height:48px"></div></div></section>
@@ -758,6 +773,62 @@
       <section class="card"><div class="card-head"><h3>${esc(t('rq_sick'))}</h3></div><p class="muted small" style="margin:-6px 0 14px">${esc(t('ex_intro'))}</p>
         <button class="btn gold block" id="exNew">${U.ICONS.plus}${esc(t('ex_new'))}</button>
         <div id="exList" style="margin-top:12px"><div class="skel" style="height:56px"></div></div></section>`;
+  }
+  async function loadPermits() {
+    try { if (!state.permits) state.permits = await U.rpc('emp_permits', { p_token: state.token }); }
+    catch (e) { if (e.code === 'unauthorized') return signOut(true); const x = $('#pmList'); if (x) x.innerHTML = `<div class="empty">${esc(U.errorText(e))}</div>`; return; }
+    const el = $('#pmList'); if (state.tab !== 'excuses' || !el) return;
+    el.innerHTML = state.permits.length ? state.permits.map((p) => `<div class="ex-card"><div class="ico">${p.kind === 'mission' ? U.ICONS.pin : U.ICONS.clock}</div><div style="flex:1;min-width:0">
+        <div class="row" style="justify-content:space-between"><b>${esc(t('pk_' + p.kind))}</b>${U.pill(p.status)}</div>
+        <div class="muted small num">${esc(U.fmtDate(p.date_from, { weekday: 'short' }))}${p.date_to !== p.date_from ? ' – ' + esc(U.fmtDate(p.date_to, { weekday: 'short' })) : ''} · <span dir="ltr">${esc(p.time_from)}–${esc(p.time_to)}</span></div>
+        ${p.place ? `<div class="small" style="margin-top:4px">${esc(p.place)} · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">${esc(t('pm_view'))}</a></div>` : ''}${p.reason ? `<div class="small" style="margin-top:4px">${esc(p.reason)}</div>` : ''}
+        ${p.review_note ? `<div class="small" style="margin-top:6px;color:var(--gold-ink)">${esc(t('ex_hr_note'))}: ${esc(p.review_note)}</div>` : ''}
+        ${p.status === 'pending' ? `<button class="link-btn small" data-pcancel="${p.id}" style="margin-top:6px;color:var(--bad)">${esc(t('rq_cancel'))}</button>` : ''}</div></div>`).join('') : `<p class="muted small center" style="padding:8px 0">${esc(t('pm_none'))}</p>`;
+    el.querySelectorAll('[data-pcancel]').forEach((b) => { b.onclick = async () => {
+      if (!(await U.confirmSheet(t('pm_cancel_q'), '', t('rq_cancel')))) return;
+      try { await U.rpc('emp_cancel_permit', { p_token: state.token, p_id: b.dataset.pcancel }); state.permits = null; await refresh(); } catch (e) { U.toast(U.errorText(e), 'bad'); }
+    }; });
+  }
+  function permitSheet(kind) {
+    const m = kind === 'mission', today = state.me.today_date, sh = (state.me.shifts || [])[chosenShift()] || { start: '10:00', end: '18:00' };
+    let loc = null;
+    U.sheet(`<div class="sheet-head"><div><span class="eyebrow">${m ? 'Mission' : 'Permission'}</span><h3 style="margin-top:6px">${esc(t('pk_' + kind))}</h3></div><button class="icon-btn x" data-close>${U.ICONS.x}</button></div>
+      ${m ? `<div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('ex_from'))}</span><input class="input num" type="date" id="pmF" value="${today}" min="${U.addDays(today, -7)}" max="${U.addDays(today, 90)}"></label>
+        <label class="field"><span>${esc(t('ex_to'))}</span><input class="input num" type="date" id="pmT" value="${today}" min="${U.addDays(today, -7)}" max="${U.addDays(today, 90)}"></label></div>`
+        : `<label class="field"><span>${esc(t('pm_date'))}</span><input class="input num" type="date" id="pmF" value="${today}" min="${U.addDays(today, -7)}" max="${U.addDays(today, 90)}"></label>`}
+      <div class="grid-2" style="margin-bottom:16px"><label class="field"><span>${esc(t('pm_t1'))}</span><input class="input num" type="time" id="pmA" value="${esc(sh.start)}"></label>
+        <label class="field"><span>${esc(t('pm_t2'))}</span><input class="input num" type="time" id="pmB" value="${esc(m ? sh.end : addMin(sh.start, 120))}"></label></div>
+      ${m ? `<label class="field"><span>${esc(t('pm_place'))} *</span><input class="input" id="pmPlace" maxlength="120" placeholder="${esc(t('pm_place_ph'))}"></label>
+        <div class="field"><span>${esc(t('pm_loc'))} *</span><button type="button" class="btn ghost block" id="pmHere">${U.ICONS.pin}${esc(t('pm_here'))}</button><div id="pmLoc" class="small" style="margin-top:8px"></div>
+        <input class="input ltr" id="pmLink" inputmode="url" placeholder="${esc(t('pm_link'))}" style="margin-top:8px"></div>` : ''}
+      <label class="field"><span>${esc(t(m ? 'pm_details' : 'rq_reason'))} ${m ? `<span class="faint">(${esc(t('optional'))})</span>` : '*'}</span><textarea class="input" id="pmR" maxlength="300"></textarea></label>
+      <button class="btn block" id="pmSend">${esc(t(m ? 'pm_send_m' : 'pm_send_p'))}</button>`, (el, close) => {
+      if (m) {
+        $('#pmF', el).onchange = () => { if ($('#pmT', el).value < $('#pmF', el).value) $('#pmT', el).value = $('#pmF', el).value; };
+        $('#pmHere', el).onclick = async (ev) => {
+          const b = ev.currentTarget; U.busy(b, true);
+          const p = await freshPosition(); U.busy(b, false);
+          if (!p || state.geo !== 'ok') return U.toast(t('pm_no_loc'), 'bad');
+          loc = { lat: p.lat, lng: p.lng, acc: Math.round(p.acc || 0) }; $('#pmLink', el).value = '';
+          $('#pmLoc', el).innerHTML = `<span style="color:var(--ok)">✓ ${esc(t('pm_loc_ok', { a: U.n(loc.acc) }))}</span> · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${loc.lat},${loc.lng}">${esc(t('pm_view'))}</a>`;
+        };
+        $('#pmLink', el).oninput = () => { if ($('#pmLink', el).value.trim()) { loc = null; $('#pmLoc', el).innerHTML = ''; } };
+      }
+      $('#pmSend', el).onclick = async (ev) => {
+        const b = ev.currentTarget, link = m ? $('#pmLink', el).value.trim() : '';
+        const a = { p_token: state.token, p_kind: kind, p_from: $('#pmF', el).value, p_to: m ? $('#pmT', el).value : undefined, p_time_from: $('#pmA', el).value, p_time_to: $('#pmB', el).value, p_reason: $('#pmR', el).value.trim() || null };
+        if (!a.p_time_from || !a.p_time_to || a.p_time_to <= a.p_time_from) return U.toast(t('e.bad_time'), 'bad');
+        if (!m && !a.p_reason) { U.toast(t('e.missing_fields'), 'bad'); return $('#pmR', el).focus(); }
+        if (m) {
+          a.p_place = $('#pmPlace', el).value.trim();
+          if (!a.p_place) { U.toast(t('e.place_required'), 'bad'); return $('#pmPlace', el).focus(); }
+          if (link) a.p_map_link = link; else if (loc) Object.assign(a, { p_lat: loc.lat, p_lng: loc.lng, p_accuracy: loc.acc }); else return U.toast(t('e.location_required'), 'bad');
+        }
+        U.busy(b, true);
+        try { await U.rpc('emp_request_permit', a); close(); U.toast(t('pm_sent'), 'ok'); state.permits = null; await refresh(); }
+        catch (e) { U.busy(b, false); if (e.code === 'unauthorized') return signOut(true); U.toast(U.errorText(e), 'bad'); }
+      };
+    });
   }
   async function loadLeaves() {
     try { if (!state.leaves) state.leaves = await U.rpc('emp_leaves', { p_token: state.token }); }
@@ -801,6 +872,8 @@
     });
   }
   async function mountExcuses() {
+    $('#pmP').onclick = () => permitSheet('permission'); $('#pmM').onclick = () => permitSheet('mission');
+    state.permits = null; loadPermits();   // always fresh: HR may have answered
     $('#lvNew').onclick = leaveSheet;
     loadLeaves();
     $('#exNew').onclick = excuseSheet;

@@ -38,6 +38,13 @@ const clock = (iso, tz) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: t
 function parseSched(v) { try { const o = typeof v === 'string' ? JSON.parse(v) : v; return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (e) { return null; } }
 // Same rule as worker/worker.js → schedFor (office week, custom hours, company weekend).
 const exemptOn = (e, date) => e.attendance_mode === 'none' || (e.exempt_periods || []).some((x) => x[0] <= date && (!x[1] || x[1] >= date));
+// minutes of [a, b) covered by approved permissions / work missions (same rule as worker/worker.js)
+function coveredMin(a, b, list) {
+  const iv = list.map((p) => [Math.max(a, hmToMin(p.time_from)), Math.min(b, hmToMin(p.time_to))]).filter((x) => x[1] > x[0]).sort((x, y) => x[0] - y[0]);
+  let n = 0, end = a;
+  for (const [f, t] of iv) { const s = Math.max(f, end); if (t > s) { n += t - s; end = t; } }
+  return n;
+}
 function schedFor(e, office, weekendDays, date) {
   const wd = weekday(date);
   const sch = office ? parseSched(office.schedule) : null;
@@ -53,7 +60,7 @@ function schedFor(e, office, weekendDays, date) {
 /* ── labels (Excel files and lists) ── */
 const L = {
   ar: {
-    company: 'أسلوب العمران', present: 'في الوقت', late: 'متأخر', absent: 'غائب', excused: 'بعذر', off: 'إجازة أسبوعية', in: 'في المكتب', left: 'انصرف', not_yet: 'لم يبدأ دوامه', exempt: 'بدون تسجيل', before: 'لم يبدأ الاحتساب', open: 'لم يسجل انصراف',
+    company: 'أسلوب العمران', present: 'في الوقت', late: 'متأخر', absent: 'غائب', excused: 'بعذر', off: 'إجازة أسبوعية', in: 'في المكتب', left: 'انصرف', not_yet: 'لم يبدأ دوامه', exempt: 'بدون تسجيل', before: 'لم يبدأ الاحتساب', mission: 'مهمة عمل', permission: 'مستأذن', open: 'لم يسجل انصراف',
     edited: 'معدّل من الموارد البشرية', pending: 'قيد المراجعة', approved: 'معتمد', rejected: 'مرفوض', sick: 'إجازة مرضية', other: 'عذر آخر', yes: 'نعم', no: 'لا', app: 'التطبيق', hr: 'الموارد البشرية',
     in_word: 'حضور', out_word: 'انصراف',
     h_code: 'الرقم الوظيفي', h_name: 'الاسم', h_name_en: 'الاسم (إنجليزي)', h_id: 'رقم الهوية', h_phone: 'الجوال', h_email: 'البريد', h_job: 'المسمى', h_dept: 'القسم', h_office: 'المكتب',
@@ -66,7 +73,7 @@ const L = {
     f_report: 'تقرير الحضور', f_payroll: 'ملف الرواتب', f_daily: 'سجل الحضور', f_employees: 'الموظفون', f_today: 'حضور', f_excuses: 'الأعذار', open_pdf: 'فتح',
   },
   en: {
-    company: 'Uslub Al-Umran', present: 'On time', late: 'Late', absent: 'Absent', excused: 'Excused', off: 'Weekend', in: 'In office', left: 'Left', not_yet: 'Not started', exempt: 'No check-in needed', before: 'Not counted yet', open: 'No check-out',
+    company: 'Uslub Al-Umran', present: 'On time', late: 'Late', absent: 'Absent', excused: 'Excused', off: 'Weekend', in: 'In office', left: 'Left', not_yet: 'Not started', exempt: 'No check-in needed', before: 'Not counted yet', mission: 'Work mission', permission: 'On permission', open: 'No check-out',
     edited: 'Corrected by HR', pending: 'Under review', approved: 'Approved', rejected: 'Rejected', sick: 'Sick leave', other: 'Other excuse', yes: 'Yes', no: 'No', app: 'App', hr: 'HR',
     in_word: 'Check-in', out_word: 'Check-out',
     h_code: 'Emp. no.', h_name: 'Name', h_name_en: 'Name (English)', h_id: 'ID number', h_phone: 'Mobile', h_email: 'Email', h_job: 'Job title', h_dept: 'Department', h_office: 'Office',
@@ -188,17 +195,18 @@ export function makeAttendance(H) {
         const free = !!r && !r.shift_start && (!!due || e.attendance_mode !== 'normal');
         const sched = r && r.shift_start ? { start: r.shift_start, end: r.shift_end } : free ? null : due;
         const excused = exc.some((x) => x.employee_id === e.id && x.date_from <= d && x.date_to >= d);
+        const pm = (rep.permits || []).filter((p) => p.employee_id === e.id && p.date_from <= d && p.date_to >= d);
         const row = { date: d, status: '', in: r && r.check_in, out: r && !r.last_in ? r.check_out : null, worked: 0, lateMin: 0, earlyMin: 0, note: r ? r.note || (r.edited ? 'edited' : '') : '', edited: r && r.edited };
         if (r && r.check_in) {
           if (due) st.workdays++;
           st.present++;
           row.worked = Number(r.worked_minutes || 0) + (r.last_in && d === today ? Math.max(0, (Date.now() - Date.parse(r.last_in)) / 60000) : 0);
           row.status = r.status;
-          if (r.status === 'late' && sched) { row.lateMin = Math.max(0, localMinutes(r.check_in, tz) - hmToMin(sched.start)); st.late++; st.lateMin += row.lateMin; }
+          if (r.status === 'late' && sched) { row.lateMin = Math.max(0, localMinutes(r.check_in, tz) - hmToMin(sched.start) - coveredMin(hmToMin(sched.start), localMinutes(r.check_in, tz), pm)); st.late++; st.lateMin += row.lateMin; }
           if (r.last_in && d < today) { row.status = 'open'; st.open++; }
           if (row.out && sched) {
             const om = localMinutes(row.out, tz), endM = hmToMin(sched.end);
-            if (om < endM && om > hmToMin(sched.start)) { row.earlyMin = endM - om; st.early++; st.earlyMin += row.earlyMin; }
+            if (om < endM && om > hmToMin(sched.start)) { row.earlyMin = endM - om - coveredMin(om, endM, pm); if (row.earlyMin) { st.early++; st.earlyMin += row.earlyMin; } }
           }
           st.worked += row.worked;
           const span = sched ? (((hmToMin(sched.end) - hmToMin(sched.start)) + 1440) % 1440 || 1440) : 0;
@@ -207,6 +215,7 @@ export function makeAttendance(H) {
         else if (d < hired) row.status = '';
         else if (excused) { row.status = 'excused'; st.excused++; st.workdays++; }
         else if (exemptOn(e, d)) row.status = '';   // no check-in needed: not a workday, not an absence
+        else if (pm.some((p) => p.kind === 'mission') || coveredMin(hmToMin(due.start), hmToMin(due.end), pm) >= hmToMin(due.end) - hmToMin(due.start)) row.status = pm.some((p) => p.kind === 'mission') ? 'mission' : 'permission'; // not an absence
         else if (d === today && (e.attendance_mode === 'flexible' || nowMin < hmToMin(due.end))) row.status = 'not_yet';
         else { row.status = 'absent'; st.absent++; st.workdays++; }
         if (row.status) st.rows.push(row);
@@ -258,7 +267,7 @@ export function makeAttendance(H) {
     return { name: T.sh_employees, rtl: lang !== 'en', headers: [T.h_code, T.h_name, T.h_name_en, T.h_id, T.h_phone, T.h_email, T.h_job, T.h_dept, T.h_office, T.h_start, T.h_end, T.h_active],
       rows: emps.map((e) => [e.code, e.name, e.name_en || '', e.national_id || '', e.phone || '', e.email || '', e.job_title || '', e.department || '', officeName(offs, e.office_id, lang), e.shift_start, e.shift_end, e.active ? T.yes : T.no]) };
   }
-  const STATE_ORDER = ['absent', 'not_yet', 'in', 'left', 'excused', 'off', 'before', 'exempt'];
+  const STATE_ORDER = ['absent', 'not_yet', 'in', 'left', 'mission', 'permission', 'excused', 'off', 'before', 'exempt'];
   const hoursOf = (e) => (e.attendance_mode === 'flexible' ? 'flexible (any time)' : e.attendance_mode === 'none' ? 'no check-in needed' : `${e.shift_start}–${e.shift_end}`);
 
   /* ── tools ── */

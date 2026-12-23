@@ -109,6 +109,8 @@
     wd0: ['الأحد', 'Sun'], wd1: ['الاثنين', 'Mon'], wd2: ['الثلاثاء', 'Tue'], wd3: ['الأربعاء', 'Wed'], wd4: ['الخميس', 'Thu'], wd5: ['الجمعة', 'Fri'], wd6: ['السبت', 'Sat'],
     signout_q: ['تسجيل الخروج من لوحة الموارد البشرية؟', 'Sign out of the HR dashboard?'],
     lv_title: ['الإجازات والأعذار', 'Leave & excuses'], lv_sub: ['طلبات الإجازة، الأعذار الطبية، والإجازات الرسمية والمطوّلة', 'Leave requests, sick notes, and public holidays & long weekends'],
+    lt_permits: ['الاستئذان والمهمات', 'Permission & missions'], pm_none: ['لا توجد طلبات استئذان أو مهمات', 'No permission or mission requests'], pm_from_office: ['{d} من {o}', '{d} from {o}'], pm_map: ['فتح في خرائط Google', 'Open in Google Maps'], pm_del_q: ['حذف هذا الطلب؟', 'Delete this request?'],
+    pm_note: ['ملاحظة للموظف (اختياري)', 'Note to the employee (optional)'], pm_reason: ['سبب الرفض (يظهر للموظف)', 'Reason for rejecting (the employee sees it)'],
     lt_requests: ['طلبات الإجازة', 'Leave requests'], lt_notes: ['الأعذار الطبية', 'Sick notes'], lt_holidays: ['الإجازات الرسمية والمطوّلة', 'Holidays & long weekends'],
     f_upcoming: ['القادمة', 'Upcoming'], lv_add: ['إضافة إجازة لموظف', 'Add leave for an employee'], lv_add_d: ['مثلاً عندما يطلب الموظف إجازة شفهياً. تُعتمد مباشرة.', 'For example when an employee asks in person. It is approved right away.'],
     lv_emp: ['الموظف', 'Employee'], lv_kind: ['نوع الإجازة', 'Leave type'], lv_reason: ['السبب', 'Reason'], lv_none: ['لا توجد طلبات هنا', 'No requests here'],
@@ -251,10 +253,11 @@
     state.tz = state.list.settings.timezone || 'Asia/Riyadh';
     return state.list;
   }
+  const sumPending = () => { state.pending = (state.pendingNotes || 0) + (state.pendingLeave || 0) + (state.pendingPermit || 0); drawNav(); };
   async function refreshPending() {
     try {
-      const [x, l] = await Promise.all([call('admin_excuses', { p_status: 'pending', p_limit: 1 }), call('admin_leaves', { p_status: 'pending' })]);
-      state.pendingNotes = x.pending; state.pendingLeave = l.pending; state.pending = x.pending + l.pending; drawNav();
+      const [x, l, p] = await Promise.all([call('admin_excuses', { p_status: 'pending', p_limit: 1 }), call('admin_leaves', { p_status: 'pending' }), call('admin_permits', { p_status: 'pending' })]);
+      state.pendingNotes = x.pending; state.pendingLeave = l.pending; state.pendingPermit = p.pending; sumPending();
     } catch (e) {}
   }
   const head = (eyebrow, title, sub, actions) => `<div class="page-head"><div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="actions">${actions || ''}</div></div>`;
@@ -311,7 +314,7 @@
     if (state.office && !offs.some((x) => x.id === state.office) && state.office !== '_none') state.office = '';
     const rows = o.rows.filter((r) => !state.office || r.office_id === state.office || (state.office === '_none' && !r.office_id));
     const c = (f) => rows.filter(f).length;
-    const k = { in: c((r) => r.state === 'in'), present: c((r) => r.check_in), late: c((r) => r.status === 'late'), absent: c((r) => r.state === 'absent'), excused: c((r) => r.state === 'excused' || r.state === 'leave' || r.state === 'holiday'), rejects: rows.reduce((n, r) => n + (r.rejects || 0), 0) };
+    const k = { in: c((r) => r.state === 'in'), present: c((r) => r.check_in), late: c((r) => r.status === 'late'), absent: c((r) => r.state === 'absent'), excused: c(FILTERS.excused), rejects: rows.reduce((n, r) => n + (r.rejects || 0), 0) };
     const total = rows.filter((r) => r.state !== 'exempt').length;   // people who are expected to check in
     const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
     const kpi = (key, cls, n, showOf) => `<button class="kpi ${cls} ${state.filter === key ? 'on' : ''}" data-f="${key}"><div class="k"><i></i>${esc(t('k_' + key))}</div>
@@ -355,7 +358,7 @@
   }
   const FILTERS = {
     all: () => true, in: (r) => r.state === 'in', present: (r) => !!r.check_in, left: (r) => r.state === 'left', late: (r) => r.status === 'late',
-    absent: (r) => r.state === 'absent', excused: (r) => ['excused', 'leave', 'holiday'].includes(r.state), not_yet: (r) => r.state === 'not_yet', rejects: (r) => r.rejects > 0,
+    absent: (r) => r.state === 'absent', excused: (r) => ['excused', 'leave', 'holiday', 'mission', 'permission'].includes(r.state), not_yet: (r) => r.state === 'not_yet', rejects: (r) => r.rejects > 0,
   };
   function drawTodayList() {
     const o = state.ov, tz = o.timezone;
@@ -365,7 +368,7 @@
       .filter(([f, n]) => f === 'all' || n || state.filter === f);
     $('#tChips').innerHTML = chips.map(([f, n]) => `<button class="chip ${state.filter === f ? 'on' : ''}" data-c="${f}">${esc(t(f === 'present' ? 'k_present' : 'f_' + f))} <b class="num">${n}</b></button>`).join('');
     $$('#tChips .chip').forEach((b) => { b.onclick = () => { state.filter = b.dataset.c; $$('.kpi').forEach((k) => k.classList.toggle('on', k.dataset.f === state.filter)); drawTodayList(); }; });
-    const ORDER = { in: 0, left: 1, not_yet: 2, absent: 3, leave: 4, excused: 5, holiday: 6, off: 7, before: 8, exempt: 9 };
+    const ORDER = { in: 0, left: 1, not_yet: 2, absent: 3, mission: 4, permission: 4, leave: 4, excused: 5, holiday: 6, off: 7, before: 8, exempt: 9 };
     const rows = base.filter(FILTERS[state.filter] || FILTERS.all).sort((a, b) => (ORDER[a.state] - ORDER[b.state]) || String(a.check_in || '').localeCompare(String(b.check_in || '')) || U.displayName(a).localeCompare(U.displayName(b), I.lang));
     if (!o.rows.length) {
       $('#tList').innerHTML = `<div class="empty">${U.ICONS.users}<h4>${esc(t('no_emps'))}</h4><button class="btn gold sm" id="addFirst" style="margin-top:12px">${U.ICONS.plus}${esc(t('add_first'))}</button></div>`;
@@ -373,7 +376,7 @@
       return;
     }
     if (!rows.length) { $('#tList').innerHTML = `<div class="empty">${U.ICONS.search}<h4>${esc(t('nobody'))}</h4></div>`; return; }
-    const subline = (r) => [r.department || r.job_title, r.attendance_mode === 'flexible' ? t('st_flexible') : ''].filter(Boolean).join(' · ');
+    const subline = (r) => [r.department || r.job_title, r.attendance_mode === 'flexible' ? t('st_flexible') : '', ...(r.permits || []).map((p) => `${t('pk_' + p.kind)} ${p.time_from}–${p.time_to}`)].filter(Boolean).join(' · ');
     const stPill = (r) => {
       if (r.state === 'in' || r.state === 'left') return `${U.pill(r.state)}${r.status === 'late' ? ' ' + U.pill('late') : ''}`;
       return U.pill(r.state);
@@ -404,8 +407,9 @@
         <div><div class="tiny muted">${esc(t('col_in'))}</div><b class="num">${a ? U.fmtTime(a.check_in, tz) : '—'}</b></div>
         <div><div class="tiny muted">${esc(t('col_out'))}</div><b class="num">${a && !a.last_in ? U.fmtTime(a.check_out, tz) : '—'}</b></div>
         <div><div class="tiny muted">${esc(t('col_worked'))}</div><b class="num">${a ? esc(U.fmtMinutes(a.worked_minutes)) : '—'}</b></div>
-        <div><div class="tiny muted">${esc(t('col_state'))}</div>${U.pill(a ? a.status : U.exemptOn(d.employee, date) ? 'exempt' : date < (state.list.settings.start_date || '') ? 'before' : d.employee.attendance_mode === 'flexible' && date === U.todayISO(tz) ? 'not_yet' : 'absent')}</div></div>
+        <div><div class="tiny muted">${esc(t('col_state'))}</div>${U.pill(a ? a.status : (d.permits || []).some((p) => p.kind === 'mission') ? 'mission' : U.exemptOn(d.employee, date) ? 'exempt' : date < (state.list.settings.start_date || '') ? 'before' : d.employee.attendance_mode === 'flexible' && date === U.todayISO(tz) ? 'not_yet' : 'absent')}</div></div>
       ${a && a.edited ? `<div class="note">${U.ICONS.info}<span>${esc(t('edited_by_hr'))}${a.note ? ' · ' + esc(a.note) : ''}</span></div>` : ''}
+      ${(d.permits || []).map((p) => `<div class="note">${p.kind === 'mission' ? U.ICONS.pin : U.ICONS.clock}<span>${esc(U.permitText(p))}${p.reason ? ' · ' + esc(p.reason) : ''}</span></div>`).join('')}
       <h3 class="cap" style="margin-top:16px">${esc(t('dd_prints'))}</h3>
       ${d.punches.length ? `<div class="punches">${d.punches.map((p) => `<div class="pc">${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" data-zoom="${esc(p.photo_url)}" loading="lazy">` : `<div class="noimg">${esc(t('by_hr'))}</div>`}
         <div class="bd"><b>${esc(t(p.type === 'in' ? 'in_word' : 'out_word'))} · <span class="num">${U.fmtTime(p.at, tz)}</span></b>
@@ -596,16 +600,17 @@
   /* ───────── LEAVE & EXCUSES ───────── */
   const LEAVE_KINDS = ['annual', 'emergency', 'unpaid', 'other'];
   function renderExcuses(v) {
-    if (!state.lvTab) state.lvTab = 'requests';
+    if (!state.lvTab) state.lvTab = state.pendingPermit && !state.pendingLeave ? 'permits' : 'requests';
     const tab = state.lvTab;
     const badge = (n) => (n ? ` <b class="num" style="color:var(--warn)">${n}</b>` : '');
     v.innerHTML = head('Leave', t('lv_title'), esc(t('lv_sub')),
       tab === 'requests' ? `<button class="btn gold sm" id="lvAdd">${U.ICONS.plus}${esc(t('lv_add'))}</button>` : tab === 'holidays' ? `<button class="btn gold sm" id="hdAdd">${U.ICONS.plus}${esc(t('hd_add'))}</button>` : '')
-      + `<div class="seg lv-tabs" style="margin-bottom:14px">${[['requests', t('lt_requests') + badge(state.pendingLeave)], ['notes', t('lt_notes') + badge(state.pendingNotes)], ['holidays', t('lt_holidays')]]
+      + `<div class="seg lv-tabs" style="margin-bottom:14px">${[['requests', t('lt_requests') + badge(state.pendingLeave)], ['permits', t('lt_permits') + badge(state.pendingPermit)], ['notes', t('lt_notes') + badge(state.pendingNotes)], ['holidays', t('lt_holidays')]]
         .map(([k, label]) => `<button class="${tab === k ? 'on' : ''}" data-lt="${k}">${label.replace(/^([^<]*)/, (m) => esc(m))}</button>`).join('')}</div><div id="lvBody"></div>`;
     $$('[data-lt]').forEach((b) => { b.onclick = () => { state.lvTab = b.dataset.lt; renderExcuses(v); }; });
     const body = $('#lvBody');
     if (tab === 'requests') { $('#lvAdd').onclick = () => leaveForm(); renderLeaveReqs(body); }
+    else if (tab === 'permits') renderPermits(body);
     else if (tab === 'holidays') { $('#hdAdd').onclick = () => holidayForm(null); renderHolidays(body); }
     else renderNotes(body);
   }
@@ -627,7 +632,7 @@
     let r;
     try { r = await call('admin_leaves', st === 'upcoming' ? { p_status: 'approved', p_scope: 'upcoming' } : { p_status: st === 'all' ? null : st }); }
     catch (e) { $('#lvList').innerHTML = `<div class="empty">${esc(U.errorText(e))}</div>`; return; }
-    if (state.pendingLeave !== r.pending) { state.pendingLeave = r.pending; state.pending = (state.pendingNotes || 0) + r.pending; drawNav(); }
+    if (state.pendingLeave !== r.pending) { state.pendingLeave = r.pending; sumPending(); }
     const el = $('#lvList'); if (!el) return;
     if (!r.items.length) { el.innerHTML = `<div class="empty">${U.ICONS.calendar}<h4>${esc(t('lv_none'))}</h4></div>`; return; }
     el.innerHTML = r.items.map((it) => `<div class="xcard"><div class="ico">${U.ICONS.calendar}</div><div class="bd">
@@ -652,6 +657,41 @@
     $$('[data-ldel]', el).forEach((b) => { b.onclick = async () => {
       if (!(await U.confirmSheet(t('lv_del_q'), '', t('delete')))) return;
       try { await call('admin_delete_leave', { p_id: b.dataset.ldel }); state.ov = null; renderLeaveReqs(body); } catch (e) { fail(e); }
+    }; });
+  }
+  // Permission (استئذان) and work missions (مهمة عمل): HR approves, or rejects with a reason.
+  async function renderPermits(body) {
+    const st = state.pmStatus || 'pending';
+    body.innerHTML = `<div class="chips" style="margin-bottom:14px">${['pending', 'approved', 'rejected', 'all'].map((k) => `<button class="chip ${st === k ? 'on' : ''}" data-ps="${k}">${esc(t(k === 'all' ? 'f_all' : 'f_' + k))}${k === 'pending' && state.pendingPermit ? ` <b class="num">${state.pendingPermit}</b>` : ''}</button>`).join('')}</div>
+      <section class="card" id="pmList">${skeleton()}</section>`;
+    $$('[data-ps]', body).forEach((b) => { b.onclick = () => { state.pmStatus = b.dataset.ps; renderPermits(body); }; });
+    let r;
+    try { r = await call('admin_permits', { p_status: st === 'all' ? null : st }); } catch (e) { const x = $('#pmList'); if (x) x.innerHTML = `<div class="empty">${esc(U.errorText(e))}</div>`; return; }
+    if (state.pendingPermit !== r.pending) { state.pendingPermit = r.pending; sumPending(); }
+    const el = $('#pmList'); if (!el) return;
+    if (!r.items.length) { el.innerHTML = `<div class="empty">${U.ICONS.clock}<h4>${esc(t('pm_none'))}</h4></div>`; return; }
+    el.innerHTML = r.items.map((it) => {
+      const off = state.list.offices.find((o) => o.id === it.office_id), far = off && it.lat != null ? t('pm_from_office', { d: U.fmtDistance(U.distanceM(off.lat, off.lng, it.lat, it.lng)), o: U.officeName(off) }) : '';
+      return `<div class="xcard"><div class="ico">${it.kind === 'mission' ? U.ICONS.pin : U.ICONS.clock}</div><div class="bd">
+        <div class="row wrap" style="gap:8px"><b>${esc(U.displayName(it))}</b>${U.pill(it.status)}<span class="pill gold plain">${esc(t('pk_' + it.kind))}</span></div>
+        <div class="small num" style="margin-top:4px">${range(it.date_from, it.date_to)} · <span dir="ltr">${esc(it.time_from)} – ${esc(it.time_to)}</span></div>
+        <div class="tiny muted">${esc(t('lv_requested', { d: U.fmtDate(it.created_at, { weekday: undefined, hour: 'numeric', minute: '2-digit' }, state.tz) }))}</div>
+        ${it.place ? `<div class="small" style="margin-top:6px"><b>${esc(it.place)}</b>${far ? ` <span class="muted">· ${esc(far)}</span>` : ''}</div>` : ''}${it.reason ? `<div class="small" style="margin-top:6px">“${esc(it.reason)}”</div>` : ''}
+        ${it.lat != null ? `<div class="pm-map"><iframe title="${esc(it.place || '')}" src="https://maps.google.com/maps?q=${it.lat},${it.lng}&z=15&hl=${I.lang}&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+          <a class="small bold" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${it.lat},${it.lng}">${esc(t('pm_map'))} ↗</a>` : ''}
+        ${it.review_note ? `<div class="small" style="margin-top:6px;color:var(--gold-ink)">${esc(it.review_note)}</div>` : ''}
+        <div class="acts">${it.status !== 'approved' ? `<button class="btn sm" data-pa="approved" data-id="${it.id}">${U.ICONS.check}${esc(t('approve'))}</button>` : ''}
+          ${it.status !== 'rejected' ? `<button class="btn danger-ghost sm" data-pa="rejected" data-id="${it.id}">${esc(t('reject'))}</button>` : ''}
+          <button class="icon-btn" data-pdel="${it.id}" aria-label="${esc(t('delete'))}" style="margin-inline-start:auto">${U.ICONS.trash}</button></div></div></div>`; }).join('');
+    $$('[data-pa]', el).forEach((b) => { b.onclick = async () => {
+      const no = b.dataset.pa === 'rejected', note = await askText(t(no ? 'reject' : 'approve'), t(no ? 'pm_reason' : 'pm_note'), no);
+      if (note === null) return;
+      U.busy(b, true);
+      try { await call('admin_review_permit', { p_id: b.dataset.id, p_status: b.dataset.pa, p_note: note }); state.ov = null; renderPermits(body); } catch (e) { U.busy(b, false); fail(e); }
+    }; });
+    $$('[data-pdel]', el).forEach((b) => { b.onclick = async () => {
+      if (!(await U.confirmSheet(t('pm_del_q'), '', t('delete')))) return;
+      try { await call('admin_delete_permit', { p_id: b.dataset.pdel }); state.ov = null; renderPermits(body); } catch (e) { fail(e); }
     }; });
   }
   // A short text prompt; resolves the text ('' allowed unless required) or null when cancelled.
@@ -731,7 +771,7 @@
     try {
       const r = await call('admin_excuses', { p_status: x.status === 'all' ? null : x.status, p_before: more ? x.next : null });
       x.items = (more ? x.items : []).concat(r.items); x.next = r.next_before;
-      if (state.pendingNotes !== r.pending) { state.pendingNotes = r.pending; state.pending = r.pending + (state.pendingLeave || 0); drawNav(); }
+      if (state.pendingNotes !== r.pending) { state.pendingNotes = r.pending; sumPending(); }
     } catch (e) { $('#xList').innerHTML = `<div class="empty">${esc(U.errorText(e))}</div>`; return; }
     if (state.view !== 'excuses') return;
     const el = $('#xList');
